@@ -16,6 +16,8 @@ class SwipeToDelete extends StatefulWidget {
     required this.onDelete,
     required this.isOpen,
     required this.onOpenChanged,
+    this.onArchive,
+    this.archiveIconName = 'archive',
   });
 
   final Widget child;
@@ -23,9 +25,15 @@ class SwipeToDelete extends StatefulWidget {
   final bool isOpen;
   final ValueChanged<bool> onOpenChanged;
 
+  /// Shows a secondary action left of Delete when set.
+  final VoidCallback? onArchive;
+  final String archiveIconName;
+
   static const gap = 8.0;
   static const actionWidth = 72.0;
-  static const extent = gap + actionWidth;
+
+  double get extent =>
+      gap + actionWidth + (onArchive != null ? gap + actionWidth : 0);
 
   @override
   State<SwipeToDelete> createState() => _SwipeToDeleteState();
@@ -78,8 +86,10 @@ class _SwipeToDeleteState extends State<SwipeToDelete>
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
-    final next = (_progress.value - details.delta.dx / SwipeToDelete.extent)
-        .clamp(0.0, 1.22);
+    final next = (_progress.value - details.delta.dx / widget.extent).clamp(
+      0.0,
+      1.22,
+    );
     _progress.value = next;
     if (!_hapticFired && next >= 0.92) {
       _hapticFired = true;
@@ -88,8 +98,7 @@ class _SwipeToDeleteState extends State<SwipeToDelete>
   }
 
   void _onDragEnd(DragEndDetails details) {
-    final velocity =
-        -details.velocity.pixelsPerSecond.dx / SwipeToDelete.extent;
+    final velocity = -details.velocity.pixelsPerSecond.dx / widget.extent;
     final shouldOpen = _progress.value > 0.38 || velocity > 1.6;
     if (shouldOpen && !_hapticFired) {
       HapticFeedback.mediumImpact();
@@ -112,16 +121,31 @@ class _SwipeToDeleteState extends State<SwipeToDelete>
                 right: 0,
                 top: 0,
                 bottom: 0,
-                child: _SwipeDeleteButton(
-                  onTap: () {
-                    HapticFeedback.mediumImpact();
-                    widget.onOpenChanged(false);
-                    widget.onDelete();
-                  },
+                child: Row(
+                  children: [
+                    if (widget.onArchive != null) ...[
+                      _SwipeSecondaryButton(
+                        iconName: widget.archiveIconName,
+                        onTap: () {
+                          HapticFeedback.mediumImpact();
+                          widget.onOpenChanged(false);
+                          widget.onArchive!();
+                        },
+                      ),
+                      const SizedBox(width: SwipeToDelete.gap),
+                    ],
+                    _SwipeDeleteButton(
+                      onTap: () {
+                        HapticFeedback.mediumImpact();
+                        widget.onOpenChanged(false);
+                        widget.onDelete();
+                      },
+                    ),
+                  ],
                 ),
               ),
             Transform.translate(
-              offset: Offset(-SwipeToDelete.extent * t, 0),
+              offset: Offset(-widget.extent * t, 0),
               child: child,
             ),
           ],
@@ -157,6 +181,70 @@ class _SwipeDeleteButton extends StatelessWidget {
             height: 24,
             fit: BoxFit.contain,
             colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+          ),
+        ),
+      ),
+    );
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: SwipeToDelete.actionWidth,
+        decoration: const BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(color: Color(0x0A000000), blurRadius: 2, spreadRadius: 1),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+              ? surface
+              : BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: surface,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwipeSecondaryButton extends StatelessWidget {
+  const _SwipeSecondaryButton({required this.iconName, required this.onTap});
+
+  final String iconName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(16));
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final base = isDark ? AppTheme.darkCard : const Color(0xCCF5F5F7);
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.white.withValues(alpha: 0.96),
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(base, Colors.white, isDark ? 0.08 : 0.6)!, base],
+          stops: const [0.0, 0.3],
+        ),
+      ),
+      child: Center(
+        child: SvgPicture.asset(
+          IconAssets.getLinePath(iconName),
+          width: 24,
+          height: 24,
+          colorFilter: ColorFilter.mode(
+            isDark ? Colors.white : AppTheme.charcoal900,
+            BlendMode.srcIn,
           ),
         ),
       ),

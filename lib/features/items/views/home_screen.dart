@@ -16,12 +16,12 @@ import '../../../core/widgets/app_buttons.dart';
 import '../../../core/constants/icon_assets.dart';
 import 'create_item_sheet.dart';
 import 'item_detail_sheet.dart';
-import '../widgets/delete_item_sheet.dart';
 import '../widgets/item_more_menu.dart';
 import '../widgets/swipe_to_delete.dart';
 import '../../../core/sync/sync_service.dart';
 import '../../../core/widgets/widget_updater.dart';
 import '../../settings/views/settings_screen.dart';
+import 'archive_screen.dart';
 import '../../settings/providers/settings_provider.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -370,24 +370,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               assetPath: 'assets/clue_logo.svg',
                               height: 48,
                             ),
-                            SecondaryButton(
-                              width: 48,
-                              height: 48,
-                              padding: EdgeInsets.zero,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const SettingsScreen(),
+                            Row(
+                              children: [
+                                SecondaryButton(
+                                  width: 48,
+                                  height: 48,
+                                  padding: EdgeInsets.zero,
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const ArchiveScreen(),
+                                    ),
+                                  ),
+                                  child: SvgPicture.asset(
+                                    IconAssets.getLinePath('archive'),
+                                    width: 24,
+                                    height: 24,
+                                    colorFilter: ColorFilter.mode(
+                                      isDark
+                                          ? Colors.white
+                                          : AppTheme.charcoal900,
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              child: SvgPicture.asset(
-                                IconAssets.getLinePath('gear'),
-                                width: 24,
-                                height: 24,
-                                colorFilter: ColorFilter.mode(
-                                  isDark ? Colors.white : AppTheme.charcoal900,
-                                  BlendMode.srcIn,
+                                const SizedBox(width: 12),
+                                SecondaryButton(
+                                  width: 48,
+                                  height: 48,
+                                  padding: EdgeInsets.zero,
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const SettingsScreen(),
+                                    ),
+                                  ),
+                                  child: SvgPicture.asset(
+                                    IconAssets.getLinePath('gear'),
+                                    width: 24,
+                                    height: 24,
+                                    colorFilter: ColorFilter.mode(
+                                      isDark
+                                          ? Colors.white
+                                          : AppTheme.charcoal900,
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ],
                         ),
@@ -947,35 +975,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 : (_openSwipeItemId == item.id ? null : _openSwipeItemId);
           });
         },
-        onDelete: () async {
-          final confirmed = await showDeleteItemSheet(
-            context: context,
-            item: item,
-          );
-          if (confirmed != true || !context.mounted) return;
-          try {
-            await ref.read(itemOperationsProvider).deleteItem(item.id);
-            if (context.mounted) {
-              CustomToast.show(
-                context,
-                'Item deleted',
-                isSuccess: true,
-                actionLabel: 'Undo',
-                onAction: () {
-                  ref.read(itemOperationsProvider).restoreItem(item);
-                },
-              );
-            }
-          } catch (e) {
-            if (context.mounted) {
-              CustomToast.show(
-                context,
-                'Failed to delete item: $e',
-                isSuccess: false,
-              );
-            }
-          }
-        },
+        onArchive: () =>
+            toggleItemArchived(context: context, ref: ref, item: item),
+        onDelete: () =>
+            confirmAndDeleteItem(context: context, ref: ref, item: item),
         child: _buildItemCardSurface(
           context,
           item,

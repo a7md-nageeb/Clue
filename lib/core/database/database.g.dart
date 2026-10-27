@@ -85,6 +85,21 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _showArchivedInMenuBarMeta =
+      const VerificationMeta('showArchivedInMenuBar');
+  @override
+  late final GeneratedColumn<bool> showArchivedInMenuBar =
+      GeneratedColumn<bool>(
+        'show_archived_in_menu_bar',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("show_archived_in_menu_bar" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -118,6 +133,17 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _archivedAtMeta = const VerificationMeta(
+    'archivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> archivedAt = GeneratedColumn<DateTime>(
+    'archived_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _syncStatusMeta = const VerificationMeta(
     'syncStatus',
   );
@@ -138,9 +164,11 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     icon,
     isPinned,
     showInMenuBar,
+    showArchivedInMenuBar,
     createdAt,
     updatedAt,
     deletedAt,
+    archivedAt,
     syncStatus,
   ];
   @override
@@ -203,6 +231,15 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         ),
       );
     }
+    if (data.containsKey('show_archived_in_menu_bar')) {
+      context.handle(
+        _showArchivedInMenuBarMeta,
+        showArchivedInMenuBar.isAcceptableOrUnknown(
+          data['show_archived_in_menu_bar']!,
+          _showArchivedInMenuBarMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -223,6 +260,12 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
       context.handle(
         _deletedAtMeta,
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+        _archivedAtMeta,
+        archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
       );
     }
     if (data.containsKey('sync_status')) {
@@ -270,6 +313,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         DriftSqlType.bool,
         data['${effectivePrefix}show_in_menu_bar'],
       )!,
+      showArchivedInMenuBar: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_archived_in_menu_bar'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -281,6 +328,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
       deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
+      ),
+      archivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}archived_at'],
       ),
       syncStatus: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -303,9 +354,11 @@ class Item extends DataClass implements Insertable<Item> {
   final String? icon;
   final bool isPinned;
   final bool showInMenuBar;
+  final bool showArchivedInMenuBar;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final DateTime? archivedAt;
   final String syncStatus;
   const Item({
     required this.id,
@@ -315,9 +368,11 @@ class Item extends DataClass implements Insertable<Item> {
     this.icon,
     required this.isPinned,
     required this.showInMenuBar,
+    required this.showArchivedInMenuBar,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.archivedAt,
     required this.syncStatus,
   });
   @override
@@ -334,10 +389,14 @@ class Item extends DataClass implements Insertable<Item> {
     }
     map['is_pinned'] = Variable<bool>(isPinned);
     map['show_in_menu_bar'] = Variable<bool>(showInMenuBar);
+    map['show_archived_in_menu_bar'] = Variable<bool>(showArchivedInMenuBar);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || archivedAt != null) {
+      map['archived_at'] = Variable<DateTime>(archivedAt);
     }
     map['sync_status'] = Variable<String>(syncStatus);
     return map;
@@ -354,11 +413,15 @@ class Item extends DataClass implements Insertable<Item> {
       icon: icon == null && nullToAbsent ? const Value.absent() : Value(icon),
       isPinned: Value(isPinned),
       showInMenuBar: Value(showInMenuBar),
+      showArchivedInMenuBar: Value(showArchivedInMenuBar),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
       syncStatus: Value(syncStatus),
     );
   }
@@ -376,9 +439,13 @@ class Item extends DataClass implements Insertable<Item> {
       icon: serializer.fromJson<String?>(json['icon']),
       isPinned: serializer.fromJson<bool>(json['isPinned']),
       showInMenuBar: serializer.fromJson<bool>(json['showInMenuBar']),
+      showArchivedInMenuBar: serializer.fromJson<bool>(
+        json['showArchivedInMenuBar'],
+      ),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
       syncStatus: serializer.fromJson<String>(json['syncStatus']),
     );
   }
@@ -393,9 +460,11 @@ class Item extends DataClass implements Insertable<Item> {
       'icon': serializer.toJson<String?>(icon),
       'isPinned': serializer.toJson<bool>(isPinned),
       'showInMenuBar': serializer.toJson<bool>(showInMenuBar),
+      'showArchivedInMenuBar': serializer.toJson<bool>(showArchivedInMenuBar),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'archivedAt': serializer.toJson<DateTime?>(archivedAt),
       'syncStatus': serializer.toJson<String>(syncStatus),
     };
   }
@@ -408,9 +477,11 @@ class Item extends DataClass implements Insertable<Item> {
     Value<String?> icon = const Value.absent(),
     bool? isPinned,
     bool? showInMenuBar,
+    bool? showArchivedInMenuBar,
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<DateTime?> archivedAt = const Value.absent(),
     String? syncStatus,
   }) => Item(
     id: id ?? this.id,
@@ -420,9 +491,11 @@ class Item extends DataClass implements Insertable<Item> {
     icon: icon.present ? icon.value : this.icon,
     isPinned: isPinned ?? this.isPinned,
     showInMenuBar: showInMenuBar ?? this.showInMenuBar,
+    showArchivedInMenuBar: showArchivedInMenuBar ?? this.showArchivedInMenuBar,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
     syncStatus: syncStatus ?? this.syncStatus,
   );
   Item copyWithCompanion(ItemsCompanion data) {
@@ -436,9 +509,15 @@ class Item extends DataClass implements Insertable<Item> {
       showInMenuBar: data.showInMenuBar.present
           ? data.showInMenuBar.value
           : this.showInMenuBar,
+      showArchivedInMenuBar: data.showArchivedInMenuBar.present
+          ? data.showArchivedInMenuBar.value
+          : this.showArchivedInMenuBar,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      archivedAt: data.archivedAt.present
+          ? data.archivedAt.value
+          : this.archivedAt,
       syncStatus: data.syncStatus.present
           ? data.syncStatus.value
           : this.syncStatus,
@@ -455,9 +534,11 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('icon: $icon, ')
           ..write('isPinned: $isPinned, ')
           ..write('showInMenuBar: $showInMenuBar, ')
+          ..write('showArchivedInMenuBar: $showArchivedInMenuBar, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('archivedAt: $archivedAt, ')
           ..write('syncStatus: $syncStatus')
           ..write(')'))
         .toString();
@@ -472,9 +553,11 @@ class Item extends DataClass implements Insertable<Item> {
     icon,
     isPinned,
     showInMenuBar,
+    showArchivedInMenuBar,
     createdAt,
     updatedAt,
     deletedAt,
+    archivedAt,
     syncStatus,
   );
   @override
@@ -488,9 +571,11 @@ class Item extends DataClass implements Insertable<Item> {
           other.icon == this.icon &&
           other.isPinned == this.isPinned &&
           other.showInMenuBar == this.showInMenuBar &&
+          other.showArchivedInMenuBar == this.showArchivedInMenuBar &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
+          other.archivedAt == this.archivedAt &&
           other.syncStatus == this.syncStatus);
 }
 
@@ -502,9 +587,11 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<String?> icon;
   final Value<bool> isPinned;
   final Value<bool> showInMenuBar;
+  final Value<bool> showArchivedInMenuBar;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<DateTime?> archivedAt;
   final Value<String> syncStatus;
   final Value<int> rowid;
   const ItemsCompanion({
@@ -515,9 +602,11 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.icon = const Value.absent(),
     this.isPinned = const Value.absent(),
     this.showInMenuBar = const Value.absent(),
+    this.showArchivedInMenuBar = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.archivedAt = const Value.absent(),
     this.syncStatus = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -529,9 +618,11 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.icon = const Value.absent(),
     this.isPinned = const Value.absent(),
     this.showInMenuBar = const Value.absent(),
+    this.showArchivedInMenuBar = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
+    this.archivedAt = const Value.absent(),
     required String syncStatus,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -548,9 +639,11 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<String>? icon,
     Expression<bool>? isPinned,
     Expression<bool>? showInMenuBar,
+    Expression<bool>? showArchivedInMenuBar,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<DateTime>? archivedAt,
     Expression<String>? syncStatus,
     Expression<int>? rowid,
   }) {
@@ -562,9 +655,12 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (icon != null) 'icon': icon,
       if (isPinned != null) 'is_pinned': isPinned,
       if (showInMenuBar != null) 'show_in_menu_bar': showInMenuBar,
+      if (showArchivedInMenuBar != null)
+        'show_archived_in_menu_bar': showArchivedInMenuBar,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (archivedAt != null) 'archived_at': archivedAt,
       if (syncStatus != null) 'sync_status': syncStatus,
       if (rowid != null) 'rowid': rowid,
     });
@@ -578,9 +674,11 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<String?>? icon,
     Value<bool>? isPinned,
     Value<bool>? showInMenuBar,
+    Value<bool>? showArchivedInMenuBar,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
+    Value<DateTime?>? archivedAt,
     Value<String>? syncStatus,
     Value<int>? rowid,
   }) {
@@ -592,9 +690,12 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       icon: icon ?? this.icon,
       isPinned: isPinned ?? this.isPinned,
       showInMenuBar: showInMenuBar ?? this.showInMenuBar,
+      showArchivedInMenuBar:
+          showArchivedInMenuBar ?? this.showArchivedInMenuBar,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      archivedAt: archivedAt ?? this.archivedAt,
       syncStatus: syncStatus ?? this.syncStatus,
       rowid: rowid ?? this.rowid,
     );
@@ -624,6 +725,11 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     if (showInMenuBar.present) {
       map['show_in_menu_bar'] = Variable<bool>(showInMenuBar.value);
     }
+    if (showArchivedInMenuBar.present) {
+      map['show_archived_in_menu_bar'] = Variable<bool>(
+        showArchivedInMenuBar.value,
+      );
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -632,6 +738,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<DateTime>(archivedAt.value);
     }
     if (syncStatus.present) {
       map['sync_status'] = Variable<String>(syncStatus.value);
@@ -652,9 +761,11 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('icon: $icon, ')
           ..write('isPinned: $isPinned, ')
           ..write('showInMenuBar: $showInMenuBar, ')
+          ..write('showArchivedInMenuBar: $showArchivedInMenuBar, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('archivedAt: $archivedAt, ')
           ..write('syncStatus: $syncStatus, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -682,9 +793,11 @@ typedef $$ItemsTableCreateCompanionBuilder =
       Value<String?> icon,
       Value<bool> isPinned,
       Value<bool> showInMenuBar,
+      Value<bool> showArchivedInMenuBar,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
+      Value<DateTime?> archivedAt,
       required String syncStatus,
       Value<int> rowid,
     });
@@ -697,9 +810,11 @@ typedef $$ItemsTableUpdateCompanionBuilder =
       Value<String?> icon,
       Value<bool> isPinned,
       Value<bool> showInMenuBar,
+      Value<bool> showArchivedInMenuBar,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
+      Value<DateTime?> archivedAt,
       Value<String> syncStatus,
       Value<int> rowid,
     });
@@ -747,6 +862,11 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get showArchivedInMenuBar => $composableBuilder(
+    column: $table.showArchivedInMenuBar,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
@@ -759,6 +879,11 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -812,6 +937,11 @@ class $$ItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get showArchivedInMenuBar => $composableBuilder(
+    column: $table.showArchivedInMenuBar,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -824,6 +954,11 @@ class $$ItemsTableOrderingComposer
 
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -865,6 +1000,11 @@ class $$ItemsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get showArchivedInMenuBar => $composableBuilder(
+    column: $table.showArchivedInMenuBar,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -873,6 +1013,11 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get syncStatus => $composableBuilder(
     column: $table.syncStatus,
@@ -915,9 +1060,11 @@ class $$ItemsTableTableManager
                 Value<String?> icon = const Value.absent(),
                 Value<bool> isPinned = const Value.absent(),
                 Value<bool> showInMenuBar = const Value.absent(),
+                Value<bool> showArchivedInMenuBar = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> archivedAt = const Value.absent(),
                 Value<String> syncStatus = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion(
@@ -928,9 +1075,11 @@ class $$ItemsTableTableManager
                 icon: icon,
                 isPinned: isPinned,
                 showInMenuBar: showInMenuBar,
+                showArchivedInMenuBar: showArchivedInMenuBar,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                archivedAt: archivedAt,
                 syncStatus: syncStatus,
                 rowid: rowid,
               ),
@@ -943,9 +1092,11 @@ class $$ItemsTableTableManager
                 Value<String?> icon = const Value.absent(),
                 Value<bool> isPinned = const Value.absent(),
                 Value<bool> showInMenuBar = const Value.absent(),
+                Value<bool> showArchivedInMenuBar = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> archivedAt = const Value.absent(),
                 required String syncStatus,
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion.insert(
@@ -956,9 +1107,11 @@ class $$ItemsTableTableManager
                 icon: icon,
                 isPinned: isPinned,
                 showInMenuBar: showInMenuBar,
+                showArchivedInMenuBar: showArchivedInMenuBar,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                archivedAt: archivedAt,
                 syncStatus: syncStatus,
                 rowid: rowid,
               ),

@@ -53,6 +53,7 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
   bool _isMoreMenuOpen = false;
   late bool _isPinned;
   late bool _showInMenuBar;
+  late bool _showArchivedInMenuBar;
 
   /// Whether the title row is expanded (icon button + TextField visible).
   /// Starts true when editing an existing item or when initialTitle is given.
@@ -81,6 +82,7 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
     _selectedIcon = widget.item.icon;
     _isPinned = widget.item.isPinned;
     _showInMenuBar = widget.item.showInMenuBar;
+    _showArchivedInMenuBar = widget.item.showArchivedInMenuBar;
     _previewTextSizeIndex = ref.read(noteTextSizeIndexProvider);
 
     // Show title row expanded when editing or when a pre-filled title exists
@@ -358,6 +360,7 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
       item: widget.item.copyWith(
         isPinned: _isPinned,
         showInMenuBar: _showInMenuBar,
+        showArchivedInMenuBar: _showArchivedInMenuBar,
       ),
       isDark: isDark,
       globalAnchor: offset,
@@ -365,9 +368,15 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
       titleOverride: _titleController.text,
       contentOverride: _contentController.text,
       onDeleted: () => Navigator.of(context).pop(),
+      onArchiveChanged: () => Navigator.of(context).pop(),
       onPinnedChanged: (value) => setState(() => _isPinned = value),
-      onMenuBarVisibilityChanged: (value) =>
-          setState(() => _showInMenuBar = value),
+      onMenuBarVisibilityChanged: (value) => setState(() {
+        if (widget.item.archivedAt != null) {
+          _showArchivedInMenuBar = value;
+        } else {
+          _showInMenuBar = value;
+        }
+      }),
       onMenuOpened: () => setState(() => _isMoreMenuOpen = true),
       onMenuClosed: () {
         if (mounted) setState(() => _isMoreMenuOpen = false);

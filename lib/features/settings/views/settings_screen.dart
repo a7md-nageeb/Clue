@@ -14,6 +14,7 @@ import '../../../core/sync/sync_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/custom_toast.dart';
+import '../../items/views/archive_screen.dart';
 import '../../items/widgets/note_text_size_sheet.dart';
 import '../providers/settings_provider.dart';
 
@@ -92,6 +93,40 @@ class SettingsScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 children: [
                   _buildAccountCard(context, ref, isDark, currentUser),
+                  const SizedBox(height: 20),
+                  _buildSection(
+                    isDark: isDark,
+                    title: 'Notes',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _openArchive(context),
+                      child: _SettingsGlassCard(
+                        isDark: isDark,
+                        height: 72,
+                        child: _buildSettingsRow(
+                          isDark: isDark,
+                          iconName: 'archive',
+                          title: 'Archive',
+                          subtitle: 'Notes you put away',
+                          trailing: SecondaryButton(
+                            width: 48,
+                            height: 48,
+                            padding: EdgeInsets.zero,
+                            onTap: () => _openArchive(context),
+                            child: SvgPicture.asset(
+                              IconAssets.getLinePath('arrow-right-alt2'),
+                              width: 24,
+                              height: 24,
+                              colorFilter: ColorFilter.mode(
+                                isDark ? Colors.white : AppTheme.charcoal900,
+                                BlendMode.srcIn,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 20),
                   if (currentUser != null) ...[
                     _buildSection(
@@ -669,6 +704,12 @@ class SettingsScreen extends ConsumerWidget {
         trailing,
       ],
     );
+  }
+
+  void _openArchive(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const ArchiveScreen()));
   }
 
   void _goToSignIn(BuildContext context, WidgetRef ref) {

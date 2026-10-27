@@ -33,6 +33,7 @@ Future<void> showItemMoreMenu({
   String? titleOverride,
   String? contentOverride,
   VoidCallback? onDeleted,
+  VoidCallback? onArchiveChanged,
   void Function(bool isPinned)? onPinnedChanged,
   void Function(bool showInMenuBar)? onMenuBarVisibilityChanged,
   VoidCallback? onMenuOpened,
@@ -115,6 +116,7 @@ Future<void> showItemMoreMenu({
                           titleOverride: titleOverride,
                           contentOverride: contentOverride,
                           onDeleted: onDeleted,
+                          onArchiveChanged: onArchiveChanged,
                           onPinnedChanged: onPinnedChanged,
                           onMenuBarVisibilityChanged:
                               onMenuBarVisibilityChanged,
@@ -159,11 +161,13 @@ List<Widget> _buildMenuItems({
   String? titleOverride,
   String? contentOverride,
   VoidCallback? onDeleted,
+  VoidCallback? onArchiveChanged,
   void Function(bool isPinned)? onPinnedChanged,
   void Function(bool showInMenuBar)? onMenuBarVisibilityChanged,
 }) {
   final title = titleOverride ?? item.title;
   final content = contentOverride ?? item.content;
+  final isArchived = item.archivedAt != null;
 
   return [
     _ItemMoreMenuItem(
@@ -183,55 +187,64 @@ List<Widget> _buildMenuItems({
         }
       },
     ),
-    _ItemMoreMenuItem(
-      iconPath: IconAssets.getLinePath(
-        item.isPinned ? 'arrow-fromLine-down' : 'arrow-toLine-up',
-      ),
-      label: item.isPinned ? 'Remove from Top' : 'Move to Top',
-      onTap: () async {
-        final hostContext = Navigator.of(context).context;
-        Navigator.of(context).pop();
-        final nextValue = !item.isPinned;
-        onPinnedChanged?.call(nextValue);
+    if (!isArchived)
+      _ItemMoreMenuItem(
+        iconPath: IconAssets.getLinePath(
+          item.isPinned ? 'arrow-fromLine-down' : 'arrow-toLine-up',
+        ),
+        label: item.isPinned ? 'Remove from Top' : 'Move to Top',
+        onTap: () async {
+          final hostContext = Navigator.of(context).context;
+          Navigator.of(context).pop();
+          final nextValue = !item.isPinned;
+          onPinnedChanged?.call(nextValue);
 
-        try {
-          await ref.read(itemOperationsProvider).togglePin(item.id);
-          if (!hostContext.mounted) return;
-          CustomToast.show(
-            hostContext,
-            nextValue ? 'Moved to top!' : 'Removed from top.',
-            isSuccess: true,
-          );
-        } catch (e) {
-          onPinnedChanged?.call(item.isPinned);
-          if (hostContext.mounted) {
+          try {
+            await ref.read(itemOperationsProvider).togglePin(item.id);
+            if (!hostContext.mounted) return;
             CustomToast.show(
               hostContext,
-              'Failed to update pin: $e',
-              isSuccess: false,
+              nextValue ? 'Moved to top!' : 'Removed from top.',
+              isSuccess: true,
             );
+          } catch (e) {
+            onPinnedChanged?.call(item.isPinned);
+            if (hostContext.mounted) {
+              CustomToast.show(
+                hostContext,
+                'Failed to update pin: $e',
+                isSuccess: false,
+              );
+            }
           }
-        }
-      },
-    ),
+        },
+      ),
     if (defaultTargetPlatform == TargetPlatform.macOS)
       _ItemMoreMenuItem(
         iconPath: IconAssets.getLinePath(
-          item.showInMenuBar ? 'eye-off' : 'eye',
+          (isArchived ? item.showArchivedInMenuBar : item.showInMenuBar)
+              ? 'eye-off'
+              : 'eye',
         ),
-        label: item.showInMenuBar
+        label: (isArchived ? item.showArchivedInMenuBar : item.showInMenuBar)
             ? "Don't show in menu bar"
             : 'Show in menu bar',
         onTap: () async {
           final hostContext = Navigator.of(context).context;
           Navigator.of(context).pop();
-          final nextValue = !item.showInMenuBar;
+          final currentlyShown = isArchived
+              ? item.showArchivedInMenuBar
+              : item.showInMenuBar;
+          final nextValue = !currentlyShown;
           onMenuBarVisibilityChanged?.call(nextValue);
 
           try {
-            await ref
-                .read(itemOperationsProvider)
-                .setShowInMenuBar(item.id, nextValue);
+            final ops = ref.read(itemOperationsProvider);
+            if (isArchived) {
+              await ops.setShowArchivedInMenuBar(item.id, nextValue);
+            } else {
+              await ops.setShowInMenuBar(item.id, nextValue);
+            }
             if (!hostContext.mounted) return;
             CustomToast.show(
               hostContext,
@@ -239,7 +252,7 @@ List<Widget> _buildMenuItems({
               isSuccess: true,
             );
           } catch (e) {
-            onMenuBarVisibilityChanged?.call(item.showInMenuBar);
+            onMenuBarVisibilityChanged?.call(currentlyShown);
             if (hostContext.mounted) {
               CustomToast.show(
                 hostContext,
@@ -251,6 +264,20 @@ List<Widget> _buildMenuItems({
         },
       ),
     _ItemMoreMenuItem(
+      iconPath: IconAssets.getLinePath(isArchived ? 'inbox' : 'archive'),
+      label: isArchived ? 'Unarchive' : 'Archive',
+      onTap: () async {
+        final hostContext = Navigator.of(context).context;
+        Navigator.of(context).pop();
+        final changed = await toggleItemArchived(
+          context: hostContext,
+          ref: ref,
+          item: item,
+        );
+        if (changed) onArchiveChanged?.call();
+      },
+    ),
+    _ItemMoreMenuItem(
       iconPath: IconAssets.getLinePath('bin'),
       label: 'Delete',
       textColor: const Color(0xFF992929),
@@ -258,39 +285,91 @@ List<Widget> _buildMenuItems({
       onTap: () async {
         final hostContext = Navigator.of(context).context;
         Navigator.of(context).pop();
-        final confirmed = await showDeleteItemSheet(
+        final deleted = await confirmAndDeleteItem(
           context: hostContext,
+          ref: ref,
           item: item,
         );
-
-        if (confirmed != true) return;
-
-        try {
-          await ref.read(itemOperationsProvider).deleteItem(item.id);
-          if (hostContext.mounted) {
-            CustomToast.show(
-              hostContext,
-              'Item deleted',
-              isSuccess: true,
-              actionLabel: 'Undo',
-              onAction: () {
-                ref.read(itemOperationsProvider).restoreItem(item);
-              },
-            );
-          }
-          onDeleted?.call();
-        } catch (e) {
-          if (hostContext.mounted) {
-            CustomToast.show(
-              hostContext,
-              'Failed to delete item: $e',
-              isSuccess: false,
-            );
-          }
-        }
+        if (deleted) onDeleted?.call();
       },
     ),
   ];
+}
+
+/// Archives an active note or unarchives an archived one, with an Undo toast.
+/// Returns whether the change was saved.
+Future<bool> toggleItemArchived({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Item item,
+}) async {
+  final isArchived = item.archivedAt != null;
+  final ops = ref.read(itemOperationsProvider);
+
+  try {
+    if (isArchived) {
+      await ops.unarchiveItem(item.id);
+    } else {
+      await ops.archiveItem(item.id);
+    }
+    if (context.mounted) {
+      CustomToast.show(
+        context,
+        isArchived ? 'Moved back to notes' : 'Archived',
+        isSuccess: true,
+        actionLabel: 'Undo',
+        onAction: () {
+          if (isArchived) {
+            ops.archiveItem(item.id);
+          } else {
+            ops.unarchiveItem(item.id);
+          }
+        },
+      );
+    }
+    return true;
+  } catch (e) {
+    if (context.mounted) {
+      CustomToast.show(
+        context,
+        isArchived ? 'Failed to unarchive: $e' : 'Failed to archive: $e',
+        isSuccess: false,
+      );
+    }
+    return false;
+  }
+}
+
+/// Asks for confirmation, deletes the note, and shows an Undo toast.
+/// Returns whether the note was deleted.
+Future<bool> confirmAndDeleteItem({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Item item,
+}) async {
+  final confirmed = await showDeleteItemSheet(context: context, item: item);
+  if (confirmed != true || !context.mounted) return false;
+
+  try {
+    await ref.read(itemOperationsProvider).deleteItem(item.id);
+    if (context.mounted) {
+      CustomToast.show(
+        context,
+        'Item deleted',
+        isSuccess: true,
+        actionLabel: 'Undo',
+        onAction: () {
+          ref.read(itemOperationsProvider).restoreItem(item);
+        },
+      );
+    }
+    return true;
+  } catch (e) {
+    if (context.mounted) {
+      CustomToast.show(context, 'Failed to delete item: $e', isSuccess: false);
+    }
+    return false;
+  }
 }
 
 class _ItemMoreMenuItem extends StatelessWidget {

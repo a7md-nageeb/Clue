@@ -11,9 +11,12 @@ class Items extends Table {
   TextColumn get icon => text().nullable()();
   BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
   BoolColumn get showInMenuBar => boolean().withDefault(const Constant(true))();
+  BoolColumn get showArchivedInMenuBar =>
+      boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
+  DateTimeColumn get archivedAt => dateTime().nullable()();
   TextColumn get syncStatus =>
       text()(); // 'synced', 'pending_insert', 'pending_update', 'pending_delete'
 
@@ -26,7 +29,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(conn.connect());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -34,6 +37,16 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) {
         await customStatement(
           'ALTER TABLE items ADD COLUMN show_in_menu_bar INTEGER NOT NULL DEFAULT 1',
+        );
+      }
+      if (from < 3) {
+        await customStatement(
+          'ALTER TABLE items ADD COLUMN archived_at INTEGER',
+        );
+      }
+      if (from < 4) {
+        await customStatement(
+          'ALTER TABLE items ADD COLUMN show_archived_in_menu_bar INTEGER NOT NULL DEFAULT 0',
         );
       }
     },
@@ -46,7 +59,44 @@ class AppDatabase extends _$AppDatabase {
           ..where(
             (t) =>
                 t.deletedAt.isNull() &
+                t.archivedAt.isNull() &
                 (userId == null ? t.userId.isNull() : t.userId.equals(userId)),
+          )
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.isPinned, mode: OrderingMode.desc),
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+          ]))
+        .watch();
+  }
+
+  Stream<List<Item>> watchArchivedItemsForUser(String? userId) {
+    return (select(items)
+          ..where(
+            (t) =>
+                t.deletedAt.isNull() &
+                t.archivedAt.isNotNull() &
+                (userId == null ? t.userId.isNull() : t.userId.equals(userId)),
+          )
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.archivedAt, mode: OrderingMode.desc),
+          ]))
+        .watch();
+  }
+
+  /// Notes that belong in the macOS menu bar. Archived notes stay out unless
+  /// the user turns the menu bar back on for that note.
+  Stream<List<Item>> watchMenuBarItemsForUser(String? userId) {
+    return (select(items)
+          ..where(
+            (t) =>
+                t.deletedAt.isNull() &
+                (userId == null ? t.userId.isNull() : t.userId.equals(userId)) &
+                ((t.archivedAt.isNull() & t.showInMenuBar.equals(true)) |
+                    (t.archivedAt.isNotNull() &
+                        t.showArchivedInMenuBar.equals(true))),
           )
           ..orderBy([
             (t) =>

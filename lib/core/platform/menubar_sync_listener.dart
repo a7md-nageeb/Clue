@@ -39,19 +39,14 @@ class _MenuBarSyncListenerState extends ConsumerState<MenuBarSyncListener> {
 
   Future<void> _handleRefresh() async {
     await ref.read(syncServiceProvider).sync();
-    final items = ref.read(activeItemsStreamProvider).value ?? const <Item>[];
-    await MenuBarService.updateItems(
-      items.where((item) => item.showInMenuBar).toList(growable: false),
-    );
+    final items = ref.read(menuBarItemsStreamProvider).value ?? const <Item>[];
+    await MenuBarService.updateItems(items);
   }
 
   void _scheduleSync(List<Item> items) {
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 100), () {
-      final menuBarItems = items
-          .where((item) => item.showInMenuBar)
-          .toList(growable: false);
-      MenuBarService.updateItems(menuBarItems);
+      MenuBarService.updateItems(items);
     });
   }
 
@@ -59,12 +54,12 @@ class _MenuBarSyncListenerState extends ConsumerState<MenuBarSyncListener> {
   Widget build(BuildContext context) {
     if (Platform.isMacOS) {
       ref.listen<AsyncValue<List<Item>>>(
-        activeItemsStreamProvider,
+        menuBarItemsStreamProvider,
         (_, next) => next.whenData(_scheduleSync),
       );
 
       if (!_didInitialSync) {
-        final itemsAsync = ref.watch(activeItemsStreamProvider);
+        final itemsAsync = ref.watch(menuBarItemsStreamProvider);
         itemsAsync.whenData((items) {
           _didInitialSync = true;
           _scheduleSync(items);

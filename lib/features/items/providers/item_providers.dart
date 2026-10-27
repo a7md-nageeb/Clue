@@ -55,6 +55,18 @@ final activeItemsStreamProvider = StreamProvider<List<Item>>((ref) {
   return db.watchActiveItemsForUser(currentUser?.id);
 });
 
+final menuBarItemsStreamProvider = StreamProvider<List<Item>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final currentUser = ref.watch(currentUserProvider);
+  return db.watchMenuBarItemsForUser(currentUser?.id);
+});
+
+final archivedItemsStreamProvider = StreamProvider<List<Item>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final currentUser = ref.watch(currentUserProvider);
+  return db.watchArchivedItemsForUser(currentUser?.id);
+});
+
 // Provider for filtered items based on search query
 final filteredItemsProvider = Provider<AsyncValue<List<Item>>>((ref) {
   final itemsAsync = ref.watch(activeItemsStreamProvider);
@@ -104,9 +116,11 @@ class ItemOperations {
       icon: icon,
       isPinned: false,
       showInMenuBar: true,
+      showArchivedInMenuBar: false,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
+      archivedAt: null,
       syncStatus: _userId != null ? 'pending_insert' : 'synced',
     );
 
@@ -169,6 +183,25 @@ class ItemOperations {
     _syncService.sync();
   }
 
+  Future<void> setShowArchivedInMenuBar(String id, bool show) async {
+    final existing = await _db.getItem(id);
+    if (existing == null) return;
+
+    final now = DateTime.now().toUtc();
+    final updated = existing.copyWith(
+      showArchivedInMenuBar: show,
+      updatedAt: now,
+      syncStatus: _userId == null
+          ? 'synced'
+          : (existing.syncStatus == 'pending_insert'
+                ? 'pending_insert'
+                : 'pending_update'),
+    );
+
+    await _db.saveItem(updated);
+    _syncService.sync();
+  }
+
   Future<void> pinToTop(String id) async {
     final existing = await _db.getItem(id);
     if (existing == null) return;
@@ -182,6 +215,30 @@ class ItemOperations {
 
     await _db.saveItem(updated);
     // Trigger sync
+    _syncService.sync();
+  }
+
+  Future<void> archiveItem(String id) => _setArchivedAt(id, archived: true);
+
+  Future<void> unarchiveItem(String id) => _setArchivedAt(id, archived: false);
+
+  Future<void> _setArchivedAt(String id, {required bool archived}) async {
+    final existing = await _db.getItem(id);
+    if (existing == null) return;
+
+    final now = DateTime.now().toUtc();
+    final updated = existing.copyWith(
+      archivedAt: Value(archived ? now : null),
+      showArchivedInMenuBar: archived ? false : existing.showArchivedInMenuBar,
+      updatedAt: now,
+      syncStatus: _userId == null
+          ? 'synced'
+          : (existing.syncStatus == 'pending_insert'
+                ? 'pending_insert'
+                : 'pending_update'),
+    );
+
+    await _db.saveItem(updated);
     _syncService.sync();
   }
 
