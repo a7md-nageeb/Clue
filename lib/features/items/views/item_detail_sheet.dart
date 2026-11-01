@@ -367,8 +367,6 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
       placement: ItemMoreMenuPlacement.belowTopRight,
       titleOverride: _titleController.text,
       contentOverride: _contentController.text,
-      onDeleted: () => Navigator.of(context).pop(),
-      onArchiveChanged: () => Navigator.of(context).pop(),
       onPinnedChanged: (value) => setState(() => _isPinned = value),
       onMenuBarVisibilityChanged: (value) => setState(() {
         if (widget.item.archivedAt != null) {

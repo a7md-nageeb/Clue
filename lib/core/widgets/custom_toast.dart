@@ -19,7 +19,10 @@ class CustomToast {
     String? actionLabel,
     VoidCallback? onAction,
   }) {
-    final overlayState = Overlay.of(context);
+    // A navigator's own context sits above its overlay, so fall back to it.
+    final overlayState =
+        Overlay.maybeOf(context) ?? Navigator.maybeOf(context)?.overlay;
+    if (overlayState == null) return;
     var unblurEnabled = true;
     var fromBottom = true;
     var subtleMotion = true;

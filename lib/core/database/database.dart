@@ -120,9 +120,13 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
-  // Insert or update item
+  // Insert or update item.
+  // A full [Item] is the desired row, so nulls must be written. Drift's
+  // default insert skips null columns, which left archived_at set on unarchive.
   Future<void> saveItem(Insertable<Item> item) async {
-    await into(items).insertOnConflictUpdate(item);
+    await into(items).insertOnConflictUpdate(
+      item is Item ? item.toCompanion(false) : item,
+    );
   }
 
   // Delete item locally (soft delete)

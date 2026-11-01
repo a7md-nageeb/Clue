@@ -296,14 +296,15 @@ List<Widget> _buildMenuItems({
   ];
 }
 
-/// Archives an active note or unarchives an archived one, with an Undo toast.
-/// Returns whether the change was saved.
+/// Archives an active note or unarchives an archived one, returns to the home
+/// screen, and shows an Undo toast there. Returns whether the change was saved.
 Future<bool> toggleItemArchived({
   required BuildContext context,
   required WidgetRef ref,
   required Item item,
 }) async {
   final isArchived = item.archivedAt != null;
+  final navigator = Navigator.of(context);
   final ops = ref.read(itemOperationsProvider);
 
   try {
@@ -312,9 +313,10 @@ Future<bool> toggleItemArchived({
     } else {
       await ops.archiveItem(item.id);
     }
-    if (context.mounted) {
+    if (navigator.mounted) {
+      navigator.popUntil((route) => route.isFirst);
       CustomToast.show(
-        context,
+        navigator.context,
         isArchived ? 'Moved back to notes' : 'Archived',
         isSuccess: true,
         actionLabel: 'Undo',
@@ -340,8 +342,8 @@ Future<bool> toggleItemArchived({
   }
 }
 
-/// Asks for confirmation, deletes the note, and shows an Undo toast.
-/// Returns whether the note was deleted.
+/// Asks for confirmation, deletes the note, returns to the home screen, and
+/// shows an Undo toast there. Returns whether the note was deleted.
 Future<bool> confirmAndDeleteItem({
   required BuildContext context,
   required WidgetRef ref,
@@ -350,17 +352,19 @@ Future<bool> confirmAndDeleteItem({
   final confirmed = await showDeleteItemSheet(context: context, item: item);
   if (confirmed != true || !context.mounted) return false;
 
+  final navigator = Navigator.of(context);
+  // The screen that owns [ref] may be popped below; Undo must not use it.
+  final ops = ref.read(itemOperationsProvider);
   try {
-    await ref.read(itemOperationsProvider).deleteItem(item.id);
-    if (context.mounted) {
+    await ops.deleteItem(item.id);
+    if (navigator.mounted) {
+      navigator.popUntil((route) => route.isFirst);
       CustomToast.show(
-        context,
+        navigator.context,
         'Item deleted',
         isSuccess: true,
         actionLabel: 'Undo',
-        onAction: () {
-          ref.read(itemOperationsProvider).restoreItem(item);
-        },
+        onAction: () => ops.restoreItem(item),
       );
     }
     return true;
