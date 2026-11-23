@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
+
+import '../../../core/widgets/widget_snapshot.dart';
 
 // SharedPreferences provider
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -76,10 +79,7 @@ class BiometricsNotifier extends Notifier<bool> {
           biometricOnly: false,
         );
         if (authenticated) {
-          state = true;
-          final prefs = ref.read(sharedPreferencesProvider);
-          await prefs.setBool(_key, true);
-          return true;
+          return await _saveEnabled(true);
         }
       } catch (e) {
         debugPrint('Biometrics validation error: $e');
@@ -87,10 +87,37 @@ class BiometricsNotifier extends Notifier<bool> {
       }
       return false;
     } else {
-      state = false;
-      final prefs = ref.read(sharedPreferencesProvider);
-      await prefs.setBool(_key, false);
+      return _saveEnabled(false);
+    }
+  }
+
+  Future<bool> _saveEnabled(bool enabled) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    final isIos = !kIsWeb && Platform.isIOS;
+    var widgetPrivacyChanged = false;
+    try {
+      if (isIos) {
+        await widgetChannel.invokeMethod<void>('setWidgetPrivacy', enabled);
+        widgetPrivacyChanged = true;
+      }
+      if (!await prefs.setBool(_key, enabled)) {
+        throw StateError('App Lock preference was not saved');
+      }
+
+      state = enabled;
       return true;
+    } catch (e) {
+      if (widgetPrivacyChanged) {
+        try {
+          await widgetChannel.invokeMethod<void>('setWidgetPrivacy', state);
+        } catch (restoreError) {
+          debugPrint(
+            'Could not restore widget privacy settings: $restoreError',
+          );
+        }
+      }
+      debugPrint('Could not save App Lock settings: $e');
+      return false;
     }
   }
 
@@ -170,53 +197,12 @@ class StartAtStartupNotifier extends Notifier<bool> {
   }
 }
 
-final toastUnblurEnabledProvider = NotifierProvider<ToastUnblurNotifier, bool>(
-  ToastUnblurNotifier.new,
-);
-
-class ToastUnblurNotifier extends Notifier<bool> {
-  static const _key = 'toast_unblur_enabled';
-
-  @override
-  bool build() {
-    final prefs = ref.watch(sharedPreferencesProvider);
-    return prefs.getBool(_key) ?? true;
-  }
-
-  Future<void> setEnabled(bool enabled) async {
-    state = enabled;
-    final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setBool(_key, enabled);
-  }
-}
-
 final toastFromBottomProvider = NotifierProvider<ToastFromBottomNotifier, bool>(
   ToastFromBottomNotifier.new,
 );
 
 class ToastFromBottomNotifier extends Notifier<bool> {
   static const _key = 'toast_from_bottom';
-
-  @override
-  bool build() {
-    final prefs = ref.watch(sharedPreferencesProvider);
-    return prefs.getBool(_key) ?? true;
-  }
-
-  Future<void> setEnabled(bool enabled) async {
-    state = enabled;
-    final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setBool(_key, enabled);
-  }
-}
-
-final toastSubtleMotionProvider =
-    NotifierProvider<ToastSubtleMotionNotifier, bool>(
-      ToastSubtleMotionNotifier.new,
-    );
-
-class ToastSubtleMotionNotifier extends Notifier<bool> {
-  static const _key = 'toast_subtle_motion';
 
   @override
   bool build() {

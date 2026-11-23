@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/glass_card_decoration.dart';
 
 class NoteTextSizeSheet extends StatefulWidget {
   const NoteTextSizeSheet({
@@ -32,31 +33,12 @@ class _NoteTextSizeSheetState extends State<NoteTextSizeSheet> {
     final sheet = Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(16, 12, 16, 28 + bottomInset),
-      decoration: BoxDecoration(
+      decoration: GlassCardDecoration(
+        isDark: Theme.of(context).brightness == Brightness.dark,
         color: isDark
             ? Colors.white.withValues(alpha: 0.08)
             : AppTheme.charcoal50.withValues(alpha: 0.5),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.75),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(1, 1),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(-1, -1),
-            blurStyle: BlurStyle.inner,
-          ),
-        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -103,9 +85,6 @@ class _NoteTextSizeSheetState extends State<NoteTextSizeSheet> {
       child: Container(
         decoration: const BoxDecoration(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          boxShadow: [
-            BoxShadow(color: Color(0x0A000000), blurRadius: 2, spreadRadius: 1),
-          ],
         ),
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -158,36 +137,9 @@ class NoteTextSizeControl extends StatelessWidget {
     final surface = Container(
       height: 72,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.white.withValues(alpha: 0.4),
+      decoration: GlassCardDecoration(
+        isDark: Theme.of(context).brightness == Brightness.dark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : AppTheme.charcoal900.withValues(alpha: 0.12),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.75),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(1, 1),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(-1, -1),
-            blurStyle: BlurStyle.inner,
-          ),
-        ],
       ),
       child: content,
     );
@@ -195,9 +147,6 @@ class NoteTextSizeControl extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.all(Radius.circular(16)),
-        boxShadow: [
-          BoxShadow(color: Color(0x0A000000), blurRadius: 2, spreadRadius: 1),
-        ],
       ),
       child: ClipRRect(
         borderRadius: const BorderRadius.all(Radius.circular(16)),

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/auth/guest_provider.dart';
 import '../../../core/constants/icon_assets.dart';
@@ -200,12 +201,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
       }
     } catch (e) {
       if (mounted) {
-        final errorText = e.toString();
-        final message = errorText.contains('cancel')
-            ? 'Google Sign-In was cancelled'
-            : kDebugMode
-            ? 'Google Sign-In failed: $errorText'
-            : 'Google Sign-In failed. Please try again.';
+        final message = switch (e) {
+          GoogleSignInException(
+            code: GoogleSignInExceptionCode.clientConfigurationError,
+          ) =>
+            'Google Sign-In isn’t configured for this build.',
+          GoogleSignInException(code: GoogleSignInExceptionCode.canceled) =>
+            defaultTargetPlatform == TargetPlatform.android
+                ? 'Google Sign-In didn’t complete. Please try again.'
+                : 'Google Sign-In was cancelled.',
+          _ => 'Google Sign-In failed. Please try again.',
+        };
         CustomToast.show(context, message, isSuccess: false);
       }
     } finally {
@@ -423,14 +429,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
                               ? null
                               : _signInWithApple,
                           onEmailTap: _openEmailAuth,
-                          onGuestTap: () {
-                            ref.read(guestModeProvider.notifier).state = true;
-                            CustomToast.show(
-                              context,
-                              'Entering Guest Mode.',
-                              isSuccess: true,
-                            );
-                          },
+                          onGuestTap: () => ref
+                              .read(guestModeProvider.notifier)
+                              .setMode(true),
                         ),
                       ),
                     ),

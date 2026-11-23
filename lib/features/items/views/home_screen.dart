@@ -8,6 +8,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/item_providers.dart';
 import '../../../core/database/database.dart';
+import '../../../core/auth/auth_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_toast.dart';
 import '../../../core/haptics/app_haptics.dart';
@@ -23,6 +24,7 @@ import '../../../core/widgets/widget_updater.dart';
 import '../../settings/views/settings_screen.dart';
 import 'archive_screen.dart';
 import '../../settings/providers/settings_provider.dart';
+import '../../../core/widgets/glass_card_decoration.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -32,18 +34,29 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  static const _pageSize = 50;
+  final _scrollController = ScrollController();
+  final _tagsScrollController = ScrollController();
+  int _visibleLimit = _pageSize;
+  bool _loadingPage = false;
+  bool _hasMore = false;
+  List<Item>? _loadedItems;
+  ({String? userId, String search, String? category})? _pageKey;
+  ({String? userId, String search, String? category})? _displayedPageKey;
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _fabKey = GlobalKey();
   String? _selectedCategory;
   String? _openSwipeItemId;
-  bool _isTagsScrolled = false;
   DateTime? _lastWidgetCopyToast;
 
   @override
   void initState() {
     super.initState();
     _searchController.addListener(_syncSearchQuery);
+    _scrollController.addListener(() {
+      if (_scrollController.position.extentAfter < 600) _loadMore();
+    });
     _searchFocusNode.addListener(() {
       setState(() {});
     });
@@ -51,10 +64,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
+    _tagsScrollController.dispose();
     _searchController.removeListener(_syncSearchQuery);
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  void _loadMore() {
+    if (!mounted || _loadingPage || !_hasMore) return;
+    setState(() {
+      _visibleLimit += _pageSize;
+      _loadingPage = true;
+    });
   }
 
   void _syncSearchQuery() {
@@ -70,7 +93,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _showSharedLinkSheet(String link) {
-    ref.read(pendingSharedLinkProvider.notifier).state = null;
+    ref.read(pendingSharedLinkProvider.notifier).setLink(null);
 
     String defaultTitle = 'Shared Link';
     try {
@@ -126,64 +149,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required Map<String, int> iconCounts,
     required bool isDark,
   }) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        final isScrolled = notification.metrics.pixels > 0;
-        if (_isTagsScrolled != isScrolled) {
-          Future.microtask(() {
-            if (mounted) {
-              setState(() => _isTagsScrolled = isScrolled);
-            }
-          });
-        }
-        return false;
-      },
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(right: 20),
-        child: Row(
-          children: iconCounts.keys.toList().asMap().entries.map((entry) {
-            final index = entry.key;
-            final iconName = entry.value;
-            final count = iconCounts[iconName]!;
-            final isTagActive = _selectedCategory == iconName;
+    return SingleChildScrollView(
+      controller: _tagsScrollController,
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(right: 20),
+      child: Row(
+        children: iconCounts.keys.toList().asMap().entries.map((entry) {
+          final index = entry.key;
+          final iconName = entry.value;
+          final count = iconCounts[iconName]!;
+          final isTagActive = _selectedCategory == iconName;
 
-            return Padding(
-              padding: EdgeInsets.only(left: index == 0 ? 0 : 8),
-              child: _buildTagChip(
-                context,
-                isActive: isTagActive,
-                isDark: isDark,
-                onTap: () => setState(() {
-                  _selectedCategory = isTagActive ? null : iconName;
-                }),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildItemIcon(
-                      iconName,
-                      size: 20,
+          return Padding(
+            padding: EdgeInsets.only(left: index == 0 ? 0 : 8),
+            child: _buildTagChip(
+              context,
+              isActive: isTagActive,
+              isDark: isDark,
+              onTap: () => setState(() {
+                _selectedCategory = isTagActive ? null : iconName;
+              }),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildItemIcon(
+                    iconName,
+                    size: 20,
+                    color: isTagActive
+                        ? Colors.white
+                        : (isDark ? Colors.white70 : AppTheme.charcoal900),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$count',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w400,
+                      fontSize: 16,
                       color: isTagActive
-                          ? Colors.white
-                          : (isDark ? Colors.white70 : AppTheme.charcoal900),
+                          ? AppTheme.ocean100
+                          : (isDark ? Colors.white38 : AppTheme.charcoal600),
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '$count',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w400,
-                        fontSize: 16,
-                        color: isTagActive
-                            ? AppTheme.ocean100
-                            : (isDark ? Colors.white38 : AppTheme.charcoal600),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            );
-          }).toList(),
-        ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -215,12 +226,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     CustomToast.show(context, 'Copied to clipboard!', isSuccess: true);
   }
 
-  Future<void> _refreshItems() async {
-    await Future.wait([
-      ref.read(syncServiceProvider).sync(),
-      Future<void>.delayed(const Duration(milliseconds: 900)),
-    ]);
-  }
+  Future<void> _refreshItems() => ref.read(syncServiceProvider).sync();
 
   @override
   Widget build(BuildContext context) {
@@ -254,9 +260,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _showWidgetCopyToast(ref.read(pendingWidgetCopyProvider));
     });
 
-    final filteredItemsAsync = ref.watch(filteredItemsProvider);
     final searchQuery = ref.watch(searchQueryProvider);
     final hasSearchQuery = searchQuery.trim().isNotEmpty;
+    final iconCounts =
+        ref.watch(categoryCountsProvider).asData?.value ??
+        const <String, int>{};
+    final totalCount = iconCounts.values.fold(0, (sum, count) => sum + count);
+    final selectedCategory = iconCounts.containsKey(_selectedCategory)
+        ? _selectedCategory
+        : null;
+    final key = (
+      userId: ref.watch(currentUserProvider)?.id,
+      search: searchQuery.trim(),
+      category: selectedCategory,
+    );
+    if (key != _pageKey) {
+      // Keep the current page mounted while another filter loads. Never
+      // carry notes across an account change.
+      if (_pageKey?.userId != key.userId) {
+        _loadedItems = null;
+        _displayedPageKey = null;
+      }
+      _pageKey = key;
+      _visibleLimit = _pageSize;
+      _hasMore = false;
+      _openSwipeItemId = null;
+    }
+    final page = ref.watch(
+      notePageProvider((
+        search: key.search,
+        category: key.category,
+        limit: _visibleLimit + 1,
+      )),
+    );
+    _loadingPage = page.isLoading;
+    if (page.asData case final data?) {
+      _loadedItems = data.value;
+      _displayedPageKey = key;
+      _hasMore = data.value.length > _visibleLimit;
+    }
+    final filteredItemsAsync = page.isLoading && _loadedItems != null
+        ? AsyncData(_loadedItems!)
+        : page;
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -274,34 +320,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           Positioned.fill(
             child: filteredItemsAsync.when(
               data: (items) {
-                final allItems =
-                    ref.watch(activeItemsStreamProvider).value ?? [];
-
-                final Map<String, int> iconCounts = {};
-                for (var item in allItems) {
-                  final icon = item.icon ?? 'note';
-                  iconCounts[icon] = (iconCounts[icon] ?? 0) + 1;
-                }
-
-                if (_selectedCategory != null &&
-                    !iconCounts.containsKey(_selectedCategory!)) {
-                  _selectedCategory = null;
-                }
-
-                final itemsToShow = _selectedCategory == null
-                    ? items
-                    : items
-                          .where(
-                            (item) =>
-                                (item.icon ?? 'note') == _selectedCategory,
-                          )
-                          .toList();
+                final itemsToShow = items.take(_visibleLimit).toList();
 
                 final bool isApple =
                     defaultTargetPlatform == TargetPlatform.iOS ||
                     defaultTargetPlatform == TargetPlatform.macOS;
 
                 Widget scrollView = CustomScrollView(
+                  controller: _scrollController,
                   clipBehavior: Clip.none,
                   physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
@@ -360,9 +386,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       delegate: _TopNavDelegate(
                         topPadding: topPadding,
                         isDark: isDark,
-                        hasTags: allItems.isNotEmpty,
+                        hasTags: totalCount > 0,
                         selectedCategory: _selectedCategory,
-                        totalItemsCount: allItems.length,
+                        totalItemsCount: totalCount,
                         logoRow: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -419,7 +445,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ],
                         ),
-                        tagsRow: allItems.isEmpty
+                        tagsRow: totalCount == 0
                             ? const SizedBox.shrink()
                             : SizedBox(
                                 height: 32, // Figma: chip height = 32
@@ -453,7 +479,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
-                                              '${allItems.length}',
+                                              '$totalCount',
                                               style: GoogleFonts.nunito(
                                                 fontWeight: FontWeight.w400,
                                                 fontSize: 16,
@@ -486,34 +512,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                                     // Horizontally Scrollable Category Tags
                                     Expanded(
-                                      child: _isTagsScrolled
-                                          ? ShaderMask(
-                                              shaderCallback: (Rect bounds) {
+                                      child: ClipRect(
+                                        child: AnimatedBuilder(
+                                          animation: _tagsScrollController,
+                                          child: _buildTagsScroller(
+                                            context,
+                                            iconCounts: iconCounts,
+                                            isDark: isDark,
+                                          ),
+                                          builder: (context, child) {
+                                            // Tie the fade to the actual offset,
+                                            // including returning to the start.
+                                            final offset =
+                                                _tagsScrollController.hasClients
+                                                ? _tagsScrollController
+                                                      .position
+                                                      .extentBefore
+                                                : 0.0;
+                                            final strength = (offset / 24)
+                                                .clamp(0.0, 1.0);
+                                            return ShaderMask(
+                                              blendMode: BlendMode.dstIn,
+                                              shaderCallback: (bounds) {
+                                                final fadeEnd = bounds.width > 0
+                                                    ? (24 / bounds.width).clamp(
+                                                        0.0,
+                                                        1.0,
+                                                      )
+                                                    : 1.0;
                                                 return LinearGradient(
                                                   begin: Alignment.centerLeft,
                                                   end: Alignment.centerRight,
-                                                  colors: const <Color>[
-                                                    Colors.transparent,
+                                                  colors: [
+                                                    Colors.white.withValues(
+                                                      alpha: 1 - strength,
+                                                    ),
                                                     Colors.white,
                                                   ],
-                                                  stops: [
-                                                    0.0,
-                                                    24.0 / bounds.width,
-                                                  ],
+                                                  stops: [0, fadeEnd],
                                                 ).createShader(bounds);
                                               },
-                                              blendMode: BlendMode.dstIn,
-                                              child: _buildTagsScroller(
-                                                context,
-                                                iconCounts: iconCounts,
-                                                isDark: isDark,
-                                              ),
-                                            )
-                                          : _buildTagsScroller(
-                                              context,
-                                              iconCounts: iconCounts,
-                                              isDark: isDark,
-                                            ),
+                                              child: child,
+                                            );
+                                          },
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -546,6 +589,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             sliver: SliverList(
                               delegate: SliverChildBuilderDelegate(
                                 (context, index) {
+                                  if (index == itemsToShow.length) {
+                                    return Center(
+                                      child: TextButton(
+                                        onPressed: _loadingPage
+                                            ? null
+                                            : _loadMore,
+                                        child: Text(
+                                          _loadingPage
+                                              ? 'Loading notes…'
+                                              : 'Load more',
+                                        ),
+                                      ),
+                                    );
+                                  }
                                   final item = itemsToShow[index];
                                   return _buildItemCard(
                                     context,
@@ -554,7 +611,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     textSizeIndex,
                                   );
                                 },
-                                childCount: itemsToShow.length,
+                                childCount:
+                                    itemsToShow.length + (_hasMore ? 1 : 0),
                                 findChildIndexCallback: (key) {
                                   if (key is! ValueKey<String>) return null;
                                   final index = itemsToShow.indexWhere(
@@ -580,7 +638,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 return scrollView;
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Center(child: Text('Error: $err')),
+              error: (err, stack) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Couldn’t load notes from this device.'),
+                    TextButton(
+                      onPressed: () => ref.invalidate(appDatabaseProvider),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
 
@@ -597,31 +666,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Positioned.fill(
                   child: Stack(
                     children: [
-                      // Progressive blur using ShaderMask
-                      if (!isAndroid)
-                        ClipRect(
-                          child: ShaderMask(
-                            shaderCallback: (bounds) => LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                isDark ? Colors.black : Colors.white,
-                              ],
-                              stops: const [0.0, 0.5],
-                            ).createShader(bounds),
-                            blendMode: BlendMode.dstIn,
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                              child: Container(
-                                color: isDark
-                                    ? Colors.black.withValues(alpha: 0.0)
-                                    : Colors.white.withValues(alpha: 0.0),
-                              ),
-                            ),
-                          ),
-                        ),
-                      // Optional: add a subtle gradient to simulate the surface fade-in
+                      // Solid fade. A live backdrop blur here is redrawn for every
+                      // scroll frame and is what made the list feel sluggish.
                       Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -710,23 +756,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: RepaintBoundary(
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(200),
-                              child: isAndroid
-                                  ? _buildSearchSurface(
-                                      isDark: isDark,
-                                      isSearchActive: isSearchActive,
-                                      hasSearchQuery: hasSearchQuery,
-                                    )
-                                  : BackdropFilter(
-                                      filter: ImageFilter.blur(
-                                        sigmaX: 8,
-                                        sigmaY: 8,
-                                      ),
-                                      child: _buildSearchSurface(
-                                        isDark: isDark,
-                                        isSearchActive: isSearchActive,
-                                        hasSearchQuery: hasSearchQuery,
-                                      ),
-                                    ),
+                              child: _buildSearchSurface(
+                                isDark: isDark,
+                                isSearchActive: isSearchActive,
+                                hasSearchQuery: hasSearchQuery,
+                              ),
                             ),
                           ),
                         ),
@@ -813,7 +847,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final showCancel = isSearchActive || hasSearchQuery;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
+      decoration: GlassCardDecoration(
+        isDark: Theme.of(context).brightness == Brightness.dark,
         color: isDark
             ? AppTheme.darkCard
             : (isSearchActive
@@ -826,26 +861,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               : Colors.white.withValues(alpha: 0.96),
           width: 1,
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0xF5FFFFFF),
-            blurRadius: 2,
-            offset: Offset(-1, -1),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Color(0xF5FFFFFF),
-            blurRadius: 2,
-            offset: Offset(1, 1),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Color(0xBFFFFFFF),
-            blurRadius: 8,
-            offset: Offset(0, 4),
-            blurStyle: BlurStyle.inner,
-          ),
-        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -928,7 +943,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
         // Figma: paddingL/R=12, paddingT/B=4, cornerRadius=200
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
@@ -966,26 +985,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Padding(
       key: ValueKey(item.id),
       padding: const EdgeInsets.only(bottom: 12), // Figma: itemSpacing=12
-      child: SwipeToDelete(
-        isOpen: _openSwipeItemId == item.id,
-        onOpenChanged: (open) {
-          setState(() {
-            _openSwipeItemId = open
-                ? item.id
-                : (_openSwipeItemId == item.id ? null : _openSwipeItemId);
-          });
-        },
-        onArchive: () =>
-            toggleItemArchived(context: context, ref: ref, item: item),
-        onDelete: () =>
-            confirmAndDeleteItem(context: context, ref: ref, item: item),
-        child: _buildItemCardSurface(
-          context,
-          item,
-          isDark,
-          hasTitle,
-          textToShow,
-          textSizeIndex,
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey(_displayedPageKey),
+        tween: Tween(begin: 0, end: 1),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, child) => Opacity(
+          opacity: 0.92 + 0.08 * progress,
+          child: Transform.translate(
+            offset: Offset(0, 3 * (1 - progress)),
+            child: child,
+          ),
+        ),
+        child: SwipeToDelete(
+          isOpen: _openSwipeItemId == item.id,
+          onOpenChanged: (open) {
+            setState(() {
+              _openSwipeItemId = open
+                  ? item.id
+                  : (_openSwipeItemId == item.id ? null : _openSwipeItemId);
+            });
+          },
+          onArchive: () =>
+              toggleItemArchived(context: context, ref: ref, item: item),
+          onDelete: () =>
+              confirmAndDeleteItem(context: context, ref: ref, item: item),
+          child: _buildItemCardSurface(
+            context,
+            item,
+            isDark,
+            hasTitle,
+            textToShow,
+            textSizeIndex,
+          ),
         ),
       ),
     );
@@ -1002,95 +1036,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     const radius = BorderRadius.all(Radius.circular(16));
     final surface = Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.white.withValues(alpha: 0.4),
+      decoration: GlassCardDecoration(
+        isDark: isDark,
         borderRadius: radius,
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0x1F141414),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.75),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(1, 1),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(-1, -1),
-            blurStyle: BlurStyle.inner,
-          ),
-        ],
+        // Light cards are a milky white slab. Dark cards use the same
+        // structure: an opaque lifted fill and a bright rim, without a
+        // per-card backdrop blur.
+        color: isDark ? const Color(0xFF2C2C2E) : null,
+        edgeColor: isDark ? Colors.white.withValues(alpha: 0.42) : null,
       ),
-      child: Stack(
+      child: Row(
         children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.center,
-                    colors: [
-                      Colors.white.withValues(alpha: isDark ? 0.10 : 0.28),
-                      Colors.white.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
+          _buildItemIcon(
+            item.icon,
+            size: 20,
+            color: isDark ? Colors.white70 : AppTheme.primaryOcean,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              textToShow,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: NoteTextSizes.scaledFrom(16, textSizeIndex),
+                fontWeight: hasTitle ? FontWeight.w700 : FontWeight.w400,
+                color: isDark ? Colors.white : AppTheme.ocean900,
               ),
             ),
           ),
-          Row(
-            children: [
-              _buildItemIcon(
-                item.icon,
-                size: 20,
-                color: isDark ? Colors.white70 : AppTheme.primaryOcean,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  textToShow,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: NoteTextSizes.scaledFrom(16, textSizeIndex),
-                    fontWeight: hasTitle ? FontWeight.w700 : FontWeight.w400,
-                    color: isDark ? Colors.white : AppTheme.ocean900,
-                  ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 24,
+            height: 24,
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: SvgPicture.asset(
+                IconAssets.getLinePath('copy'),
+                width: 20,
+                height: 20,
+                colorFilter: ColorFilter.mode(
+                  isDark ? Colors.white38 : AppTheme.charcoal500,
+                  BlendMode.srcIn,
                 ),
               ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 24,
-                height: 24,
-                child: Padding(
-                  padding: const EdgeInsets.all(2),
-                  child: SvgPicture.asset(
-                    IconAssets.getLinePath('copy'),
-                    width: 20,
-                    height: 20,
-                    colorFilter: ColorFilter.mode(
-                      isDark ? Colors.white38 : AppTheme.charcoal500,
-                      BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -1120,42 +1110,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               );
             }
           : null,
-      child: Container(
-        decoration: const BoxDecoration(
-          borderRadius: radius,
-          boxShadow: [
-            BoxShadow(color: Color(0x0A000000), blurRadius: 2, spreadRadius: 1),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Stack(
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    if (_openSwipeItemId == item.id) {
-                      setState(() => _openSwipeItemId = null);
-                      return;
-                    }
-                    _showDetailSheet(context, item);
-                  },
-                  child: surface,
+      child: RepaintBoundary(
+        child: Container(
+          decoration: const BoxDecoration(borderRadius: radius),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Stack(
+              children: [
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      if (_openSwipeItemId == item.id) {
+                        setState(() => _openSwipeItemId = null);
+                        return;
+                      }
+                      _showDetailSheet(context, item);
+                    },
+                    child: surface,
+                  ),
                 ),
-              ),
-              Positioned(
-                top: 0,
-                right: 0,
-                width: 48,
-                height: 48,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _copyContent(context, item),
-                  child: const SizedBox.expand(),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  width: 48,
+                  height: 48,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _copyContent(context, item),
+                    child: const SizedBox.expand(),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1164,6 +1151,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 }
 
 class _TopNavDelegate extends SliverPersistentHeaderDelegate {
+  // One kernel for the life of the header. Changing sigma every frame
+  // forces the blur to be rebuilt while the list is moving.
+  static final _headerBlur = ImageFilter.blur(sigmaX: 10, sigmaY: 10);
   final double topPadding;
   final bool isDark;
   final Widget logoRow;
@@ -1202,7 +1192,6 @@ class _TopNavDelegate extends SliverPersistentHeaderDelegate {
     final logoOpacity = (1.0 - progress * 2).clamp(0.0, 1.0);
     final logoTop = topPadding + 16 - shrinkOffset;
     final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    final glassProgress = isAndroid ? 1.0 : progress;
     final dividerProgress = progress < 0.08 ? 0.0 : progress;
 
     return Stack(
@@ -1213,14 +1202,12 @@ class _TopNavDelegate extends SliverPersistentHeaderDelegate {
           Positioned.fill(
             child: Stack(
               children: [
-                // Uniform blur for the entire top bar
-                if (!isAndroid)
+                // One header-sized blur, only after the bar starts covering
+                // the list. The bottom bar stays a plain fade.
+                if (!isAndroid && progress > 0)
                   ClipRect(
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(
-                        sigmaX: 10 * progress,
-                        sigmaY: 10 * progress,
-                      ),
+                      filter: _headerBlur,
                       child: const SizedBox.expand(),
                     ),
                   ),
@@ -1295,6 +1282,7 @@ class _TopNavDelegate extends SliverPersistentHeaderDelegate {
     return oldDelegate.topPadding != topPadding ||
         oldDelegate.isDark != isDark ||
         oldDelegate.hasTags != hasTags ||
+        oldDelegate.tagsRow != tagsRow ||
         oldDelegate.selectedCategory != selectedCategory ||
         oldDelegate.totalItemsCount != totalItemsCount;
   }

@@ -1,6 +1,3 @@
-import 'dart:ui';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -9,12 +6,14 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/icon_assets.dart';
 import '../../../core/database/database.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/page_header_glass.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../providers/item_providers.dart';
 import '../widgets/item_more_menu.dart';
 import '../widgets/swipe_to_delete.dart';
 import 'item_detail_sheet.dart';
+import '../../../core/widgets/glass_card_decoration.dart';
 
 class ArchiveScreen extends ConsumerStatefulWidget {
   const ArchiveScreen({super.key});
@@ -31,80 +30,82 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final archivedAsync = ref.watch(archivedItemsStreamProvider);
     final textSizeIndex = ref.watch(noteTextSizeIndexProvider);
+    final topInset = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
       backgroundColor: isDark ? AppTheme.darkSurface : AppTheme.charcoal50,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _buildHeader(context, isDark),
-            Expanded(
-              child: archivedAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Error: $e')),
-                data: (items) {
-                  if (items.isEmpty) return _buildEmptyState(isDark);
-                  return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      return Padding(
-                        key: ValueKey(item.id),
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: SwipeToDelete(
-                          isOpen: _openSwipeItemId == item.id,
-                          onOpenChanged: (open) => setState(() {
-                            _openSwipeItemId = open
-                                ? item.id
-                                : (_openSwipeItemId == item.id
-                                      ? null
-                                      : _openSwipeItemId);
-                          }),
-                          archiveIconName: 'inbox',
-                          onArchive: () => toggleItemArchived(
-                            context: context,
-                            ref: ref,
-                            item: item,
-                          ),
-                          onDelete: () => confirmAndDeleteItem(
-                            context: context,
-                            ref: ref,
-                            item: item,
-                          ),
-                          child: _ArchivedItemCard(
-                            item: item,
-                            isDark: isDark,
-                            textSizeIndex: textSizeIndex,
-                            onTap: () {
-                              if (_openSwipeItemId == item.id) {
-                                setState(() => _openSwipeItemId = null);
-                                return;
-                              }
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => ItemDetailSheet(item: item),
-                                ),
-                              );
-                            },
-                          ),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: archivedAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('Error: $e')),
+              data: (items) {
+                if (items.isEmpty) return _buildEmptyState(isDark, topInset);
+                return ListView.builder(
+                  padding: EdgeInsets.fromLTRB(20, topInset + 96, 20, 32),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return Padding(
+                      key: ValueKey(item.id),
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SwipeToDelete(
+                        isOpen: _openSwipeItemId == item.id,
+                        onOpenChanged: (open) => setState(() {
+                          _openSwipeItemId = open
+                              ? item.id
+                              : (_openSwipeItemId == item.id
+                                    ? null
+                                    : _openSwipeItemId);
+                        }),
+                        archiveIconName: 'inbox',
+                        onArchive: () => toggleItemArchived(
+                          context: context,
+                          ref: ref,
+                          item: item,
                         ),
-                      );
-                    },
-                  );
-                },
-              ),
+                        onDelete: () => confirmAndDeleteItem(
+                          context: context,
+                          ref: ref,
+                          item: item,
+                        ),
+                        child: _ArchivedItemCard(
+                          item: item,
+                          isDark: isDark,
+                          textSizeIndex: textSizeIndex,
+                          onTap: () {
+                            if (_openSwipeItemId == item.id) {
+                              setState(() => _openSwipeItemId = null);
+                              return;
+                            }
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ItemDetailSheet(item: item),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
             ),
-          ],
-        ),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: _buildHeader(context, isDark),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildHeader(BuildContext context, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+    final topInset = MediaQuery.paddingOf(context).top;
+    return PageHeaderGlass(
+      padding: EdgeInsets.fromLTRB(20, topInset + 12, 20, 20),
       child: Row(
         children: [
           SecondaryButton(
@@ -140,45 +141,48 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     );
   }
 
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SvgPicture.asset(
-              IconAssets.getLinePath('archive'),
-              width: 48,
-              height: 48,
-              colorFilter: ColorFilter.mode(
-                isDark ? Colors.white60 : AppTheme.primaryOcean,
-                BlendMode.srcIn,
+  Widget _buildEmptyState(bool isDark, double topInset) {
+    return Padding(
+      padding: EdgeInsets.only(top: topInset + 80),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SvgPicture.asset(
+                IconAssets.getLinePath('archive'),
+                width: 48,
+                height: 48,
+                colorFilter: ColorFilter.mode(
+                  isDark ? Colors.white60 : AppTheme.primaryOcean,
+                  BlendMode.srcIn,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Nothing archived yet',
-              style: GoogleFonts.nunito(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : AppTheme.ocean900,
-                letterSpacing: -0.045,
+              const SizedBox(height: 16),
+              Text(
+                'Nothing archived yet',
+                style: GoogleFonts.nunito(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : AppTheme.ocean900,
+                  letterSpacing: -0.045,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Archived notes stay here until you move them back',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.nunito(
-                fontSize: 16,
-                fontWeight: FontWeight.w400,
-                color: isDark
-                    ? Colors.white60
-                    : AppTheme.ocean900.withValues(alpha: 0.6),
+              const SizedBox(height: 12),
+              Text(
+                'Archived notes stay here until you move them back',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w400,
+                  color: isDark
+                      ? Colors.white60
+                      : AppTheme.ocean900.withValues(alpha: 0.6),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -216,36 +220,9 @@ class _ArchivedItemCard extends ConsumerWidget {
 
     final surface = Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.white.withValues(alpha: 0.4),
+      decoration: GlassCardDecoration(
+        isDark: Theme.of(context).brightness == Brightness.dark,
         borderRadius: radius,
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0x1F141414),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.75),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(1, 1),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(-1, -1),
-            blurStyle: BlurStyle.inner,
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -290,25 +267,12 @@ class _ArchivedItemCard extends ConsumerWidget {
           ? (details) => _openMenu(context, ref, details.globalPosition)
           : null,
       child: Container(
-        decoration: const BoxDecoration(
-          borderRadius: radius,
-          boxShadow: [
-            BoxShadow(color: Color(0x0A000000), blurRadius: 2, spreadRadius: 1),
-          ],
-        ),
+        decoration: const BoxDecoration(borderRadius: radius),
         child: ClipRRect(
           borderRadius: radius,
           child: Material(
             color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              child: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-                  ? surface
-                  : BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                      child: surface,
-                    ),
-            ),
+            child: InkWell(onTap: onTap, child: surface),
           ),
         ),
       ),

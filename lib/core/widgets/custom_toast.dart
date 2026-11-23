@@ -11,6 +11,12 @@ import '../../features/settings/providers/settings_provider.dart';
 class CustomToast {
   static OverlayEntry? _current;
 
+  static void dismiss() {
+    final entry = _current;
+    _current = null;
+    if (entry != null && entry.mounted) entry.remove();
+  }
+
   static void show(
     BuildContext context,
     String message, {
@@ -23,29 +29,20 @@ class CustomToast {
     final overlayState =
         Overlay.maybeOf(context) ?? Navigator.maybeOf(context)?.overlay;
     if (overlayState == null) return;
-    var unblurEnabled = true;
     var fromBottom = true;
-    var subtleMotion = true;
     try {
       final container = ProviderScope.containerOf(context, listen: false);
-      unblurEnabled = container.read(toastUnblurEnabledProvider);
       fromBottom = container.read(toastFromBottomProvider);
-      subtleMotion = container.read(toastSubtleMotionProvider);
     } catch (_) {}
 
-    if (_current != null && _current!.mounted) {
-      _current!.remove();
-    }
-    _current = null;
+    dismiss();
 
     late OverlayEntry overlayEntry;
     overlayEntry = OverlayEntry(
       builder: (context) => _ToastWidget(
         message: message,
         isSuccess: isSuccess,
-        unblurEnabled: unblurEnabled,
         fromBottom: fromBottom,
-        subtleMotion: subtleMotion,
         actionLabel: actionLabel,
         onAction: onAction,
         onDismissed: () {
@@ -68,9 +65,7 @@ class CustomToast {
 class _ToastWidget extends StatefulWidget {
   final String message;
   final bool isSuccess;
-  final bool unblurEnabled;
   final bool fromBottom;
-  final bool subtleMotion;
   final String? actionLabel;
   final VoidCallback? onAction;
   final VoidCallback onDismissed;
@@ -79,9 +74,7 @@ class _ToastWidget extends StatefulWidget {
   const _ToastWidget({
     required this.message,
     required this.isSuccess,
-    required this.unblurEnabled,
     required this.fromBottom,
-    required this.subtleMotion,
     this.actionLabel,
     this.onAction,
     required this.onDismissed,
@@ -94,12 +87,6 @@ class _ToastWidget extends StatefulWidget {
 
 class _ToastWidgetState extends State<_ToastWidget>
     with SingleTickerProviderStateMixin {
-  static const _enterDuration = Duration(milliseconds: 560);
-  static const _exitDuration = Duration(milliseconds: 280);
-  static const _travel = 240.0;
-  static const _maxBlur = 18.0;
-  static const _enterCurve = Cubic(0.16, 1.05, 0.3, 1);
-
   static const _subtleEnterDuration = Duration(milliseconds: 350);
   static const _subtleExitDuration = Duration(milliseconds: 250);
   static const _subtleTravel = 16.0;
@@ -125,11 +112,7 @@ class _ToastWidgetState extends State<_ToastWidget>
   @override
   void initState() {
     super.initState();
-    if (widget.subtleMotion) {
-      _initSubtleMotion();
-    } else {
-      _initClassicMotion();
-    }
+    _initSubtleMotion();
   }
 
   void _initSubtleMotion() {
@@ -150,47 +133,9 @@ class _ToastWidgetState extends State<_ToastWidget>
       begin: widget.fromBottom ? _subtleTravel : -_subtleTravel,
       end: 0,
     ).animate(motion);
-    _blur = Tween<double>(
-      begin: widget.unblurEnabled ? _subtleMaxBlur : 0,
-      end: 0,
-    ).animate(motion);
+    _blur = Tween<double>(begin: _subtleMaxBlur, end: 0).animate(motion);
     _opacity = Tween<double>(begin: 0, end: 1).animate(motion);
     _scale = Tween<double>(begin: _subtleStartScale, end: 1).animate(motion);
-  }
-
-  void _initClassicMotion() {
-    _scale = const AlwaysStoppedAnimation(1);
-    _controller = AnimationController(
-      vsync: this,
-      duration: _enterDuration,
-      reverseDuration: _exitDuration,
-    );
-
-    final motion = CurvedAnimation(
-      parent: _controller,
-      curve: _enterCurve,
-      reverseCurve: Curves.easeInCubic,
-    );
-
-    _slide = Tween<double>(
-      begin: widget.fromBottom ? _travel : -_travel,
-      end: 0,
-    ).animate(motion);
-    _blur = Tween<double>(begin: widget.unblurEnabled ? _maxBlur : 0, end: 0)
-        .animate(
-          CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.0, 0.82, curve: _enterCurve),
-            reverseCurve: const Interval(0.2, 1, curve: Curves.easeIn),
-          ),
-        );
-    _opacity = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.22, curve: Curves.easeOut),
-        reverseCurve: const Interval(0.0, 0.55, curve: Curves.easeIn),
-      ),
-    );
   }
 
   @override
@@ -260,7 +205,7 @@ class _ToastWidgetState extends State<_ToastWidget>
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, child) {
-            final sigma = widget.unblurEnabled ? _blur.value : 0.0;
+            final sigma = _blur.value;
             Widget toast = child!;
             if (sigma > 0.05) {
               toast = ImageFiltered(

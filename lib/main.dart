@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,7 @@ import 'core/sync/sync_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/app_buttons.dart';
 import 'core/widgets/brand_splash.dart';
+import 'core/widgets/custom_toast.dart';
 import 'features/auth/views/auth_screen.dart';
 import 'features/items/views/home_screen.dart';
 import 'features/items/providers/item_providers.dart';
@@ -30,11 +32,11 @@ void main(List<String> args) async {
   await Supabase.initialize(
     url: SupabaseConstants.url,
     publishableKey: SupabaseConstants.anonKey,
+    debug: false,
   );
 
   // Initialize SharedPreferences
   final prefs = await SharedPreferences.getInstance();
-
 
   runApp(
     ProviderScope(
@@ -44,38 +46,63 @@ void main(List<String> args) async {
   );
 }
 
-class MyApp extends ConsumerWidget {
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key, this.warmLaunch = false});
 
   final bool warmLaunch;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends ConsumerState<MyApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  Widget build(BuildContext context) {
     // Keep widget updater listener active
     ref.watch(widgetUpdaterProvider);
-    
+
     // Eagerly initialize system preference providers
     ref.watch(startAtStartupProvider);
     ref.watch(menuBarOnlyProvider);
 
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Clue',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.light,
+      themeMode: ref.watch(themeModeProvider),
       builder: (context, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         final content = AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.dark.copyWith(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.dark,
-            statusBarBrightness: Brightness.light,
-            systemNavigationBarColor: AppTheme.lightBackground,
-            systemNavigationBarIconBrightness: Brightness.dark,
-          ),
+          value:
+              (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                  .copyWith(
+                    statusBarColor: Colors.transparent,
+                    statusBarIconBrightness: isDark
+                        ? Brightness.light
+                        : Brightness.dark,
+                    statusBarBrightness: isDark
+                        ? Brightness.dark
+                        : Brightness.light,
+                    systemNavigationBarColor: isDark
+                        ? AppTheme.darkBackground
+                        : AppTheme.lightBackground,
+                    systemNavigationBarIconBrightness: isDark
+                        ? Brightness.light
+                        : Brightness.dark,
+                  ),
           child: BrandSplashHost(
-            showOnLaunch: warmLaunch,
-            child: SharedLinkListener(child: child!),
+            showOnLaunch: !widget.warmLaunch,
+            child: AppLockGate(
+              onAccountChanged: () {
+                CustomToast.dismiss();
+                _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+              },
+              child: SharedLinkListener(child: child!),
+            ),
           ),
         );
 
@@ -109,125 +136,157 @@ class MyApp extends ConsumerWidget {
 
         return content;
       },
-      home: const AppLockGate(),
+      home: const NavigationWrapper(),
     );
   }
 }
 
-// Gating Widget to enforce biometric authentication on startup if enabled
+// Cover the whole navigator so an open editor or dialog is also protected.
 class AppLockGate extends ConsumerStatefulWidget {
-  const AppLockGate({super.key});
+  const AppLockGate({super.key, required this.child, this.onAccountChanged});
+
+  final Widget child;
+  final VoidCallback? onAccountChanged;
 
   @override
   ConsumerState<AppLockGate> createState() => _AppLockGateState();
 }
 
 class _AppLockGateState extends ConsumerState<AppLockGate> {
-  bool _isAuthenticated = false;
-  bool _isChecking = true;
+  late final AppLifecycleListener _lifecycleListener;
+  AppLifecycleState? _lifecycle;
+  bool _unlocked = false;
+  bool _authenticating = false;
+  int _sessionGeneration = 0;
+
+  bool get _isDesktop =>
+      Platform.isMacOS || Platform.isLinux || Platform.isWindows;
 
   @override
   void initState() {
     super.initState();
-    if (!ref.read(biometricsEnabledProvider)) {
-      _isAuthenticated = true;
-      _isChecking = false;
-      return;
-    }
+    _lifecycle = WidgetsBinding.instance.lifecycleState;
+    _lifecycleListener = AppLifecycleListener(onStateChange: _onLifecycle);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _authenticate();
+      if (mounted && ref.read(biometricsEnabledProvider)) {
+        unawaited(_authenticate());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
+
+  void _onLifecycle(AppLifecycleState state) {
+    final backgrounded =
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached;
+    final desktopLostFocus =
+        _isDesktop && state == AppLifecycleState.inactive && !_authenticating;
+    setState(() {
+      _lifecycle = state;
+      if (backgrounded || desktopLostFocus) {
+        _unlocked = false;
+        _sessionGeneration++;
+      }
     });
   }
 
   Future<void> _authenticate() async {
-    final biometricsEnabled = ref.read(biometricsEnabledProvider);
-    if (!biometricsEnabled) {
-      if (mounted) {
-        setState(() {
-          _isAuthenticated = true;
-          _isChecking = false;
-        });
-      }
-      return;
-    }
-
-    setState(() => _isChecking = true);
+    if (_authenticating || _lifecycle != AppLifecycleState.resumed) return;
+    final generation = _sessionGeneration;
+    setState(() => _authenticating = true);
     final success = await ref
         .read(biometricsEnabledProvider.notifier)
         .authenticateApp();
+    if (!mounted) return;
 
-    if (mounted) {
-      setState(() {
-        _isAuthenticated = success;
-        _isChecking = false;
-      });
-    }
+    setState(() {
+      _authenticating = false;
+      _unlocked = success && generation == _sessionGeneration;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isChecking) {
-      return const Scaffold(backgroundColor: AppTheme.lightBackground);
-    }
+    final enabled = ref.watch(biometricsEnabledProvider);
+    ref.listen(biometricsEnabledProvider, (previous, next) {
+      // Enabling App Lock in Settings already verified the current user.
+      setState(() {
+        _sessionGeneration++;
+        _unlocked = next && _lifecycle == AppLifecycleState.resumed;
+      });
+    });
+    ref.listen(currentUserProvider.select((user) => user?.id), (
+      previous,
+      next,
+    ) {
+      if (previous == next) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onAccountChanged?.call();
+      });
+      if (!enabled) return;
+      setState(() {
+        _sessionGeneration++;
+        _unlocked = false;
+      });
+    });
 
-    if (!_isAuthenticated) {
-      return Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.lock_rounded,
-                  size: 72,
-                  color: AppTheme.primaryOcean,
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'App is Locked',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Please authenticate to access your micro-reminders.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey),
-                ),
-                const SizedBox(height: 32),
-                PrimaryButton(
-                  onTap: _authenticate,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.fingerprint_rounded, color: Colors.white),
-                      SizedBox(width: 8),
-                      Text(
-                        'Unlock',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+    final foreground = _lifecycle == AppLifecycleState.resumed;
+    final blocked = enabled && (!_unlocked || !foreground);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          offstage: blocked,
+          child: ExcludeFocus(
+            excluding: blocked,
+            child: TickerMode(enabled: !blocked, child: widget.child),
           ),
         ),
-      );
-    }
-
-    return const NavigationWrapper();
+        if (blocked)
+          Material(
+            color: AppTheme.lightBackground,
+            child: foreground && !_authenticating
+                ? SafeArea(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.lock_rounded, size: 64),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Clue is locked',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 24),
+                            PrimaryButton(
+                              onTap: _authenticate,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 14,
+                              ),
+                              child: const Text('Unlock Clue'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+      ],
+    );
   }
 }
 
-// Navigation wrapper that listens to Auth transitions and routes between AuthScreen and HomeScreen
+// Route between AuthScreen and HomeScreen as the account changes.
 class NavigationWrapper extends ConsumerWidget {
   const NavigationWrapper({super.key});
 
@@ -236,16 +295,7 @@ class NavigationWrapper extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     final isGuestMode = ref.watch(guestModeProvider);
 
-    // Watch syncServiceProvider to trigger its initializer logic
-    final syncService = ref.watch(syncServiceProvider);
-
-    // Listen to Auth State changes to migrate items upon logging in
-    ref.listen<User?>(currentUserProvider, (previousUser, newUser) {
-      if (previousUser == null && newUser != null) {
-        debugPrint('Guest transitioned to Logged-in. Migrating items...');
-        syncService.associateGuestItems(newUser.id);
-      }
-    });
+    ref.watch(syncServiceProvider);
 
     if (user != null || isGuestMode) {
       return const HomeScreen();
@@ -270,29 +320,22 @@ class _SharedLinkListenerState extends ConsumerState<SharedLinkListener> {
   @override
   void initState() {
     super.initState();
-    // Listen to incoming shared media when the app is in memory
-    if (Platform.isIOS || Platform.isAndroid) {
-      _intentSub = ReceiveSharingIntent.instance.getMediaStream().listen(
-        (List<SharedMediaFile> value) {
-          _handleSharedMedia(value);
-        },
-        onError: (err) {
-          debugPrint("getMediaStream error: $err");
-        },
-      );
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.iOS &&
+            defaultTargetPlatform != TargetPlatform.android)) {
+      return;
     }
 
-    // Handle shared media that launched the app (cold start)
-    if (Platform.isIOS || Platform.isAndroid) {
-      ReceiveSharingIntent.instance
-          .getInitialMedia()
-          .then((List<SharedMediaFile> value) {
-            _handleSharedMedia(value);
-          })
-          .catchError((err) {
-            debugPrint("getInitialMedia error: $err");
-          });
-    }
+    final sharing = ReceiveSharingIntent.instance;
+    _intentSub = sharing.getMediaStream().listen(
+      _handleSharedMedia,
+      onError: (Object _) => debugPrint('Could not receive shared content.'),
+    );
+    unawaited(
+      sharing.getInitialMedia().then(_handleSharedMedia).catchError((Object _) {
+        debugPrint('Could not read initial shared content.');
+      }),
+    );
   }
 
   @override
@@ -302,11 +345,15 @@ class _SharedLinkListenerState extends ConsumerState<SharedLinkListener> {
   }
 
   void _handleSharedMedia(List<SharedMediaFile> value) {
-    if (value.isEmpty) return;
+    if (!mounted ||
+        value.isEmpty ||
+        ref.read(deviceSignOutInProgressProvider)) {
+      return;
+    }
     final sharedText = value.first.path;
     if (sharedText.isNotEmpty) {
-      debugPrint('Shared link captured top-level: $sharedText');
-      ref.read(pendingSharedLinkProvider.notifier).state = sharedText;
+      debugPrint('Shared content received.');
+      ref.read(pendingSharedLinkProvider.notifier).setLink(sharedText);
     }
   }
 

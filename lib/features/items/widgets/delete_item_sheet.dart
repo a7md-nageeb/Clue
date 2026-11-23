@@ -10,6 +10,7 @@ import '../../../core/constants/icon_assets.dart';
 import '../../../core/database/database.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_buttons.dart';
+import '../../../core/widgets/glass_card_decoration.dart';
 
 Future<bool> showDeleteItemSheet({
   required BuildContext context,
@@ -209,31 +210,12 @@ class _SheetSurface extends StatelessWidget {
     final surface = Container(
       width: double.infinity,
       padding: padding,
-      decoration: BoxDecoration(
+      decoration: GlassCardDecoration(
+        isDark: Theme.of(context).brightness == Brightness.dark,
         color: isDark
             ? Colors.white.withValues(alpha: 0.08)
             : AppTheme.charcoal50.withValues(alpha: 0.5),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.75),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(1, 1),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(-1, -1),
-            blurStyle: BlurStyle.inner,
-          ),
-        ],
       ),
       child: child,
     );
@@ -241,9 +223,6 @@ class _SheetSurface extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(color: Color(0x0A000000), blurRadius: 2, spreadRadius: 1),
-        ],
       ),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -312,9 +291,6 @@ class _TrashBadge extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.all(Radius.circular(200)),
-        boxShadow: [
-          BoxShadow(color: Color(0x0A000000), blurRadius: 2, spreadRadius: 1),
-        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(200),
@@ -347,36 +323,9 @@ class _ItemPreviewCard extends StatelessWidget {
     final surface = Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : const Color(0x66FFFFFF),
+      decoration: GlassCardDecoration(
+        isDark: Theme.of(context).brightness == Brightness.dark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0x1F141414),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.75),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(1, 1),
-            blurStyle: BlurStyle.inner,
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.96),
-            blurRadius: 2,
-            offset: const Offset(-1, -1),
-            blurStyle: BlurStyle.inner,
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -410,9 +359,6 @@ class _ItemPreviewCard extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.all(Radius.circular(16)),
-        boxShadow: [
-          BoxShadow(color: Color(0x0A000000), blurRadius: 2, spreadRadius: 1),
-        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),

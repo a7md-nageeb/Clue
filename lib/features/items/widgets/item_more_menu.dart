@@ -14,6 +14,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_toast.dart';
 import '../providers/item_providers.dart';
 import 'delete_item_sheet.dart';
+import '../../../core/widgets/glass_card_decoration.dart';
 
 enum ItemMoreMenuPlacement {
   /// Anchors below a top-right control (e.g. the ⋮ button).
@@ -82,29 +83,10 @@ Future<void> showItemMoreMenu({
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                     child: Container(
-                      decoration: BoxDecoration(
+                      decoration: GlassCardDecoration(
+                        isDark: Theme.of(context).brightness == Brightness.dark,
                         color: AppTheme.charcoal50.withValues(alpha: 0.8),
                         borderRadius: BorderRadius.circular(12),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0xF5FFFFFF),
-                            blurRadius: 2,
-                            offset: Offset(-1, -1),
-                            blurStyle: BlurStyle.inner,
-                          ),
-                          BoxShadow(
-                            color: Color(0xF5FFFFFF),
-                            blurRadius: 2,
-                            offset: Offset(1, 1),
-                            blurStyle: BlurStyle.inner,
-                          ),
-                          BoxShadow(
-                            color: Color(0xBFFFFFFF),
-                            blurRadius: 8,
-                            offset: Offset(0, 4),
-                            blurStyle: BlurStyle.inner,
-                          ),
-                        ],
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -212,7 +194,7 @@ List<Widget> _buildMenuItems({
             if (hostContext.mounted) {
               CustomToast.show(
                 hostContext,
-                'Failed to update pin: $e',
+                'Couldn’t save the pin on this device. Try again.',
                 isSuccess: false,
               );
             }
@@ -256,7 +238,7 @@ List<Widget> _buildMenuItems({
             if (hostContext.mounted) {
               CustomToast.show(
                 hostContext,
-                'Failed to update menu bar visibility: $e',
+                'Couldn’t save menu bar visibility. Try again.',
                 isSuccess: false,
               );
             }
@@ -334,7 +316,9 @@ Future<bool> toggleItemArchived({
     if (context.mounted) {
       CustomToast.show(
         context,
-        isArchived ? 'Failed to unarchive: $e' : 'Failed to archive: $e',
+        isArchived
+            ? 'Couldn’t restore the note from the archive. Try again.'
+            : 'Couldn’t archive the note on this device. Try again.',
         isSuccess: false,
       );
     }
@@ -370,7 +354,11 @@ Future<bool> confirmAndDeleteItem({
     return true;
   } catch (e) {
     if (context.mounted) {
-      CustomToast.show(context, 'Failed to delete item: $e', isSuccess: false);
+      CustomToast.show(
+        context,
+        'Couldn’t delete the note on this device. Try again.',
+        isSuccess: false,
+      );
     }
     return false;
   }

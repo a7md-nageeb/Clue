@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 import 'package:drift/drift.dart';
 import '../../../core/database/database.dart';
 import '../../../core/sync/sync_service.dart';
+import '../../../core/sync/item_conflict.dart';
 import '../../../core/auth/auth_service.dart';
 
 // Provider for the search query
@@ -49,13 +50,15 @@ class PendingCreateItemNotifier extends Notifier<bool> {
 }
 
 // StreamProvider that watches the list of active items in Drift DB
-final activeItemsStreamProvider = StreamProvider<List<Item>>((ref) {
+final activeItemsStreamProvider = StreamProvider.autoDispose<List<Item>>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final currentUser = ref.watch(currentUserProvider);
   return db.watchActiveItemsForUser(currentUser?.id);
 });
 
-final menuBarItemsStreamProvider = StreamProvider<List<Item>>((ref) {
+final menuBarItemsStreamProvider = StreamProvider.autoDispose<List<Item>>((
+  ref,
+) {
   final db = ref.watch(appDatabaseProvider);
   final currentUser = ref.watch(currentUserProvider);
   return db.watchMenuBarItemsForUser(currentUser?.id);
@@ -67,20 +70,25 @@ final archivedItemsStreamProvider = StreamProvider<List<Item>>((ref) {
   return db.watchArchivedItemsForUser(currentUser?.id);
 });
 
-// Provider for filtered items based on search query
-final filteredItemsProvider = Provider<AsyncValue<List<Item>>>((ref) {
-  final itemsAsync = ref.watch(activeItemsStreamProvider);
-  final searchQuery = ref.watch(searchQueryProvider).trim().toLowerCase();
+typedef NotePageRequest = ({String search, String? category, int limit});
 
-  return itemsAsync.whenData((items) {
-    if (searchQuery.isEmpty) return items;
-    return items.where((item) {
-      final titleMatch = item.title.toLowerCase().contains(searchQuery);
-      final contentMatch = item.content.toLowerCase().contains(searchQuery);
-      return titleMatch || contentMatch;
-    }).toList();
-  });
-});
+final notePageProvider = StreamProvider.autoDispose
+    .family<List<Item>, NotePageRequest>(
+      (ref, request) => ref
+          .watch(appDatabaseProvider)
+          .watchNotePage(
+            ref.watch(currentUserProvider)?.id,
+            search: request.search,
+            category: request.category,
+            limit: request.limit,
+          ),
+    );
+
+final categoryCountsProvider = StreamProvider.autoDispose<Map<String, int>>(
+  (ref) => ref
+      .watch(appDatabaseProvider)
+      .watchCategoryCounts(ref.watch(currentUserProvider)?.id),
+);
 
 // Notifier provider for CRUD item operations
 final itemOperationsProvider = Provider<ItemOperations>((ref) {
@@ -105,6 +113,9 @@ class ItemOperations {
     required String content,
     String? icon,
   }) async {
+    if (!_syncService.canChangeLocalItems(_userId)) {
+      throw StateError('The active account changed');
+    }
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
 
@@ -113,6 +124,8 @@ class ItemOperations {
       userId: _userId,
       title: title,
       content: content,
+      searchTitle: title.toLowerCase(),
+      searchContent: content.toLowerCase(),
       icon: icon,
       isPinned: false,
       showInMenuBar: true,
@@ -126,142 +139,130 @@ class ItemOperations {
 
     await _db.saveItem(item);
     // Trigger sync
-    _syncService.sync();
+    _syncService.scheduleSync();
   }
 
   Future<void> updateItem({
-    required String id,
+    required Item original,
     required String title,
     required String content,
     String? icon,
   }) async {
-    final existing = await _db.getItem(id);
-    if (existing == null) return;
+    await _db.transaction(() async {
+      if (!_syncService.canChangeLocalItems(_userId) ||
+          original.userId != _userId) {
+        throw StateError('The active account changed');
+      }
+      final current = await _db.getItem(original.id);
+      if (current != null && current.userId != _userId) return;
 
-    final now = DateTime.now().toUtc();
-    final updated = existing.copyWith(
-      title: title,
-      content: content,
-      icon: Value(icon),
-      updatedAt: now,
-      syncStatus: _userId != null ? 'pending_update' : 'synced',
-    );
+      final draft = (current ?? original).copyWith(
+        title: title,
+        content: content,
+        icon: Value(icon),
+        updatedAt: DateTime.now().toUtc(),
+        deletedAt: const Value(null),
+        syncStatus: _pendingStatus(current ?? original),
+      );
 
-    await _db.saveItem(updated);
-    // Trigger sync
-    _syncService.sync();
+      if (current != null &&
+          current.deletedAt == null &&
+          _sameEditorFields(current, draft)) {
+        return;
+      }
+
+      if (_userId != null &&
+          (current == null ||
+              current.deletedAt != null ||
+              !_sameEditorFields(current, original))) {
+        await _db.saveItem(makeItemConflictCopy(draft));
+      } else if (current != null && current.deletedAt == null) {
+        await _db.saveItem(draft);
+      }
+    });
+    _syncService.scheduleSync();
   }
 
-  Future<void> togglePin(String id) async {
-    final existing = await _db.getItem(id);
-    if (existing == null) return;
+  bool _sameEditorFields(Item a, Item b) =>
+      a.title == b.title && a.content == b.content && a.icon == b.icon;
 
-    final now = DateTime.now().toUtc();
-    final updated = existing.copyWith(
-      isPinned: !existing.isPinned,
-      updatedAt: now,
-      syncStatus: _userId != null ? 'pending_update' : 'synced',
-    );
-
-    await _db.saveItem(updated);
-    // Trigger sync
-    _syncService.sync();
+  String _pendingStatus(Item item) {
+    if (_userId == null) return 'synced';
+    return item.syncStatus == 'pending_insert'
+        ? 'pending_insert'
+        : 'pending_update';
   }
 
-  Future<void> setShowInMenuBar(String id, bool showInMenuBar) async {
-    final existing = await _db.getItem(id);
-    if (existing == null) return;
-
-    final now = DateTime.now().toUtc();
-    final updated = existing.copyWith(
-      showInMenuBar: showInMenuBar,
-      updatedAt: now,
-      syncStatus: _userId != null ? 'pending_update' : 'synced',
-    );
-
-    await _db.saveItem(updated);
-    _syncService.sync();
+  Future<void> _editItem(String id, Item Function(Item) edit) async {
+    await _db.transaction(() async {
+      if (!_syncService.canChangeLocalItems(_userId)) {
+        throw StateError('The active account changed');
+      }
+      final current = await _db.getItem(id);
+      if (current == null ||
+          current.userId != _userId ||
+          current.deletedAt != null) {
+        return;
+      }
+      await _db.saveItem(
+        edit(current).copyWith(
+          updatedAt: DateTime.now().toUtc(),
+          syncStatus: _pendingStatus(current),
+        ),
+      );
+    });
+    _syncService.scheduleSync();
   }
 
-  Future<void> setShowArchivedInMenuBar(String id, bool show) async {
-    final existing = await _db.getItem(id);
-    if (existing == null) return;
+  Future<void> togglePin(String id) =>
+      _editItem(id, (item) => item.copyWith(isPinned: !item.isPinned));
 
-    final now = DateTime.now().toUtc();
-    final updated = existing.copyWith(
-      showArchivedInMenuBar: show,
-      updatedAt: now,
-      syncStatus: _userId == null
-          ? 'synced'
-          : (existing.syncStatus == 'pending_insert'
-                ? 'pending_insert'
-                : 'pending_update'),
-    );
+  Future<void> setShowInMenuBar(String id, bool show) =>
+      _editItem(id, (item) => item.copyWith(showInMenuBar: show));
 
-    await _db.saveItem(updated);
-    _syncService.sync();
-  }
+  Future<void> setShowArchivedInMenuBar(String id, bool show) =>
+      _editItem(id, (item) => item.copyWith(showArchivedInMenuBar: show));
 
-  Future<void> pinToTop(String id) async {
-    final existing = await _db.getItem(id);
-    if (existing == null) return;
-
-    final now = DateTime.now().toUtc();
-    final updated = existing.copyWith(
-      isPinned: true,
-      updatedAt: now,
-      syncStatus: _userId != null ? 'pending_update' : 'synced',
-    );
-
-    await _db.saveItem(updated);
-    // Trigger sync
-    _syncService.sync();
-  }
+  Future<void> pinToTop(String id) =>
+      _editItem(id, (item) => item.copyWith(isPinned: true));
 
   Future<void> archiveItem(String id) => _setArchivedAt(id, archived: true);
 
   Future<void> unarchiveItem(String id) => _setArchivedAt(id, archived: false);
 
-  Future<void> _setArchivedAt(String id, {required bool archived}) async {
-    final existing = await _db.getItem(id);
-    if (existing == null) return;
-
-    final now = DateTime.now().toUtc();
-    final updated = existing.copyWith(
-      archivedAt: Value(archived ? now : null),
-      showArchivedInMenuBar: archived ? false : existing.showArchivedInMenuBar,
-      updatedAt: now,
-      syncStatus: _userId == null
-          ? 'synced'
-          : (existing.syncStatus == 'pending_insert'
-                ? 'pending_insert'
-                : 'pending_update'),
-    );
-
-    await _db.saveItem(updated);
-    _syncService.sync();
-  }
+  Future<void> _setArchivedAt(String id, {required bool archived}) => _editItem(
+    id,
+    (item) => item.copyWith(
+      archivedAt: Value(archived ? DateTime.now().toUtc() : null),
+      showArchivedInMenuBar: archived ? false : item.showArchivedInMenuBar,
+    ),
+  );
 
   Future<void> deleteItem(String id) async {
-    await _db.softDeleteItem(id);
-    // Trigger sync
-    _syncService.sync();
+    await _db.transaction(() async {
+      if (!_syncService.canChangeLocalItems(_userId)) {
+        throw StateError('The active account changed');
+      }
+      final current = await _db.getItem(id);
+      if (current == null ||
+          current.userId != _userId ||
+          current.deletedAt != null) {
+        return;
+      }
+      if (_userId == null) {
+        await _db.deleteGuestItem(id);
+      } else {
+        await _db.softDeleteItem(id);
+      }
+    });
+    _syncService.scheduleSync();
   }
 
   Future<void> restoreItem(Item item) async {
-    final now = DateTime.now().toUtc();
-    final syncStatus = _userId == null
-        ? 'synced'
-        : (item.syncStatus == 'pending_insert'
-              ? 'pending_insert'
-              : 'pending_update');
-    await _db.saveItem(
-      item.copyWith(
-        deletedAt: const Value(null),
-        updatedAt: now,
-        syncStatus: syncStatus,
-      ),
-    );
-    _syncService.sync();
+    if (!_syncService.canChangeLocalItems(_userId)) {
+      throw StateError('The active account changed');
+    }
+    await _db.restoreDeletedItem(item, _userId);
+    _syncService.scheduleSync();
   }
 }

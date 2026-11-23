@@ -46,6 +46,30 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _searchTitleMeta = const VerificationMeta(
+    'searchTitle',
+  );
+  @override
+  late final GeneratedColumn<String> searchTitle = GeneratedColumn<String>(
+    'search_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _searchContentMeta = const VerificationMeta(
+    'searchContent',
+  );
+  @override
+  late final GeneratedColumn<String> searchContent = GeneratedColumn<String>(
+    'search_content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _iconMeta = const VerificationMeta('icon');
   @override
   late final GeneratedColumn<String> icon = GeneratedColumn<String>(
@@ -144,6 +168,17 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _serverRevisionMeta = const VerificationMeta(
+    'serverRevision',
+  );
+  @override
+  late final GeneratedColumn<int> serverRevision = GeneratedColumn<int>(
+    'server_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _syncStatusMeta = const VerificationMeta(
     'syncStatus',
   );
@@ -161,6 +196,8 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     userId,
     title,
     content,
+    searchTitle,
+    searchContent,
     icon,
     isPinned,
     showInMenuBar,
@@ -169,6 +206,7 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     updatedAt,
     deletedAt,
     archivedAt,
+    serverRevision,
     syncStatus,
   ];
   @override
@@ -209,6 +247,24 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
       );
     } else if (isInserting) {
       context.missing(_contentMeta);
+    }
+    if (data.containsKey('search_title')) {
+      context.handle(
+        _searchTitleMeta,
+        searchTitle.isAcceptableOrUnknown(
+          data['search_title']!,
+          _searchTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('search_content')) {
+      context.handle(
+        _searchContentMeta,
+        searchContent.isAcceptableOrUnknown(
+          data['search_content']!,
+          _searchContentMeta,
+        ),
+      );
     }
     if (data.containsKey('icon')) {
       context.handle(
@@ -268,6 +324,15 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
       );
     }
+    if (data.containsKey('server_revision')) {
+      context.handle(
+        _serverRevisionMeta,
+        serverRevision.isAcceptableOrUnknown(
+          data['server_revision']!,
+          _serverRevisionMeta,
+        ),
+      );
+    }
     if (data.containsKey('sync_status')) {
       context.handle(
         _syncStatusMeta,
@@ -301,6 +366,14 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         DriftSqlType.string,
         data['${effectivePrefix}content'],
       )!,
+      searchTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}search_title'],
+      )!,
+      searchContent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}search_content'],
+      )!,
       icon: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}icon'],
@@ -333,6 +406,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}archived_at'],
       ),
+      serverRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_revision'],
+      ),
       syncStatus: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}sync_status'],
@@ -351,6 +428,8 @@ class Item extends DataClass implements Insertable<Item> {
   final String? userId;
   final String title;
   final String content;
+  final String searchTitle;
+  final String searchContent;
   final String? icon;
   final bool isPinned;
   final bool showInMenuBar;
@@ -359,12 +438,15 @@ class Item extends DataClass implements Insertable<Item> {
   final DateTime updatedAt;
   final DateTime? deletedAt;
   final DateTime? archivedAt;
+  final int? serverRevision;
   final String syncStatus;
   const Item({
     required this.id,
     this.userId,
     required this.title,
     required this.content,
+    required this.searchTitle,
+    required this.searchContent,
     this.icon,
     required this.isPinned,
     required this.showInMenuBar,
@@ -373,6 +455,7 @@ class Item extends DataClass implements Insertable<Item> {
     required this.updatedAt,
     this.deletedAt,
     this.archivedAt,
+    this.serverRevision,
     required this.syncStatus,
   });
   @override
@@ -384,6 +467,8 @@ class Item extends DataClass implements Insertable<Item> {
     }
     map['title'] = Variable<String>(title);
     map['content'] = Variable<String>(content);
+    map['search_title'] = Variable<String>(searchTitle);
+    map['search_content'] = Variable<String>(searchContent);
     if (!nullToAbsent || icon != null) {
       map['icon'] = Variable<String>(icon);
     }
@@ -398,6 +483,9 @@ class Item extends DataClass implements Insertable<Item> {
     if (!nullToAbsent || archivedAt != null) {
       map['archived_at'] = Variable<DateTime>(archivedAt);
     }
+    if (!nullToAbsent || serverRevision != null) {
+      map['server_revision'] = Variable<int>(serverRevision);
+    }
     map['sync_status'] = Variable<String>(syncStatus);
     return map;
   }
@@ -410,6 +498,8 @@ class Item extends DataClass implements Insertable<Item> {
           : Value(userId),
       title: Value(title),
       content: Value(content),
+      searchTitle: Value(searchTitle),
+      searchContent: Value(searchContent),
       icon: icon == null && nullToAbsent ? const Value.absent() : Value(icon),
       isPinned: Value(isPinned),
       showInMenuBar: Value(showInMenuBar),
@@ -422,6 +512,9 @@ class Item extends DataClass implements Insertable<Item> {
       archivedAt: archivedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(archivedAt),
+      serverRevision: serverRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverRevision),
       syncStatus: Value(syncStatus),
     );
   }
@@ -436,6 +529,8 @@ class Item extends DataClass implements Insertable<Item> {
       userId: serializer.fromJson<String?>(json['userId']),
       title: serializer.fromJson<String>(json['title']),
       content: serializer.fromJson<String>(json['content']),
+      searchTitle: serializer.fromJson<String>(json['searchTitle']),
+      searchContent: serializer.fromJson<String>(json['searchContent']),
       icon: serializer.fromJson<String?>(json['icon']),
       isPinned: serializer.fromJson<bool>(json['isPinned']),
       showInMenuBar: serializer.fromJson<bool>(json['showInMenuBar']),
@@ -446,6 +541,7 @@ class Item extends DataClass implements Insertable<Item> {
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
+      serverRevision: serializer.fromJson<int?>(json['serverRevision']),
       syncStatus: serializer.fromJson<String>(json['syncStatus']),
     );
   }
@@ -457,6 +553,8 @@ class Item extends DataClass implements Insertable<Item> {
       'userId': serializer.toJson<String?>(userId),
       'title': serializer.toJson<String>(title),
       'content': serializer.toJson<String>(content),
+      'searchTitle': serializer.toJson<String>(searchTitle),
+      'searchContent': serializer.toJson<String>(searchContent),
       'icon': serializer.toJson<String?>(icon),
       'isPinned': serializer.toJson<bool>(isPinned),
       'showInMenuBar': serializer.toJson<bool>(showInMenuBar),
@@ -465,6 +563,7 @@ class Item extends DataClass implements Insertable<Item> {
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'archivedAt': serializer.toJson<DateTime?>(archivedAt),
+      'serverRevision': serializer.toJson<int?>(serverRevision),
       'syncStatus': serializer.toJson<String>(syncStatus),
     };
   }
@@ -474,6 +573,8 @@ class Item extends DataClass implements Insertable<Item> {
     Value<String?> userId = const Value.absent(),
     String? title,
     String? content,
+    String? searchTitle,
+    String? searchContent,
     Value<String?> icon = const Value.absent(),
     bool? isPinned,
     bool? showInMenuBar,
@@ -482,12 +583,15 @@ class Item extends DataClass implements Insertable<Item> {
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
     Value<DateTime?> archivedAt = const Value.absent(),
+    Value<int?> serverRevision = const Value.absent(),
     String? syncStatus,
   }) => Item(
     id: id ?? this.id,
     userId: userId.present ? userId.value : this.userId,
     title: title ?? this.title,
     content: content ?? this.content,
+    searchTitle: searchTitle ?? this.searchTitle,
+    searchContent: searchContent ?? this.searchContent,
     icon: icon.present ? icon.value : this.icon,
     isPinned: isPinned ?? this.isPinned,
     showInMenuBar: showInMenuBar ?? this.showInMenuBar,
@@ -496,6 +600,9 @@ class Item extends DataClass implements Insertable<Item> {
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
+    serverRevision: serverRevision.present
+        ? serverRevision.value
+        : this.serverRevision,
     syncStatus: syncStatus ?? this.syncStatus,
   );
   Item copyWithCompanion(ItemsCompanion data) {
@@ -504,6 +611,12 @@ class Item extends DataClass implements Insertable<Item> {
       userId: data.userId.present ? data.userId.value : this.userId,
       title: data.title.present ? data.title.value : this.title,
       content: data.content.present ? data.content.value : this.content,
+      searchTitle: data.searchTitle.present
+          ? data.searchTitle.value
+          : this.searchTitle,
+      searchContent: data.searchContent.present
+          ? data.searchContent.value
+          : this.searchContent,
       icon: data.icon.present ? data.icon.value : this.icon,
       isPinned: data.isPinned.present ? data.isPinned.value : this.isPinned,
       showInMenuBar: data.showInMenuBar.present
@@ -518,6 +631,9 @@ class Item extends DataClass implements Insertable<Item> {
       archivedAt: data.archivedAt.present
           ? data.archivedAt.value
           : this.archivedAt,
+      serverRevision: data.serverRevision.present
+          ? data.serverRevision.value
+          : this.serverRevision,
       syncStatus: data.syncStatus.present
           ? data.syncStatus.value
           : this.syncStatus,
@@ -531,6 +647,8 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('userId: $userId, ')
           ..write('title: $title, ')
           ..write('content: $content, ')
+          ..write('searchTitle: $searchTitle, ')
+          ..write('searchContent: $searchContent, ')
           ..write('icon: $icon, ')
           ..write('isPinned: $isPinned, ')
           ..write('showInMenuBar: $showInMenuBar, ')
@@ -539,6 +657,7 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('archivedAt: $archivedAt, ')
+          ..write('serverRevision: $serverRevision, ')
           ..write('syncStatus: $syncStatus')
           ..write(')'))
         .toString();
@@ -550,6 +669,8 @@ class Item extends DataClass implements Insertable<Item> {
     userId,
     title,
     content,
+    searchTitle,
+    searchContent,
     icon,
     isPinned,
     showInMenuBar,
@@ -558,6 +679,7 @@ class Item extends DataClass implements Insertable<Item> {
     updatedAt,
     deletedAt,
     archivedAt,
+    serverRevision,
     syncStatus,
   );
   @override
@@ -568,6 +690,8 @@ class Item extends DataClass implements Insertable<Item> {
           other.userId == this.userId &&
           other.title == this.title &&
           other.content == this.content &&
+          other.searchTitle == this.searchTitle &&
+          other.searchContent == this.searchContent &&
           other.icon == this.icon &&
           other.isPinned == this.isPinned &&
           other.showInMenuBar == this.showInMenuBar &&
@@ -576,6 +700,7 @@ class Item extends DataClass implements Insertable<Item> {
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
           other.archivedAt == this.archivedAt &&
+          other.serverRevision == this.serverRevision &&
           other.syncStatus == this.syncStatus);
 }
 
@@ -584,6 +709,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<String?> userId;
   final Value<String> title;
   final Value<String> content;
+  final Value<String> searchTitle;
+  final Value<String> searchContent;
   final Value<String?> icon;
   final Value<bool> isPinned;
   final Value<bool> showInMenuBar;
@@ -592,6 +719,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
   final Value<DateTime?> archivedAt;
+  final Value<int?> serverRevision;
   final Value<String> syncStatus;
   final Value<int> rowid;
   const ItemsCompanion({
@@ -599,6 +727,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.userId = const Value.absent(),
     this.title = const Value.absent(),
     this.content = const Value.absent(),
+    this.searchTitle = const Value.absent(),
+    this.searchContent = const Value.absent(),
     this.icon = const Value.absent(),
     this.isPinned = const Value.absent(),
     this.showInMenuBar = const Value.absent(),
@@ -607,6 +737,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.archivedAt = const Value.absent(),
+    this.serverRevision = const Value.absent(),
     this.syncStatus = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -615,6 +746,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.userId = const Value.absent(),
     required String title,
     required String content,
+    this.searchTitle = const Value.absent(),
+    this.searchContent = const Value.absent(),
     this.icon = const Value.absent(),
     this.isPinned = const Value.absent(),
     this.showInMenuBar = const Value.absent(),
@@ -623,6 +756,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
     this.archivedAt = const Value.absent(),
+    this.serverRevision = const Value.absent(),
     required String syncStatus,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -636,6 +770,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<String>? userId,
     Expression<String>? title,
     Expression<String>? content,
+    Expression<String>? searchTitle,
+    Expression<String>? searchContent,
     Expression<String>? icon,
     Expression<bool>? isPinned,
     Expression<bool>? showInMenuBar,
@@ -644,6 +780,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
     Expression<DateTime>? archivedAt,
+    Expression<int>? serverRevision,
     Expression<String>? syncStatus,
     Expression<int>? rowid,
   }) {
@@ -652,6 +789,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (userId != null) 'user_id': userId,
       if (title != null) 'title': title,
       if (content != null) 'content': content,
+      if (searchTitle != null) 'search_title': searchTitle,
+      if (searchContent != null) 'search_content': searchContent,
       if (icon != null) 'icon': icon,
       if (isPinned != null) 'is_pinned': isPinned,
       if (showInMenuBar != null) 'show_in_menu_bar': showInMenuBar,
@@ -661,6 +800,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (archivedAt != null) 'archived_at': archivedAt,
+      if (serverRevision != null) 'server_revision': serverRevision,
       if (syncStatus != null) 'sync_status': syncStatus,
       if (rowid != null) 'rowid': rowid,
     });
@@ -671,6 +811,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<String?>? userId,
     Value<String>? title,
     Value<String>? content,
+    Value<String>? searchTitle,
+    Value<String>? searchContent,
     Value<String?>? icon,
     Value<bool>? isPinned,
     Value<bool>? showInMenuBar,
@@ -679,6 +821,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
     Value<DateTime?>? archivedAt,
+    Value<int?>? serverRevision,
     Value<String>? syncStatus,
     Value<int>? rowid,
   }) {
@@ -687,6 +830,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       userId: userId ?? this.userId,
       title: title ?? this.title,
       content: content ?? this.content,
+      searchTitle: searchTitle ?? this.searchTitle,
+      searchContent: searchContent ?? this.searchContent,
       icon: icon ?? this.icon,
       isPinned: isPinned ?? this.isPinned,
       showInMenuBar: showInMenuBar ?? this.showInMenuBar,
@@ -696,6 +841,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
       archivedAt: archivedAt ?? this.archivedAt,
+      serverRevision: serverRevision ?? this.serverRevision,
       syncStatus: syncStatus ?? this.syncStatus,
       rowid: rowid ?? this.rowid,
     );
@@ -715,6 +861,12 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     }
     if (content.present) {
       map['content'] = Variable<String>(content.value);
+    }
+    if (searchTitle.present) {
+      map['search_title'] = Variable<String>(searchTitle.value);
+    }
+    if (searchContent.present) {
+      map['search_content'] = Variable<String>(searchContent.value);
     }
     if (icon.present) {
       map['icon'] = Variable<String>(icon.value);
@@ -742,6 +894,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     if (archivedAt.present) {
       map['archived_at'] = Variable<DateTime>(archivedAt.value);
     }
+    if (serverRevision.present) {
+      map['server_revision'] = Variable<int>(serverRevision.value);
+    }
     if (syncStatus.present) {
       map['sync_status'] = Variable<String>(syncStatus.value);
     }
@@ -758,6 +913,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('userId: $userId, ')
           ..write('title: $title, ')
           ..write('content: $content, ')
+          ..write('searchTitle: $searchTitle, ')
+          ..write('searchContent: $searchContent, ')
           ..write('icon: $icon, ')
           ..write('isPinned: $isPinned, ')
           ..write('showInMenuBar: $showInMenuBar, ')
@@ -766,7 +923,223 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('archivedAt: $archivedAt, ')
+          ..write('serverRevision: $serverRevision, ')
           ..write('syncStatus: $syncStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ItemSyncCheckpointsTable extends ItemSyncCheckpoints
+    with TableInfo<$ItemSyncCheckpointsTable, ItemSyncCheckpoint> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ItemSyncCheckpointsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cursorMeta = const VerificationMeta('cursor');
+  @override
+  late final GeneratedColumn<int> cursor = GeneratedColumn<int>(
+    'cursor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [userId, cursor];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'item_sync_checkpoints';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ItemSyncCheckpoint> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('cursor')) {
+      context.handle(
+        _cursorMeta,
+        cursor.isAcceptableOrUnknown(data['cursor']!, _cursorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cursorMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId};
+  @override
+  ItemSyncCheckpoint map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ItemSyncCheckpoint(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      cursor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cursor'],
+      )!,
+    );
+  }
+
+  @override
+  $ItemSyncCheckpointsTable createAlias(String alias) {
+    return $ItemSyncCheckpointsTable(attachedDatabase, alias);
+  }
+}
+
+class ItemSyncCheckpoint extends DataClass
+    implements Insertable<ItemSyncCheckpoint> {
+  final String userId;
+  final int cursor;
+  const ItemSyncCheckpoint({required this.userId, required this.cursor});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<String>(userId);
+    map['cursor'] = Variable<int>(cursor);
+    return map;
+  }
+
+  ItemSyncCheckpointsCompanion toCompanion(bool nullToAbsent) {
+    return ItemSyncCheckpointsCompanion(
+      userId: Value(userId),
+      cursor: Value(cursor),
+    );
+  }
+
+  factory ItemSyncCheckpoint.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ItemSyncCheckpoint(
+      userId: serializer.fromJson<String>(json['userId']),
+      cursor: serializer.fromJson<int>(json['cursor']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<String>(userId),
+      'cursor': serializer.toJson<int>(cursor),
+    };
+  }
+
+  ItemSyncCheckpoint copyWith({String? userId, int? cursor}) =>
+      ItemSyncCheckpoint(
+        userId: userId ?? this.userId,
+        cursor: cursor ?? this.cursor,
+      );
+  ItemSyncCheckpoint copyWithCompanion(ItemSyncCheckpointsCompanion data) {
+    return ItemSyncCheckpoint(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ItemSyncCheckpoint(')
+          ..write('userId: $userId, ')
+          ..write('cursor: $cursor')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, cursor);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ItemSyncCheckpoint &&
+          other.userId == this.userId &&
+          other.cursor == this.cursor);
+}
+
+class ItemSyncCheckpointsCompanion extends UpdateCompanion<ItemSyncCheckpoint> {
+  final Value<String> userId;
+  final Value<int> cursor;
+  final Value<int> rowid;
+  const ItemSyncCheckpointsCompanion({
+    this.userId = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ItemSyncCheckpointsCompanion.insert({
+    required String userId,
+    required int cursor,
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       cursor = Value(cursor);
+  static Insertable<ItemSyncCheckpoint> custom({
+    Expression<String>? userId,
+    Expression<int>? cursor,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (cursor != null) 'cursor': cursor,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ItemSyncCheckpointsCompanion copyWith({
+    Value<String>? userId,
+    Value<int>? cursor,
+    Value<int>? rowid,
+  }) {
+    return ItemSyncCheckpointsCompanion(
+      userId: userId ?? this.userId,
+      cursor: cursor ?? this.cursor,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (cursor.present) {
+      map['cursor'] = Variable<int>(cursor.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ItemSyncCheckpointsCompanion(')
+          ..write('userId: $userId, ')
+          ..write('cursor: $cursor, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -777,11 +1150,31 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ItemsTable items = $ItemsTable(this);
+  late final $ItemSyncCheckpointsTable itemSyncCheckpoints =
+      $ItemSyncCheckpointsTable(this);
+  late final Index itemsActiveOrder = Index(
+    'items_active_order',
+    'CREATE INDEX items_active_order ON items (user_id, is_pinned DESC, created_at DESC) WHERE deleted_at IS NULL AND archived_at IS NULL',
+  );
+  late final Index itemsArchiveOrder = Index(
+    'items_archive_order',
+    'CREATE INDEX items_archive_order ON items (user_id, archived_at DESC) WHERE deleted_at IS NULL AND archived_at IS NOT NULL',
+  );
+  late final Index itemsPendingSync = Index(
+    'items_pending_sync',
+    'CREATE INDEX items_pending_sync ON items (user_id) WHERE sync_status != \'synced\'',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [items];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    items,
+    itemSyncCheckpoints,
+    itemsActiveOrder,
+    itemsArchiveOrder,
+    itemsPendingSync,
+  ];
 }
 
 typedef $$ItemsTableCreateCompanionBuilder =
@@ -790,6 +1183,8 @@ typedef $$ItemsTableCreateCompanionBuilder =
       Value<String?> userId,
       required String title,
       required String content,
+      Value<String> searchTitle,
+      Value<String> searchContent,
       Value<String?> icon,
       Value<bool> isPinned,
       Value<bool> showInMenuBar,
@@ -798,6 +1193,7 @@ typedef $$ItemsTableCreateCompanionBuilder =
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
       Value<DateTime?> archivedAt,
+      Value<int?> serverRevision,
       required String syncStatus,
       Value<int> rowid,
     });
@@ -807,6 +1203,8 @@ typedef $$ItemsTableUpdateCompanionBuilder =
       Value<String?> userId,
       Value<String> title,
       Value<String> content,
+      Value<String> searchTitle,
+      Value<String> searchContent,
       Value<String?> icon,
       Value<bool> isPinned,
       Value<bool> showInMenuBar,
@@ -815,6 +1213,7 @@ typedef $$ItemsTableUpdateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
       Value<DateTime?> archivedAt,
+      Value<int?> serverRevision,
       Value<String> syncStatus,
       Value<int> rowid,
     });
@@ -844,6 +1243,16 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
 
   ColumnFilters<String> get content => $composableBuilder(
     column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get searchTitle => $composableBuilder(
+    column: $table.searchTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get searchContent => $composableBuilder(
+    column: $table.searchContent,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -887,6 +1296,11 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get serverRevision => $composableBuilder(
+    column: $table.serverRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get syncStatus => $composableBuilder(
     column: $table.syncStatus,
     builder: (column) => ColumnFilters(column),
@@ -919,6 +1333,16 @@ class $$ItemsTableOrderingComposer
 
   ColumnOrderings<String> get content => $composableBuilder(
     column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get searchTitle => $composableBuilder(
+    column: $table.searchTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get searchContent => $composableBuilder(
+    column: $table.searchContent,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -962,6 +1386,11 @@ class $$ItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get serverRevision => $composableBuilder(
+    column: $table.serverRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get syncStatus => $composableBuilder(
     column: $table.syncStatus,
     builder: (column) => ColumnOrderings(column),
@@ -988,6 +1417,16 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumn<String> get content =>
       $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get searchTitle => $composableBuilder(
+    column: $table.searchTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get searchContent => $composableBuilder(
+    column: $table.searchContent,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get icon =>
       $composableBuilder(column: $table.icon, builder: (column) => column);
@@ -1016,6 +1455,11 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get serverRevision => $composableBuilder(
+    column: $table.serverRevision,
     builder: (column) => column,
   );
 
@@ -1057,6 +1501,8 @@ class $$ItemsTableTableManager
                 Value<String?> userId = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> content = const Value.absent(),
+                Value<String> searchTitle = const Value.absent(),
+                Value<String> searchContent = const Value.absent(),
                 Value<String?> icon = const Value.absent(),
                 Value<bool> isPinned = const Value.absent(),
                 Value<bool> showInMenuBar = const Value.absent(),
@@ -1065,6 +1511,7 @@ class $$ItemsTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
+                Value<int?> serverRevision = const Value.absent(),
                 Value<String> syncStatus = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion(
@@ -1072,6 +1519,8 @@ class $$ItemsTableTableManager
                 userId: userId,
                 title: title,
                 content: content,
+                searchTitle: searchTitle,
+                searchContent: searchContent,
                 icon: icon,
                 isPinned: isPinned,
                 showInMenuBar: showInMenuBar,
@@ -1080,6 +1529,7 @@ class $$ItemsTableTableManager
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
                 archivedAt: archivedAt,
+                serverRevision: serverRevision,
                 syncStatus: syncStatus,
                 rowid: rowid,
               ),
@@ -1089,6 +1539,8 @@ class $$ItemsTableTableManager
                 Value<String?> userId = const Value.absent(),
                 required String title,
                 required String content,
+                Value<String> searchTitle = const Value.absent(),
+                Value<String> searchContent = const Value.absent(),
                 Value<String?> icon = const Value.absent(),
                 Value<bool> isPinned = const Value.absent(),
                 Value<bool> showInMenuBar = const Value.absent(),
@@ -1097,6 +1549,7 @@ class $$ItemsTableTableManager
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
+                Value<int?> serverRevision = const Value.absent(),
                 required String syncStatus,
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion.insert(
@@ -1104,6 +1557,8 @@ class $$ItemsTableTableManager
                 userId: userId,
                 title: title,
                 content: content,
+                searchTitle: searchTitle,
+                searchContent: searchContent,
                 icon: icon,
                 isPinned: isPinned,
                 showInMenuBar: showInMenuBar,
@@ -1112,6 +1567,7 @@ class $$ItemsTableTableManager
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
                 archivedAt: archivedAt,
+                serverRevision: serverRevision,
                 syncStatus: syncStatus,
                 rowid: rowid,
               ),
@@ -1137,10 +1593,171 @@ typedef $$ItemsTableProcessedTableManager =
       Item,
       PrefetchHooks Function()
     >;
+typedef $$ItemSyncCheckpointsTableCreateCompanionBuilder =
+    ItemSyncCheckpointsCompanion Function({
+      required String userId,
+      required int cursor,
+      Value<int> rowid,
+    });
+typedef $$ItemSyncCheckpointsTableUpdateCompanionBuilder =
+    ItemSyncCheckpointsCompanion Function({
+      Value<String> userId,
+      Value<int> cursor,
+      Value<int> rowid,
+    });
+
+class $$ItemSyncCheckpointsTableFilterComposer
+    extends Composer<_$AppDatabase, $ItemSyncCheckpointsTable> {
+  $$ItemSyncCheckpointsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ItemSyncCheckpointsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ItemSyncCheckpointsTable> {
+  $$ItemSyncCheckpointsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ItemSyncCheckpointsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ItemSyncCheckpointsTable> {
+  $$ItemSyncCheckpointsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<int> get cursor =>
+      $composableBuilder(column: $table.cursor, builder: (column) => column);
+}
+
+class $$ItemSyncCheckpointsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ItemSyncCheckpointsTable,
+          ItemSyncCheckpoint,
+          $$ItemSyncCheckpointsTableFilterComposer,
+          $$ItemSyncCheckpointsTableOrderingComposer,
+          $$ItemSyncCheckpointsTableAnnotationComposer,
+          $$ItemSyncCheckpointsTableCreateCompanionBuilder,
+          $$ItemSyncCheckpointsTableUpdateCompanionBuilder,
+          (
+            ItemSyncCheckpoint,
+            BaseReferences<
+              _$AppDatabase,
+              $ItemSyncCheckpointsTable,
+              ItemSyncCheckpoint
+            >,
+          ),
+          ItemSyncCheckpoint,
+          PrefetchHooks Function()
+        > {
+  $$ItemSyncCheckpointsTableTableManager(
+    _$AppDatabase db,
+    $ItemSyncCheckpointsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ItemSyncCheckpointsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ItemSyncCheckpointsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ItemSyncCheckpointsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> userId = const Value.absent(),
+                Value<int> cursor = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ItemSyncCheckpointsCompanion(
+                userId: userId,
+                cursor: cursor,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String userId,
+                required int cursor,
+                Value<int> rowid = const Value.absent(),
+              }) => ItemSyncCheckpointsCompanion.insert(
+                userId: userId,
+                cursor: cursor,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ItemSyncCheckpointsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ItemSyncCheckpointsTable,
+      ItemSyncCheckpoint,
+      $$ItemSyncCheckpointsTableFilterComposer,
+      $$ItemSyncCheckpointsTableOrderingComposer,
+      $$ItemSyncCheckpointsTableAnnotationComposer,
+      $$ItemSyncCheckpointsTableCreateCompanionBuilder,
+      $$ItemSyncCheckpointsTableUpdateCompanionBuilder,
+      (
+        ItemSyncCheckpoint,
+        BaseReferences<
+          _$AppDatabase,
+          $ItemSyncCheckpointsTable,
+          ItemSyncCheckpoint
+        >,
+      ),
+      ItemSyncCheckpoint,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
   $$ItemsTableTableManager get items =>
       $$ItemsTableTableManager(_db, _db.items);
+  $$ItemSyncCheckpointsTableTableManager get itemSyncCheckpoints =>
+      $$ItemSyncCheckpointsTableTableManager(_db, _db.itemSyncCheckpoints);
 }

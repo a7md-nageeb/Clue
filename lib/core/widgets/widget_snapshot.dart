@@ -10,6 +10,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../constants/icon_assets.dart';
 import '../database/database.dart';
 import '../theme/app_theme.dart';
+import 'note_surface_key.dart';
 
 const widgetChannel = MethodChannel(
   'com.forgottenthings.forgotten_things/widget',
@@ -21,23 +22,50 @@ const widgetAppGroupId = 'group.com.forgottenthings.forgottenThings';
 class WidgetSnapshotWriter {
   WidgetSnapshotWriter._();
 
-  static String? _lastSignature;
+  static List<NoteSurfaceKey>? _lastItems;
+  static int _generation = 0;
   static String? _cachedDirectory;
   static final _pngCache = <String, Uint8List>{};
+
+  static Future<void> clearForSignOut() async {
+    _generation++;
+    _lastItems = null;
+    final directory = await _widgetDataDirectory();
+    if (directory == null) throw StateError('Widget storage is unavailable');
+    if (!await directory.exists()) return;
+
+    await for (final file in directory.list()) {
+      final name = file.uri.pathSegments.last;
+      if (file is File &&
+          (name == 'snapshot.json' ||
+              (name.startsWith('snapshot.') && name.endsWith('.tmp')))) {
+        if (file.existsSync()) file.deleteSync();
+      }
+    }
+  }
 
   static Future<void> write(List<Item> items) async {
     if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
 
-    final signature = items
-        .map((item) => '${item.id}:${item.updatedAt}:${item.icon}')
-        .join('|');
-    if (signature == _lastSignature) return;
+    final generation = ++_generation;
+    if (items.isEmpty) _lastItems = null;
+    final keys = noteSurfaceKeys(items);
+    if (listEquals(keys, _lastItems)) return;
 
+    File? temporary;
     try {
       final directory = await _widgetDataDirectory();
       if (directory == null) return;
 
       await directory.create(recursive: true);
+      final snapshot = File('${directory.path}/snapshot.json');
+      if (items.isEmpty) {
+        if (generation != _generation) return;
+        if (snapshot.existsSync()) snapshot.deleteSync();
+        _lastItems = keys;
+        return;
+      }
+
       final iconsDir = Directory('${directory.path}/icons');
       await iconsDir.create(recursive: true);
 
@@ -102,13 +130,16 @@ class WidgetSnapshotWriter {
         ],
       };
 
-      await File(
-        '${directory.path}/snapshot.json',
-      ).writeAsString(jsonEncode(payload));
-
-      _lastSignature = signature;
+      if (generation != _generation) return;
+      temporary = File('${directory.path}/snapshot.$generation.tmp');
+      await temporary.writeAsString(jsonEncode(payload), flush: true);
+      if (generation != _generation) return;
+      temporary.renameSync(snapshot.path);
+      _lastItems = keys;
     } catch (e) {
-      debugPrint('Widget snapshot write failed: $e');
+      debugPrint('Widget snapshot write failed: (${e.runtimeType}).');
+    } finally {
+      if (temporary != null && temporary.existsSync()) temporary.deleteSync();
     }
   }
 
@@ -124,7 +155,7 @@ class WidgetSnapshotWriter {
       _cachedDirectory = path;
       return Directory(path);
     } catch (e) {
-      debugPrint('Widget data directory unavailable: $e');
+      debugPrint('Widget data directory unavailable: (${e.runtimeType}).');
       return null;
     }
   }
@@ -209,7 +240,7 @@ class WidgetSnapshotWriter {
       pictureInfo.picture.dispose();
       return bytes;
     } catch (e) {
-      debugPrint('Widget asset rasterize failed ($assetPath): $e');
+      debugPrint('Could not rasterize widget asset (${e.runtimeType}).');
       return null;
     }
   }

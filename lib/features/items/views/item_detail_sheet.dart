@@ -106,15 +106,19 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
 
   // ── Actions ──────────────────────────────────────────────────────────────
 
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
     final content = _contentController.text.trim();
     if (content.isEmpty) return; // content is required
 
     final ops = ref.read(itemOperationsProvider);
+    _saving = true;
     try {
       final title = _showTitle ? _titleController.text.trim() : '';
       await ops.updateItem(
-        id: widget.item.id,
+        original: widget.item,
         title: title,
         content: content,
         icon: _selectedIcon,
@@ -125,8 +129,14 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
       }
     } catch (e) {
       if (mounted) {
-        CustomToast.show(context, 'Failed to save: $e', isSuccess: false);
+        CustomToast.show(
+          context,
+          'Couldn’t save on this device. Your draft is still here. Check available storage and try again.',
+          isSuccess: false,
+        );
       }
+    } finally {
+      _saving = false;
     }
   }
 

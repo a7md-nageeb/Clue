@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/custom_toast.dart';
 import '../../../core/constants/icon_assets.dart';
+import '../../../core/widgets/glass_card_decoration.dart';
 
 class EditItemScreen extends ConsumerStatefulWidget {
   final Item? item;
@@ -53,10 +54,14 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
     super.dispose();
   }
 
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
 
     final ops = ref.read(itemOperationsProvider);
+    _saving = true;
 
     try {
       if (widget.item == null) {
@@ -74,7 +79,7 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
         }
       } else {
         await ops.updateItem(
-          id: widget.item!.id,
+          original: widget.item!,
           title: _titleController.text.trim(),
           content: _contentController.text.trim(),
           icon: _selectedIcon,
@@ -92,8 +97,14 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
       }
     } catch (e) {
       if (mounted) {
-        CustomToast.show(context, 'Failed to save item: $e', isSuccess: false);
+        CustomToast.show(
+          context,
+          'Couldn’t save on this device. Your draft is still here. Check available storage and try again.',
+          isSuccess: false,
+        );
       }
+    } finally {
+      _saving = false;
     }
   }
 
@@ -405,7 +416,8 @@ class IconPickerSheetState extends ConsumerState<IconPickerSheet> {
         ),
         child: Container(
           padding: EdgeInsets.only(top: 16, bottom: 16 + bottomInset),
-          decoration: BoxDecoration(
+          decoration: GlassCardDecoration(
+            isDark: Theme.of(context).brightness == Brightness.dark,
             color: isDark
                 ? AppTheme.darkSurface.withValues(alpha: 0.92)
                 : AppTheme.charcoal50.withValues(alpha: 0.96),
@@ -419,26 +431,6 @@ class IconPickerSheetState extends ConsumerState<IconPickerSheet> {
                   : Colors.white.withValues(alpha: 0.96),
               width: 1.0,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.white.withValues(alpha: isDark ? 0.08 : 0.75),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-                blurStyle: BlurStyle.inner,
-              ),
-              BoxShadow(
-                color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.96),
-                blurRadius: 2,
-                offset: const Offset(1, 1),
-                blurStyle: BlurStyle.inner,
-              ),
-              BoxShadow(
-                color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.96),
-                blurRadius: 2,
-                offset: const Offset(-1, -1),
-                blurStyle: BlurStyle.inner,
-              ),
-            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -512,7 +504,9 @@ class IconPickerSheetState extends ConsumerState<IconPickerSheet> {
                       filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
+                        decoration: GlassCardDecoration(
+                          isDark:
+                              Theme.of(context).brightness == Brightness.dark,
                           color: isDark
                               ? Colors.white.withValues(alpha: 0.04)
                               : Colors.white.withValues(alpha: 0.9),
@@ -522,26 +516,6 @@ class IconPickerSheetState extends ConsumerState<IconPickerSheet> {
                                 ? Colors.white.withValues(alpha: 0.08)
                                 : Colors.white.withValues(alpha: 0.96),
                           ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0xF5FFFFFF),
-                              blurRadius: 2,
-                              offset: Offset(-1, -1),
-                              blurStyle: BlurStyle.inner,
-                            ),
-                            BoxShadow(
-                              color: Color(0xF5FFFFFF),
-                              blurRadius: 2,
-                              offset: Offset(1, 1),
-                              blurStyle: BlurStyle.inner,
-                            ),
-                            BoxShadow(
-                              color: Color(0xBFFFFFFF),
-                              blurRadius: 8,
-                              offset: Offset(0, 4),
-                              blurStyle: BlurStyle.inner,
-                            ),
-                          ],
                         ),
                         child: Row(
                           children: [

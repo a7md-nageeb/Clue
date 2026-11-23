@@ -8,6 +8,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/constants/icon_assets.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/button_inset_shadow_painter.dart';
 
 class SwipeToDelete extends StatefulWidget {
   const SwipeToDelete({
@@ -113,6 +114,7 @@ class _SwipeToDeleteState extends State<SwipeToDelete>
       animation: _progress,
       builder: (context, child) {
         final t = _progress.value;
+        final appear = t.clamp(0.0, 1.0);
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -121,27 +123,37 @@ class _SwipeToDeleteState extends State<SwipeToDelete>
                 right: 0,
                 top: 0,
                 bottom: 0,
-                child: Row(
-                  children: [
-                    if (widget.onArchive != null) ...[
-                      _SwipeSecondaryButton(
-                        iconName: widget.archiveIconName,
-                        onTap: () {
-                          HapticFeedback.mediumImpact();
-                          widget.onOpenChanged(false);
-                          widget.onArchive!();
-                        },
+                child: IgnorePointer(
+                  ignoring: appear < 0.85,
+                  child: Opacity(
+                    opacity: appear,
+                    child: Transform.scale(
+                      alignment: Alignment.centerRight,
+                      scale: 0.5 + 0.5 * appear,
+                      child: Row(
+                        children: [
+                          if (widget.onArchive != null) ...[
+                            _SwipeSecondaryButton(
+                              iconName: widget.archiveIconName,
+                              onTap: () {
+                                HapticFeedback.mediumImpact();
+                                widget.onOpenChanged(false);
+                                widget.onArchive!();
+                              },
+                            ),
+                            const SizedBox(width: SwipeToDelete.gap),
+                          ],
+                          _SwipeDeleteButton(
+                            onTap: () {
+                              HapticFeedback.mediumImpact();
+                              widget.onOpenChanged(false);
+                              widget.onDelete();
+                            },
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: SwipeToDelete.gap),
-                    ],
-                    _SwipeDeleteButton(
-                      onTap: () {
-                        HapticFeedback.mediumImpact();
-                        widget.onOpenChanged(false);
-                        widget.onDelete();
-                      },
                     ),
-                  ],
+                  ),
                 ),
               ),
             Transform.translate(
@@ -173,10 +185,10 @@ class _SwipeDeleteButton extends StatelessWidget {
     final surface = ColoredBox(
       color: AppTheme.coral,
       child: CustomPaint(
-        painter: _DeleteButtonEffectPainter(),
+        painter: const ButtonInsetShadowPainter(borderRadius: 16),
         child: Center(
           child: SvgPicture(
-            IconAssets.loader(IconAssets.getPath('bin')),
+            IconAssets.loader(IconAssets.getLinePath('swipe-delete-bin')),
             width: 24,
             height: 24,
             fit: BoxFit.contain,
@@ -222,29 +234,22 @@ class _SwipeSecondaryButton extends StatelessWidget {
     const radius = BorderRadius.all(Radius.circular(16));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final base = isDark ? AppTheme.darkCard : const Color(0xCCF5F5F7);
-    final surface = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.white.withValues(alpha: 0.96),
+    final surface = ColoredBox(
+      color: base,
+      child: CustomPaint(
+        painter: ButtonInsetShadowPainter(
+          borderRadius: 16,
+          highlightOpacity: isDark ? 0.15 : 0.6,
         ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color.lerp(base, Colors.white, isDark ? 0.08 : 0.6)!, base],
-          stops: const [0.0, 0.3],
-        ),
-      ),
-      child: Center(
-        child: SvgPicture.asset(
-          IconAssets.getLinePath(iconName),
-          width: 24,
-          height: 24,
-          colorFilter: ColorFilter.mode(
-            isDark ? Colors.white : AppTheme.charcoal900,
-            BlendMode.srcIn,
+        child: Center(
+          child: SvgPicture.asset(
+            IconAssets.getLinePath(iconName),
+            width: 24,
+            height: 24,
+            colorFilter: ColorFilter.mode(
+              isDark ? Colors.white : AppTheme.charcoal900,
+              BlendMode.srcIn,
+            ),
           ),
         ),
       ),
@@ -273,49 +278,4 @@ class _SwipeSecondaryButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DeleteButtonEffectPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
-
-    canvas.save();
-    canvas.clipRRect(rrect);
-
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.center,
-          colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)],
-        ).createShader(rect),
-    );
-
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.center,
-          colors: [Color(0x14000000), Color(0x00000000)],
-          stops: [0.0, 0.45],
-        ).createShader(rect),
-    );
-
-    final edge = Paint()
-      ..color = const Color(0x99FFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8);
-    canvas.drawRRect(rrect.shift(const Offset(-1, -1)), edge);
-    canvas.drawRRect(rrect.shift(const Offset(1, 1)), edge);
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

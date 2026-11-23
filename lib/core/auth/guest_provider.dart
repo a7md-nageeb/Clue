@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/settings/providers/settings_provider.dart';
 
 const _guestModeKey = 'guest_mode_enabled';
@@ -17,9 +16,9 @@ class GuestModeNotifier extends Notifier<bool> {
     return prefs.getBool(_guestModeKey) ?? false;
   }
 
-  void setMode(bool value) {
+  Future<void> setMode(bool value) async {
     state = value;
     final prefs = ref.read(sharedPreferencesProvider);
-    prefs.setBool(_guestModeKey, value);
+    await prefs.setBool(_guestModeKey, value);
   }
 }

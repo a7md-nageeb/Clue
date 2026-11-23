@@ -1,19 +1,12 @@
-import 'dart:ui';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'button_inset_shadow_painter.dart';
 
 class PrimaryButtonSurface extends StatelessWidget {
-  const PrimaryButtonSurface({
-    super.key,
-    this.color,
-    this.borderRadius = 200,
-    this.blurBackground = true,
-  });
+  const PrimaryButtonSurface({super.key, this.color, this.borderRadius = 200});
 
   final Color? color;
   final double borderRadius;
-  final bool blurBackground;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +17,7 @@ class PrimaryButtonSurface extends StatelessWidget {
         borderRadius: BorderRadius.circular(borderRadius),
       ),
       child: CustomPaint(
-        painter: _PrimaryButtonEffectPainter(),
+        painter: ButtonInsetShadowPainter(borderRadius: borderRadius),
         child: const SizedBox.expand(),
       ),
     );
@@ -43,13 +36,7 @@ class PrimaryButtonSurface extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child:
-            !blurBackground || defaultTargetPlatform == TargetPlatform.android
-            ? surface
-            : BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                child: surface,
-              ),
+        child: surface,
       ),
     );
   }
@@ -85,7 +72,7 @@ class PrimaryButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(200),
         ),
         child: CustomPaint(
-          painter: _PrimaryButtonEffectPainter(),
+          painter: const ButtonInsetShadowPainter(),
           child: Padding(
             padding: padding,
             child: Center(child: child),
@@ -113,74 +100,11 @@ class PrimaryButton extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(200),
-          child: defaultTargetPlatform == TargetPlatform.android
-              ? buttonBody
-              : BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: buttonBody,
-                ),
+          child: buttonBody,
         ),
       ),
     );
   }
-}
-
-class _PrimaryButtonEffectPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final radius = Radius.circular(size.shortestSide / 2);
-    final rrect = RRect.fromRectAndRadius(rect, radius);
-
-    canvas.save();
-    canvas.clipRRect(rrect);
-
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.center,
-          colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)],
-        ).createShader(rect),
-    );
-
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.center,
-          colors: [Color(0x14000000), Color(0x00000000)],
-          stops: [0.0, 0.5],
-        ).createShader(rect),
-    );
-
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [Color(0x20FFFFFF), Color(0x00FFFFFF)],
-          stops: [0.0, 0.42],
-        ).createShader(rect),
-    );
-
-    final highlightPaint = Paint()
-      ..color = const Color(0x66FFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8);
-
-    canvas.drawRRect(rrect.shift(const Offset(-1, -1)), highlightPaint);
-    canvas.drawRRect(rrect.shift(const Offset(1, 1)), highlightPaint);
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class DangerButton extends StatelessWidget {
@@ -231,32 +155,16 @@ class SecondaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final buttonBody = Container(
-      width: width,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(200),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.white.withValues(alpha: 0.96),
-          width: 1,
+    final buttonBody = ColoredBox(
+      color: isDark ? AppTheme.darkCard : const Color(0xCCF5F5F7),
+      child: CustomPaint(
+        painter: ButtonInsetShadowPainter(
+          highlightOpacity: isDark ? 0.15 : 0.6,
         ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color.lerp(
-              isDark ? AppTheme.darkCard : const Color(0xCCF5F5F7),
-              Colors.white,
-              isDark ? 0.08 : 0.6,
-            )!,
-            isDark ? AppTheme.darkCard : const Color(0xCCF5F5F7),
-          ],
-          stops: const [0.0, 0.3],
+        child: Center(
+          child: Padding(padding: padding, child: child),
         ),
       ),
-      alignment: Alignment.center,
-      child: Padding(padding: padding, child: child),
     );
 
     return GestureDetector(
@@ -277,12 +185,7 @@ class SecondaryButton extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(200),
-          child: defaultTargetPlatform == TargetPlatform.android
-              ? buttonBody
-              : BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: buttonBody,
-                ),
+          child: buttonBody,
         ),
       ),
     );

@@ -42,7 +42,7 @@ class AuthService {
     try {
       return await _auth.signUp(email: email, password: password);
     } catch (e) {
-      debugPrint('Sign Up Error: $e');
+      debugPrint('Sign Up Error: (${e.runtimeType}).');
       rethrow;
     }
   }
@@ -54,7 +54,7 @@ class AuthService {
     try {
       return await _auth.signInWithPassword(email: email, password: password);
     } catch (e) {
-      debugPrint('Sign In Error: $e');
+      debugPrint('Sign In Error: (${e.runtimeType}).');
       rethrow;
     }
   }
@@ -63,7 +63,7 @@ class AuthService {
     try {
       await _auth.signOut();
     } catch (e) {
-      debugPrint('Sign Out Error: $e');
+      debugPrint('Sign Out Error: (${e.runtimeType}).');
       rethrow;
     }
   }
@@ -102,7 +102,7 @@ class AuthService {
         idToken: idToken,
       );
     } catch (e) {
-      debugPrint('Google Sign-In Error: $e');
+      debugPrint('Google Sign-In Error: (${e.runtimeType}).');
       rethrow;
     }
   }
@@ -139,7 +139,7 @@ class AuthService {
       }
       rethrow;
     } catch (e) {
-      debugPrint('Google Sign-In Error: $e');
+      debugPrint('Google Sign-In Error: (${e.runtimeType}).');
       rethrow;
     }
   }
@@ -171,7 +171,7 @@ class AuthService {
         nonce: rawNonce,
       );
     } catch (e) {
-      debugPrint('Apple Sign-In Error: $e');
+      debugPrint('Apple Sign-In Error: (${e.runtimeType}).');
       rethrow;
     }
   }

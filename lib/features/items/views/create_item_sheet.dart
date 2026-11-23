@@ -12,6 +12,7 @@ import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/custom_toast.dart';
 import '../../../core/constants/icon_assets.dart';
 import '../../settings/providers/settings_provider.dart';
+import '../../../core/widgets/glass_card_decoration.dart';
 import 'edit_item_screen.dart'; // reuse IconPickerSheet
 
 // ---------------------------------------------------------------------------
@@ -102,11 +103,15 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
 
   // ── Actions ──────────────────────────────────────────────────────────────
 
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
     final content = _contentController.text.trim();
     if (content.isEmpty) return; // content is required
 
     final ops = ref.read(itemOperationsProvider);
+    _saving = true;
     try {
       final title = _showTitle ? _titleController.text.trim() : '';
       if (widget.item == null) {
@@ -117,7 +122,7 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
         );
       } else {
         await ops.updateItem(
-          id: widget.item!.id,
+          original: widget.item!,
           title: title,
           content: content,
           icon: _selectedIcon,
@@ -129,8 +134,14 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
       }
     } catch (e) {
       if (mounted) {
-        CustomToast.show(context, 'Failed to save: $e', isSuccess: false);
+        CustomToast.show(
+          context,
+          'Couldn’t save on this device. Your draft is still here. Check available storage and try again.',
+          isSuccess: false,
+        );
       }
+    } finally {
+      _saving = false;
     }
   }
 
@@ -351,31 +362,14 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
                           borderRadius: BorderRadius.circular(12),
                           child: _maybeBlur(
                             Container(
-                              decoration: BoxDecoration(
+                              decoration: GlassCardDecoration(
+                                isDark:
+                                    Theme.of(context).brightness ==
+                                    Brightness.dark,
                                 color: AppTheme.charcoal50.withValues(
                                   alpha: 0.8,
                                 ),
                                 borderRadius: BorderRadius.circular(12),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0xF5FFFFFF),
-                                    blurRadius: 2,
-                                    offset: Offset(-1, -1),
-                                    blurStyle: BlurStyle.inner,
-                                  ),
-                                  BoxShadow(
-                                    color: Color(0xF5FFFFFF),
-                                    blurRadius: 2,
-                                    offset: Offset(1, 1),
-                                    blurStyle: BlurStyle.inner,
-                                  ),
-                                  BoxShadow(
-                                    color: Color(0xBFFFFFFF),
-                                    blurRadius: 8,
-                                    offset: Offset(0, 4),
-                                    blurStyle: BlurStyle.inner,
-                                  ),
-                                ],
                               ),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
