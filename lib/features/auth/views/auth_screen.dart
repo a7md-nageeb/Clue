@@ -512,7 +512,6 @@ class _AuthGlassSheetShell extends StatelessWidget {
 
 class _AuthSignInSheetContent extends StatelessWidget {
   const _AuthSignInSheetContent({
-    super.key,
     required this.showApple,
     required this.isGoogleLoading,
     required this.isAppleLoading,
@@ -687,7 +686,6 @@ class _SocialAuthButton extends StatelessWidget {
 
 class _EmailAuthSheetContent extends StatelessWidget {
   const _EmailAuthSheetContent({
-    super.key,
     required this.formKey,
     required this.isSignUp,
     required this.isLoading,

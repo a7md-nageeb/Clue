@@ -127,7 +127,7 @@ class AuthService {
       }
 
       final sessionResponse = await callbackFuture;
-      final session = sessionResponse.session!;
+      final session = sessionResponse.session;
 
       return AuthResponse(session: session, user: session.user);
     } on AuthException catch (e) {

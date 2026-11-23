@@ -29,7 +29,7 @@ void main(List<String> args) async {
   // which lets the client initialize and run locally.
   await Supabase.initialize(
     url: SupabaseConstants.url,
-    anonKey: SupabaseConstants.anonKey,
+    publishableKey: SupabaseConstants.anonKey,
   );
 
   // Initialize SharedPreferences

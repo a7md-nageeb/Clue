@@ -48,7 +48,7 @@ Future<void> showItemMoreMenu({
           fullscreenDialog: true,
           barrierDismissible: true,
           barrierColor: Colors.transparent,
-          pageBuilder: (context, _, __) {
+          pageBuilder: (context, _, _) {
             final screenWidth = MediaQuery.sizeOf(context).width;
             const menuWidth = 224.0;
 
@@ -181,7 +181,7 @@ List<Widget> _buildMenuItems({
         ].join('\n\n');
 
         if (shareText.isNotEmpty) {
-          Share.share(shareText);
+          SharePlus.instance.share(ShareParams(text: shareText));
         } else {
           CustomToast.show(context, 'Nothing to share!', isSuccess: false);
         }

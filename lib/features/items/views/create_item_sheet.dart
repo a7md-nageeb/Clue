@@ -315,7 +315,7 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
             fullscreenDialog: true,
             barrierDismissible: true,
             barrierColor: Colors.transparent,
-            pageBuilder: (context, _, __) {
+            pageBuilder: (context, _, _) {
               return Stack(
                 children: [
                   GestureDetector(
@@ -396,7 +396,9 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
                                       ].join('\n\n');
 
                                       if (shareText.isNotEmpty) {
-                                        Share.share(shareText);
+                                        SharePlus.instance.share(
+                                          ShareParams(text: shareText),
+                                        );
                                       } else {
                                         CustomToast.show(
                                           context,

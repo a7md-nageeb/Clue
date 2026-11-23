@@ -24,5 +24,5 @@ void main() {
   File(
     'assets/app_icon_foreground_padded.png',
   ).writeAsBytesSync(img.encodePng(outImage));
-  print("Done!");
+  stderr.writeln('Done!');
 }
