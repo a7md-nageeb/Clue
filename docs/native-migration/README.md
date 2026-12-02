@@ -38,11 +38,19 @@ React Native/Expo becomes the better choice only if web turns into a first-class
 - [x] Sync engine: debounce, queued passes, retry backoff, account and pause guards; tested with two simulated devices against an in-memory copy of `sync_item`
 - [x] Supabase backend and auth: Apple and Google ID-token sign-in, sign-out, restoring the Flutter session from its refresh token
 - [x] Import of the Flutter database (tested with a file written by the real Drift schema, `fixtures/legacy-drift-v9.sqlite`, and with an older schema 4 file) and of the Flutter preferences
-- [ ] Run `ClueSupabase` against a local Supabase (`supabase start`, needs Docker) or the staging project. So far it only compiles.
-- [ ] Backup export/import (`clue-notes` v1)
-- [ ] CI job for `swift test`
+- [x] Backup export/import (`clue-notes` v1), tested with a backup exported by the Flutter app (`fixtures/backup-v1.json`)
+- [x] CI: `.github/workflows/native-sync-tests.yml` runs `swift test` and the Flutter fixture test
+- [ ] Run the Supabase integration suite (`Tests/ClueSupabaseTests`) against a local Supabase. It's written and skips itself until `CLUE_SUPABASE_URL` and `CLUE_SUPABASE_KEY` are set:
+  ```bash
+  brew install --cask orbstack && brew install supabase/tap/supabase
+  supabase start          # from the repository root
+  supabase status -o env  # copy API_URL and the publishable key
+  cd apple/ClueKit && CLUE_SUPABASE_URL=http://127.0.0.1:54321 CLUE_SUPABASE_KEY=<key> swift test --filter SupabaseIntegration
+  ```
 
 ### Phase 2: iOS app at feature parity
+
+**Started:** `apple/Clue.xcodeproj` is the native iOS app (bundle ID `com.forgottenthings.forgottenThings`, App Group, version 0.8.0 build 18, iOS 26). It opens the notes database in the App Group, imports the Flutter data on first launch, signs in with Apple, syncs, and shows a plain notes list with search, add and delete. The import was checked in the simulator: a planted Flutter database and settings came across, and the old file was renamed. The screens below replace that placeholder UI.
 
 Matching the current design: home, create/edit sheet, detail, archive, swipe-to-delete with undo, settings, Face ID lock, backup import/export (`clue-notes` v1 format), share extension, widget reading straight from `ClueKit`.
 

@@ -1,0 +1,57 @@
+name: Native sync tests
+
+# The Flutter app and apple/ClueKit must agree on the shared sync fixtures in
+# docs/native-migration/fixtures. Run both sides whenever either changes.
+on:
+  pull_request:
+    paths:
+      - 'apple/**'
+      - 'docs/native-migration/fixtures/**'
+      - 'lib/core/sync/**'
+      - 'lib/core/database/**'
+      - 'test/sync_fixtures_test.dart'
+      - '.github/workflows/native-sync-tests.yml'
+  push:
+    paths:
+      - 'apple/**'
+      - 'docs/native-migration/fixtures/**'
+      - 'lib/core/sync/**'
+      - 'lib/core/database/**'
+      - 'test/sync_fixtures_test.dart'
+      - '.github/workflows/native-sync-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cluekit:
+    # ClueKit targets iOS and macOS 26, so it needs Xcode 26 or newer.
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apple/ClueKit
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version && swift --version
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: apple/ClueKit/.build
+          key: cluekit-${{ runner.os }}-${{ hashFiles('apple/ClueKit/Package.resolved') }}
+      # The Supabase integration suite skips itself without CLUE_SUPABASE_URL.
+      - run: swift test
+
+  flutter-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.4
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test test/sync_fixtures_test.dart

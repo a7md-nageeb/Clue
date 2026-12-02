@@ -60,4 +60,5 @@ The native app writes these from its own database, so they don't need to migrate
 ## Found while taking inventory
 
 - `ios/ShareExtension/ShareViewController.swift` writes to the suite `group.com.forgottenthings`, which differs from the app's App Group. **Verify** whether sharing goes through that path today. In the native app the extension should use the main App Group.
+- The Flutter iOS app has no `com.apple.developer.applesignin` entitlement, although its code calls Sign in with Apple. **Verify** that sign-in works in the shipped build. The native app's `apple/Config/Clue.entitlements` includes it.
 - Conflict copies were saved with the original note's search columns, so a search for "conflict" missed them. This is fixed in `AppDatabase.applySyncResult`.

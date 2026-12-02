@@ -1,16 +1,19 @@
 // Writes docs/native-migration/fixtures/legacy-drift-v9.sqlite, a database
-// created by this app's real Drift schema, for the native import tests in
-// apple/ClueKit. Run when the schema changes:
+// created by this app's real Drift schema, and backup-v1.json, a backup
+// exported by this app, for the native tests in apple/ClueKit. Run when the schema changes:
 //
 //   CLUE_WRITE_LEGACY_FIXTURE=1 flutter test test/legacy_fixture_test.dart
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forgotten_things/core/database/database.dart';
+import 'package:forgotten_things/core/database/note_backup.dart';
 
 const _path = 'docs/native-migration/fixtures/legacy-drift-v9.sqlite';
+const _backupPath = 'docs/native-migration/fixtures/backup-v1.json';
 
 void main() {
   test(
@@ -75,6 +78,10 @@ void main() {
         note('guest', userId: null).copyWith(title: 'ملاحظة', content: 'Ünïcode'),
       );
       await db.applySyncPage('u1', cursor: 42, remoteItems: const []);
+      final backup = encodeNoteBackup(await db.notesForBackup('u1'));
+      File(_backupPath).writeAsStringSync(
+        const JsonEncoder.withIndent('  ').convert(jsonDecode(backup)),
+      );
       await db.close();
     },
     skip: Platform.environment['CLUE_WRITE_LEGACY_FIXTURE'] == null

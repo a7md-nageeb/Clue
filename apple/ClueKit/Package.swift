@@ -27,6 +27,16 @@ let package = Package(
                 .product(name: "Supabase", package: "supabase-swift"),
             ]
         ),
+        // Talks to a real Supabase. Skipped unless CLUE_SUPABASE_URL and
+        // CLUE_SUPABASE_KEY are set; see Tests/ClueSupabaseTests.
+        .testTarget(
+            name: "ClueSupabaseTests",
+            dependencies: [
+                "ClueKit",
+                "ClueSupabase",
+                .product(name: "Supabase", package: "supabase-swift"),
+            ]
+        ),
         .testTarget(
             name: "ClueKitTests",
             dependencies: ["ClueKit", .product(name: "GRDB", package: "GRDB.swift")]
