@@ -1,6 +1,5 @@
 // Shared surfaces copied from the Flutter widgets in lib/core/widgets/.
 import SwiftUI
-import UIKit
 
 // MARK: Icons (lib/core/constants/icon_assets.dart)
 
@@ -19,7 +18,7 @@ enum ClueIcon {
     /// `note`.
     static func item(_ name: String?) -> Image {
         let candidates = aliases[name ?? "note"] ?? [name ?? "note"]
-        for candidate in candidates + ["note", "stickyNote"] where UIImage(named: "item/\(candidate)") != nil {
+        for candidate in candidates + ["note", "stickyNote"] where PlatformAssets.hasImage("item/\(candidate)") {
             return Image("item/\(candidate)")
         }
         return Image("item/note")

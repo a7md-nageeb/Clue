@@ -2,7 +2,6 @@
 // app's widget_snapshot.dart, widget_updater.dart and AppDelegate.swift.
 import ClueKit
 import Foundation
-import UIKit
 import WidgetKit
 
 /// Writes `widget_data/snapshot.json` in the App Group, the file the widget
@@ -75,6 +74,10 @@ enum WidgetBridge {
 extension AppModel {
     /// Keeps the widget in step with the notes, the account and app lock.
     func watchWidget() async {
+        // No widget on the Mac; its menu bar list comes from its own watcher.
+        #if os(macOS)
+        return
+        #endif
         while !Task.isCancelled {
             let visible = biometricsEnabled == false && (userId != nil || guestMode)
             let owner = userId
@@ -129,7 +132,7 @@ extension AppModel {
         let title = note.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = note.content.isEmpty ? (title.isEmpty ? note.content : title) : note.content
         guard !text.isEmpty else { return }
-        UIPasteboard.general.string = text
+        Clipboard.copy(text)
         Haptics.copySuccess()
         toasts.show("Copied to clipboard!")
     }

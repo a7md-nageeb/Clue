@@ -3,7 +3,9 @@
 import AuthenticationServices
 import ClueSupabase
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 private let signInCoral = Color(argb: 0xFF992929)
 private let buttonHeight: CGFloat = 56
@@ -43,7 +45,6 @@ struct AuthScreen: View {
             .ignoresSafeArea(edges: .bottom)
         }
         .preferredColorScheme(.light)
-        .statusBarHidden(false)
         .task {
             try? await Task.sleep(for: .milliseconds(700))
             withAnimation(motion) { revealed = true }
@@ -125,6 +126,10 @@ struct AuthScreen: View {
     // MARK: Sign in
 
     private func signInWithGoogle() async {
+        #if os(macOS)
+        // Browser sign-in for the Mac comes in a later step.
+        model.toasts.show("Google Sign-In isn’t available on Mac yet.", isSuccess: false)
+        #else
         guard let controller = topViewController() else { return }
         googleLoading = true
         defer { googleLoading = false }
@@ -138,6 +143,7 @@ struct AuthScreen: View {
         } catch {
             model.toasts.show("Google Sign-In failed. Please try again.", isSuccess: false)
         }
+        #endif
     }
 
     private func signInWithApple() {
@@ -195,16 +201,22 @@ final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate,
     }
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        #if canImport(UIKit)
         topViewController()?.view.window ?? ASPresentationAnchor()
+        #else
+        NSApp.keyWindow ?? ASPresentationAnchor()
+        #endif
     }
 }
 
+#if canImport(UIKit)
 func topViewController() -> UIViewController? {
     let scene = UIApplication.shared.connectedScenes.first { $0.activationState == .foregroundActive } as? UIWindowScene
     var top = scene?.keyWindow?.rootViewController
     while let presented = top?.presentedViewController { top = presented }
     return top
 }
+#endif
 
 // MARK: Email
 
@@ -245,7 +257,7 @@ private struct EmailAuthContent: View {
             field(icon: "email-alt2", placeholder: "Email", text: $email, error: emailError, secure: false)
                 .focused($focus, equals: .email)
                 .textContentType(.emailAddress)
-                .keyboardType(.emailAddress)
+                .emailKeyboard()
                 .submitLabel(.next)
                 .onSubmit { focus = .password }
                 .padding(.top, 32)
@@ -278,7 +290,7 @@ private struct EmailAuthContent: View {
                         SecureField("", text: text, prompt: prompt(placeholder))
                     } else {
                         TextField("", text: text, prompt: prompt(placeholder))
-                            .textInputAutocapitalization(.never)
+                            .capitalization(.never)
                             .autocorrectionDisabled()
                     }
                 }

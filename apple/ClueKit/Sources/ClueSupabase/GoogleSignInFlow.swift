@@ -1,13 +1,17 @@
+import Foundation
+
+extension ClueAuth {
+    public enum GoogleSignInFailure: Error {
+        case notConfigured, canceled, noToken
+    }
+}
+
 #if canImport(UIKit)
 import GoogleSignIn
 import Supabase
 import UIKit
 
 extension ClueAuth {
-    public enum GoogleSignInFailure: Error {
-        case notConfigured, canceled, noToken
-    }
-
     /// Shows Google's sign-in sheet and signs in to Supabase with its token.
     /// The client IDs come from `GIDClientID` and `GIDServerClientID` in the
     /// app's Info.plist, the same ones the Flutter app used.

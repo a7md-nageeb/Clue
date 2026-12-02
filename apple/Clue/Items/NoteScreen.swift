@@ -2,7 +2,6 @@
 // They share one layout: header, icon and title row, then the text area.
 import ClueKit
 import SwiftUI
-import UIKit
 
 struct NoteScreen: View {
     /// nil creates a new note.
@@ -57,7 +56,7 @@ struct NoteScreen: View {
         }
         .padding(16)
         .background((dark ? Palette.darkSurface : Palette.lightBackground).ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
+        .hiddenNavigationBar()
         .sheet(isPresented: $showingIconPicker) {
             IconPickerSheet { icon = $0 }
         }
@@ -213,7 +212,7 @@ struct NoteScreen: View {
             .foregroundStyle(dark ? Color.white(0.38) : Color(argb: 0x590F2343)))
             .font(.nunito(16, 700))
             .foregroundStyle(dark ? .white : Palette.ocean900)
-            .textInputAutocapitalization(.sentences)
+            .capitalization(.sentences)
             .focused($focus, equals: .title)
             .padding(.horizontal, 12)
             .frame(height: 48)
@@ -229,7 +228,7 @@ struct NoteScreen: View {
 
     private var textArea: some View {
         let size = NoteTextSizes.scaled(from: 18, sizeIndex)
-        let lineGap = max(0, size * 26 / 18 - (UIFont(name: "Nunito-Medium", size: size)?.lineHeight ?? size * 1.364))
+        let lineGap = max(0, size * 26 / 18 - Nunito.lineHeight("Nunito-Medium", size: size))
         let shape = RoundedRectangle(cornerRadius: 16)
         let active = focus == .content
         return VStack(alignment: .leading, spacing: 12) {
@@ -290,7 +289,7 @@ struct NoteScreen: View {
 
     private func copyText() {
         guard !content.isEmpty else { return }
-        UIPasteboard.general.string = content
+        Clipboard.copy(content)
         Haptics.copySuccess()
         model.toasts.show("Copied to clipboard!")
     }
@@ -368,6 +367,7 @@ struct IconPickerSheet: View {
 
             if query.isEmpty {
                 tabBar.padding(.top, 16)
+                #if os(iOS)
                 TabView(selection: Binding(get: { activeTab }, set: { selectedTab = $0 })) {
                     ForEach(tabs, id: \.self) { tab in
                         grid(icons(for: tab)).tag(tab)
@@ -375,6 +375,10 @@ struct IconPickerSheet: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .padding(.top, 16)
+                #else
+                // No paged TabView on macOS: the tab bar switches pages.
+                grid(icons(for: activeTab)).padding(.top, 16)
+                #endif
             } else {
                 let results = IconCatalog.all.filter { $0.lowercased().contains(query) }
                 Group {
@@ -409,7 +413,7 @@ struct IconPickerSheet: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(dark ? .white : Palette.ocean900)
                 .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+                .capitalization(.never)
             if !search.isEmpty {
                 ClueIcon.solid("x-circle").icon(20, dark ? .white(0.38) : Palette.charcoal400)
                     .padding(.leading, 12).padding(.trailing, 2)
@@ -607,7 +611,7 @@ private struct DiscreteSizeSlider: View {
         let t = min(max((x - thumbWidth / 2) / usable, 0), 1)
         let next = Int((t * CGFloat(steps - 1)).rounded())
         if next != index {
-            UISelectionFeedbackGenerator().selectionChanged()
+            Haptics.selection()
             index = next
         }
     }

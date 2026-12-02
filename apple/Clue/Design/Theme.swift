@@ -1,6 +1,9 @@
 // Design tokens copied from the Flutter app: lib/core/theme/app_theme.dart.
 import CoreText
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 extension Color {
     /// `0xAARRGGBB`, the same notation as Flutter's `Color(...)`.
@@ -92,7 +95,7 @@ extension Font {
 extension View {
     /// Flutter `TextStyle(height:)`: line box = size × height.
     func lineHeight(_ height: CGFloat, size: CGFloat) -> some View {
-        let font = UIFont(name: "Nunito-Regular", size: size)?.lineHeight ?? size * 1.364
+        let font = Nunito.lineHeight("Nunito-Regular", size: size)
         let extra = max(0, size * height - font)
         return padding(.vertical, extra / 2).lineSpacing(extra)
     }
@@ -115,12 +118,30 @@ enum NoteTextSizes {
 
 enum Haptics {
     /// Two selection ticks 70 ms apart, as `AppHaptics.copySuccess`.
+    /// Flutter's haptics do nothing on macOS, so these don't either.
     static func copySuccess() {
+        #if os(iOS)
         let tick = UISelectionFeedbackGenerator()
         tick.selectionChanged()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) { tick.selectionChanged() }
+        #endif
     }
 
-    static func medium() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
-    static func heavy() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
+    static func selection() {
+        #if os(iOS)
+        UISelectionFeedbackGenerator().selectionChanged()
+        #endif
+    }
+
+    static func medium() {
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        #endif
+    }
+
+    static func heavy() {
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        #endif
+    }
 }

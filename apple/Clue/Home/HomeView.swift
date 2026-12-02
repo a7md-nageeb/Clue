@@ -26,7 +26,7 @@ struct HomeView: View {
         @Bindable var model = model
         NavigationStack(path: $model.path) {
             content
-                .toolbar(.hidden, for: .navigationBar)
+                .hiddenNavigationBar()
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .create: NoteScreen(item: nil)
@@ -298,7 +298,7 @@ struct HomeView: View {
     }
 
     private func copy(_ note: Item) {
-        UIPasteboard.general.string = note.content
+        Clipboard.copy(note.content)
         Haptics.copySuccess()
         let preview = note.content.count > 25 ? "\(note.content.prefix(25))..." : note.content
         model.toasts.show("Copied: \(preview)")

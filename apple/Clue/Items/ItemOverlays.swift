@@ -2,7 +2,6 @@
 // sheet (delete_item_sheet.dart). Both sit above the navigation stack.
 import ClueKit
 import SwiftUI
-import UIKit
 
 struct MoreMenuRequest: Identifiable {
     enum Placement { case belowTopRight, atPointer }
@@ -122,15 +121,6 @@ private struct MenuRow: View {
     }
 }
 
-func presentShareSheet(_ item: Any) {
-    guard let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
-          var top = scene.keyWindow?.rootViewController
-    else { return }
-    while let presented = top.presentedViewController { top = presented }
-    let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
-    sheet.popoverPresentationController?.sourceView = top.view
-    top.present(sheet, animated: true)
-}
 
 // MARK: Delete confirmation
 

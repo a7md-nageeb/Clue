@@ -5,7 +5,9 @@ import Network
 import Observation
 import OSLog
 import Supabase
+#if canImport(UIKit)
 import UIKit
+#endif
 
 private let log = Logger(subsystem: "com.forgottenthings.forgottenThings", category: "app")
 
@@ -84,9 +86,26 @@ final class AppModel {
     /// The database lives in the App Group container so the widget and share
     /// extension can read it.
     static var databaseURL: URL {
+        if let folder = testFolder { return folder.appending(path: "notes.sqlite") }
+        #if os(iOS)
         let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppConfig.appGroup)
             ?? URL.applicationSupportDirectory
+        #else
+        // The Mac app has no extensions, so it keeps its own folder.
+        let base = URL.applicationSupportDirectory.appending(path: "com.forgottenthings.flutterMacos")
+        #endif
         return base.appending(path: "Clue/notes.sqlite")
+    }
+
+    /// Debug builds launched with `-testDataFolder <path>` keep their
+    /// database there and import `<path>/db.sqlite`, so a test run never
+    /// touches the real Flutter data, preferences or session.
+    static var testFolder: URL? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "testDataFolder").map { URL(filePath: $0, directoryHint: .isDirectory) }
+        #else
+        nil
+        #endif
     }
 
     // MARK: Launch
@@ -108,6 +127,12 @@ final class AppModel {
     /// First launch after updating from the Flutter app: copy its notes,
     /// settings and session. Safe to call on every launch.
     private func importFromFlutterApp() async {
+        if let folder = Self.testFolder {
+            // Test run: import a copy, and leave the Flutter app's
+            // preferences and session alone.
+            _ = try? await LegacyDatabaseImport.run(from: folder.appending(path: "db.sqlite"), into: store)
+            return
+        }
         if let legacy = LegacyDatabaseImport.defaultLocation {
             do {
                 if let result = try await LegacyDatabaseImport.run(from: legacy, into: store) {
@@ -268,10 +293,12 @@ final class AppModel {
 
     // MARK: Account
 
+    #if canImport(UIKit)
     func signInWithGoogle(presenting controller: UIViewController) async throws {
         try await auth.signInWithGoogle(presenting: controller)
         await didSignIn()
     }
+    #endif
 
     func signIn(email: String, password: String) async throws {
         try await auth.signIn(email: email, password: password)
@@ -352,7 +379,9 @@ final class AppModel {
                 }
             }
             try await auth.signOut()
+            #if canImport(UIKit)
             ClueAuth.signOutOfGoogle()
+            #endif
             userId = auth.currentUserId
             syncState = .idle
             path.removeAll()

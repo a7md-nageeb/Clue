@@ -39,7 +39,7 @@ struct GlassPage<Content: View>: View {
             .ignoresSafeArea()
         }
         .background((dark ? Palette.darkSurface : Palette.charcoal50).ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
+        .hiddenNavigationBar()
     }
 
     private func header(dark: Bool, top: CGFloat) -> some View {

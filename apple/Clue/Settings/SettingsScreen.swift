@@ -542,7 +542,7 @@ struct GuestImportSheet: View {
                 }
             }
             .navigationTitle("Import guest notes")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
@@ -550,7 +550,12 @@ struct GuestImportSheet: View {
                         selected = allSelected ? [] : Set(notes.map(\.id))
                     }
                 }
-                ToolbarItem(placement: .bottomBar) {
+                #if os(iOS)
+                let movePlacement = ToolbarItemPlacement.bottomBar
+                #else
+                let movePlacement = ToolbarItemPlacement.confirmationAction
+                #endif
+                ToolbarItem(placement: movePlacement) {
                     Button(selected.count == 1 ? "Move 1 note" : "Move \(selected.count) notes") {
                         onImport(selected)
                         dismiss()
