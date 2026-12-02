@@ -95,7 +95,10 @@ import com.forgottenthings.clue.core.categoryCounts
 import com.forgottenthings.clue.core.notePage
 import com.forgottenthings.forgotten_things.ClueApp
 import com.forgottenthings.forgotten_things.R
+import com.forgottenthings.forgotten_things.items.SwipeAction
+import com.forgottenthings.forgotten_things.items.SwipeToDelete
 import com.forgottenthings.forgotten_things.ui.BoxShadow
+import com.forgottenthings.forgotten_things.ui.ClueUi
 import com.forgottenthings.forgotten_things.ui.Clue
 import com.forgottenthings.forgotten_things.ui.Haptics
 import com.forgottenthings.forgotten_things.ui.Icon
@@ -126,7 +129,11 @@ interface HomeActions {
     fun createNote()
     fun openArchive()
     fun openSettings()
-    fun noteMenu(item: Item) {}
+    /** A long press at a root point. */
+    fun noteMenu(item: Item, x: Float, y: Float) {}
+    fun archive(item: Item) {}
+    fun delete(item: Item) {}
+    val ui: ClueUi
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -246,15 +253,22 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
                     } else {
                         item(key = "top-gap") { Spacer(Modifier.height(6.dp)) }
                         items(items, key = { it.id }) { item ->
-                            ItemCard(
-                                item = item,
-                                textSizeIndex = textSizeIndex,
-                                animationKey = shownKey,
-                                onOpen = { actions.openNote(item) },
-                                onCopy = { copy(item) },
-                                onLongPress = { actions.noteMenu(item) },
+                            SwipeToDelete(
+                                id = item.id,
+                                ui = actions.ui,
+                                onDelete = { actions.delete(item) },
+                                secondary = SwipeAction(R.drawable.ic_line_archive) { actions.archive(item) },
                                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-                            )
+                            ) {
+                                ItemCard(
+                                    item = item,
+                                    textSizeIndex = textSizeIndex,
+                                    animationKey = shownKey,
+                                    onOpen = { actions.openNote(item) },
+                                    onCopy = { copy(item) },
+                                    onLongPress = { x, y -> actions.noteMenu(item, x, y) },
+                                )
+                            }
                         }
                         if (hasMore) item(key = "more") {
                             Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
@@ -432,9 +446,11 @@ private fun ItemCard(
     animationKey: Any?,
     onOpen: () -> Unit,
     onCopy: () -> Unit,
-    onLongPress: () -> Unit,
+    onLongPress: (Float, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    var down by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val dark = Clue.dark
     val hasTitle = item.title.isNotBlank()
     val text = if (hasTitle) item.title.trim() else item.content.trim()
@@ -448,12 +464,16 @@ private fun ItemCard(
                 alpha = 0.92f + 0.08f * enter.value
                 translationY = 3.dp.toPx() * (1 - enter.value)
             }
+            .onGloballyPositioned { bounds = it.boundsInRoot() }
+            .pointerInput(Unit) {
+                awaitEachGesture { down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position }
+            }
             .clip(shape)
             .glassCard(dark, color = if (dark) Color(0xFF2C2C2E) else null, edgeColor = if (dark) white(0.42f) else null)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(),
-                onLongClick = onLongPress,
+                onLongClick = { onLongPress(bounds.left + down.x, bounds.top + down.y) },
                 onClick = onOpen,
             ),
     ) {

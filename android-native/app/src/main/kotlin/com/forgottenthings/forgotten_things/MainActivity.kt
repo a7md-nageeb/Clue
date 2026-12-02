@@ -35,7 +35,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.forgottenthings.clue.core.Item
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import com.forgottenthings.forgotten_things.home.HomeActions
+import com.forgottenthings.forgotten_things.items.ArchiveScreen
+import com.forgottenthings.forgotten_things.items.NoteActions
+import com.forgottenthings.forgotten_things.items.NoteRoute
+import com.forgottenthings.forgotten_things.items.NoteScreen
+import com.forgottenthings.forgotten_things.ui.ClueUi
+import com.forgottenthings.forgotten_things.ui.MenuHost
+import com.forgottenthings.forgotten_things.ui.SheetHost
 import com.forgottenthings.forgotten_things.home.HomeScreen
 import com.forgottenthings.forgotten_things.ui.Clue
 import com.forgottenthings.forgotten_things.ui.ClueTheme
@@ -77,11 +86,15 @@ class MainActivity : ComponentActivity() {
 private fun ClueRoot(app: ClueApp) {
     val navigator = remember { Navigator() }
     val toasts = remember { ToastCenter() }
+    val ui = remember { ClueUi(navigator, toasts) }
+    val context = LocalContext.current
+    val view = LocalView.current
+    val notes = remember { NoteActions(app, ui, context, view) }
     val haze = rememberHazeState()
     val fromBottom by app.settings.toastFromBottom.collectAsState()
     val dark = Clue.dark
 
-    BackHandler(navigator.canPop) { navigator.pop() }
+    BackHandler(ui.hasOverlay || navigator.canPop) { ui.back() }
 
     Box(Modifier.fillMaxSize().background(Palette.background(dark))) {
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
@@ -96,15 +109,24 @@ private fun ClueRoot(app: ClueApp) {
             ) { route ->
                 when (route) {
                     Route.Home -> HomeScreen(app, toasts, object : HomeActions {
+                        override val ui = ui
                         override fun openNote(item: Item) = navigator.push(Route.Note(item.id))
                         override fun createNote() = navigator.push(Route.Create())
                         override fun openArchive() = navigator.push(Route.Archive)
                         override fun openSettings() = navigator.push(Route.Settings)
+                        override fun noteMenu(item: Item, x: Float, y: Float) = notes.longPressMenu(item, x, y)
+                        override fun archive(item: Item) = notes.toggleArchived(item)
+                        override fun delete(item: Item) = notes.confirmDelete(item)
                     })
+                    Route.Archive -> ArchiveScreen(notes) { navigator.push(Route.Note(it.id)) }
+                    is Route.Note -> NoteRoute(notes, route.id)
+                    is Route.Create -> NoteScreen(notes, null, route.title, route.content, route.icon)
                     else -> Placeholder(route, onBack = navigator::pop)
                 }
             }
         }
+        MenuHost(ui)
+        SheetHost(ui)
         ToastHost(toasts, fromBottom, haze)
     }
 }

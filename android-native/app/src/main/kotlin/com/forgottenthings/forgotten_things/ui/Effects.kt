@@ -137,3 +137,43 @@ fun lerp(a: Color, b: Color, t: Float) = Color(
 /** Draws `draw` over the content, for the toast's foreground painter. */
 fun Modifier.drawOver(draw: DrawScope.() -> Unit) = drawWithContent { drawContent(); draw() }
 
+
+/**
+ * A Flutter `BoxShadow(blurStyle: BlurStyle.inner)`: the shadow of
+ * everything outside the shape, offset, drawn only inside it.
+ */
+fun DrawScope.innerShadow(shape: RoundRect, shadow: BoxShadow) {
+    val outline = Path().apply { addRoundRect(shape) }
+    clipPath(outline) {
+        drawIntoCanvas { canvas ->
+            val paint = Paint().apply {
+                color = shadow.color
+                if (shadow.blur > 0) asFrameworkPaint().maskFilter =
+                    BlurMaskFilter(shadow.blur.dp.toPx() * 0.57735f + 0.5f, BlurMaskFilter.Blur.NORMAL)
+            }
+            val dx = shadow.dx.dp.toPx()
+            val dy = shadow.dy.dp.toPx()
+            val pad = shadow.blur.dp.toPx() * 3 + 40f
+            val hole = Path().apply {
+                fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                addRect(androidx.compose.ui.geometry.Rect(-pad, -pad, size.width + pad, size.height + pad))
+                addRoundRect(shape.copy(left = shape.left + dx, top = shape.top + dy, right = shape.right + dx, bottom = shape.bottom + dy))
+            }
+            canvas.drawPath(hole, paint)
+        }
+    }
+}
+
+/** A filled rounded surface with a 1 px `Border.all` and optional outer and inner shadows, as a Flutter `BoxDecoration`. */
+fun Modifier.boxDecoration(
+    radius: Dp,
+    color: Color,
+    border: Color? = null,
+    shadows: List<BoxShadow> = emptyList(),
+    innerShadows: List<BoxShadow> = emptyList(),
+) = (if (shadows.isEmpty()) this else boxShadows(radius, *shadows.toTypedArray())).drawBehind {
+    val shape = roundRect(radius)
+    drawPath(Path().apply { addRoundRect(shape) }, color)
+    for (inner in innerShadows) innerShadow(shape, inner)
+    if (border != null) drawPath(Path().apply { addRoundRect(roundRect(radius, 0.5.dp.toPx())) }, border, style = Stroke(1.dp.toPx()))
+}

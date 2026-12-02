@@ -1,0 +1,328 @@
+// lib/features/items/views/create_item_sheet.dart and item_detail_sheet.dart,
+// with NoteScreen.swift's behaviour. `item == null` creates a note.
+package com.forgottenthings.forgotten_things.items
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.forgottenthings.clue.core.Item
+import com.forgottenthings.forgotten_things.R
+import com.forgottenthings.forgotten_things.ui.BoxShadow
+import com.forgottenthings.forgotten_things.ui.Clue
+import com.forgottenthings.forgotten_things.ui.Icon
+import com.forgottenthings.forgotten_things.ui.ItemIcon
+import com.forgottenthings.forgotten_things.ui.NoteTextSizes
+import com.forgottenthings.forgotten_things.ui.Palette
+import com.forgottenthings.forgotten_things.ui.PrimaryButton
+import com.forgottenthings.forgotten_things.ui.SecondaryButton
+import com.forgottenthings.forgotten_things.ui.Shadows
+import com.forgottenthings.forgotten_things.ui.SheetRequest
+import com.forgottenthings.forgotten_things.ui.boxDecoration
+import com.forgottenthings.forgotten_things.ui.nunito
+import com.forgottenthings.forgotten_things.ui.tap
+import com.forgottenthings.forgotten_things.ui.white
+import kotlinx.coroutines.delay
+
+private val focusShadows = listOf(BoxShadow(Color(0x0A000000), 4f, 2f, dy = 4f), BoxShadow(Color(0x0A000000), 2f, 1f))
+
+/** Loads the note, then shows it. Leaves if the note is gone (deleted elsewhere). */
+@Composable
+fun NoteRoute(notes: NoteActions, id: String) {
+    var item by remember(id) { mutableStateOf<Item?>(null) }
+    var loaded by remember(id) { mutableStateOf(false) }
+    LaunchedEffect(id) {
+        item = notes.app.store.item(id)?.takeIf { it.deletedAt == null }
+        loaded = true
+        if (item == null) notes.ui.navigator.pop()
+    }
+    val current = item
+    if (current != null) NoteScreen(notes, current)
+    else if (!loaded) Box(Modifier.fillMaxSize().background(noteBackground()))
+}
+
+@Composable
+private fun noteBackground() = if (Clue.dark) Palette.darkSurface else Palette.lightBackground
+
+@Composable
+fun NoteScreen(
+    notes: NoteActions,
+    item: Item?,
+    initialTitle: String = "",
+    initialContent: String = "",
+    initialIcon: String? = null,
+) {
+    val dark = Clue.dark
+    val isCreate = item == null
+    val savedIndex by notes.app.settings.noteTextSizeIndex.collectAsState()
+    var title by rememberSaveable { mutableStateOf(item?.title ?: initialTitle) }
+    var content by rememberSaveable { mutableStateOf(item?.content ?: initialContent) }
+    var icon by rememberSaveable { mutableStateOf(item?.icon ?: initialIcon) }
+    var showTitle by rememberSaveable { mutableStateOf(!isCreate || initialTitle.isNotBlank()) }
+    var textSizeIndex by rememberSaveable { mutableIntStateOf(savedIndex) }
+    var titleFocused by remember { mutableStateOf(false) }
+    var contentFocused by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var moreTop by remember { mutableFloatStateOf(0f) }
+    val titleFocus = remember { FocusRequester() }
+    val contentFocus = remember { FocusRequester() }
+
+    val changed = item != null && (title != item.title || content != item.content || icon != item.icon)
+    val editing = isCreate || titleFocused || contentFocused || changed
+    val textColor = if (dark) Color.White else Palette.ocean900
+
+    LaunchedEffect(Unit) {
+        if (isCreate) {
+            delay(350)
+            contentFocus.requestFocus()
+        }
+    }
+    var focusTitle by remember { mutableStateOf(false) }
+    LaunchedEffect(focusTitle) { if (focusTitle) { titleFocus.requestFocus(); focusTitle = false } }
+
+    fun save() = notes.save(item, if (showTitle) title.trim() else "", content, icon)
+
+    fun pickIcon() {
+        val recent = mutableListOf<String>()
+        notes.ui.showSheet(SheetRequest(scrim = IconPickerScrim) { dismiss ->
+            val icons by remember {
+                notes.app.store.observe { db ->
+                    db.query(
+                        "SELECT icon FROM items WHERE user_id IS ? AND deleted_at IS NULL AND archived_at IS NULL AND icon IS NOT NULL " +
+                            "GROUP BY icon ORDER BY max(created_at) DESC",
+                        notes.app.userId.value,
+                    ) { it.string("icon") }
+                }
+            }.collectAsState(initial = recent)
+            IconPicker(icons, onPick = { icon = it; dismiss() }, onClose = dismiss)
+        })
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(noteBackground())
+            .safeDrawingPadding()
+            .padding(16.dp),
+    ) {
+        // Header
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            SecondaryButton({ notes.ui.navigator.pop() }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
+                Icon(R.drawable.ic_line_arrow_left_alt2, 24.dp, if (dark) Color.White else Palette.black)
+            }
+            Spacer(Modifier.weight(1f))
+            if (item != null) {
+                SecondaryButton({
+                    notes.ui.showSheet(SheetRequest(scrim = TextSizeScrim) { _ ->
+                        TextSizeSheet(textSizeIndex) { textSizeIndex = it }
+                    })
+                }, Modifier.height(48.dp), padding = PaddingValues(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(R.drawable.ic_line_text, 24.dp, textColor)
+                        Icon(R.drawable.ic_line_arrows_up_down_alt2, 24.dp, textColor)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                MoreButton(
+                    open = menuOpen,
+                    modifier = Modifier.onGloballyPositioned { moreTop = it.boundsInRoot().top },
+                ) {
+                    menuOpen = true
+                    notes.showMenu(item, MenuPlacement.Below(moreTop)) { menuOpen = false }
+                }
+            }
+            if (editing) {
+                if (item != null) Spacer(Modifier.width(12.dp))
+                PrimaryButton(::save, Modifier.size(96.dp, 48.dp), padding = PaddingValues(0.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(R.drawable.ic_line_checkmark, 24.dp, Palette.ocean50)
+                        Spacer(Modifier.width(6.dp))
+                        BasicText("Save", style = nunito(16f, 700, Palette.charcoal50))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+
+        // Title row
+        AnimatedContent(showTitle, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(240)) }, label = "title") { expanded ->
+            if (!expanded) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TitleChip(filled = icon != null, onTap = ::pickIcon) {
+                        ItemIcon(icon ?: "star", 24.dp, if (icon != null) Palette.ocean900 else Palette.primaryOcean)
+                        Spacer(Modifier.width(8.dp))
+                        BasicText(icon?.replaceFirstChar { it.uppercase() } ?: "Add Icon",
+                            style = nunito(16f, 700, if (icon != null) Palette.ocean900 else Palette.primaryOcean), maxLines = 1)
+                    }
+                    TitleChip(filled = false, onTap = { showTitle = true; focusTitle = true }) {
+                        Icon(R.drawable.ic_line_text, 24.dp, Palette.primaryOcean)
+                        Spacer(Modifier.width(8.dp))
+                        BasicText("Add Title", style = nunito(16f, 700, Palette.primaryOcean))
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(48.dp).fieldSurface(dark, 12.dp, focused = false).tap(onTap = ::pickIcon),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (icon != null) ItemIcon(icon, 24.dp, Palette.primaryOcean)
+                        else Icon(R.drawable.ic_line_star, 24.dp, Palette.primaryOcean)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Box(
+                        Modifier.weight(1f).height(48.dp).fieldSurface(dark, 12.dp, focused = titleFocused).padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (title.isEmpty()) BasicText("Enter Title", style = nunito(16f, 400, if (dark) Palette.white38 else Color(0x590F2343)))
+                        BasicTextField(
+                            title, { title = it },
+                            Modifier.fillMaxWidth().focusRequester(titleFocus).onFocusChanged { titleFocused = it.isFocused },
+                            singleLine = true,
+                            textStyle = nunito(16f, 700, textColor),
+                            cursorBrush = SolidColor(Palette.primaryOcean),
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+
+        // Text
+        Column(
+            Modifier.fillMaxWidth().weight(1f).fieldSurface(dark, 16.dp, focused = contentFocused).padding(12.dp),
+        ) {
+            val style = nunito(
+                NoteTextSizes.scaled(18f, textSizeIndex), 500, textColor,
+                height = 26f / 18f, letterSpacing = (-0.25).sp,
+            )
+            Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                if (content.isEmpty()) BasicText("Enter Text", style = style.copy(color = if (dark) Palette.white38 else Color(0x590F2343)))
+                BasicTextField(
+                    content, { content = it },
+                    Modifier.fillMaxWidth().focusRequester(contentFocus).onFocusChanged { contentFocused = it.isFocused },
+                    textStyle = style,
+                    cursorBrush = SolidColor(Palette.primaryOcean),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+            }
+            if (item != null) {
+                Spacer(Modifier.height(12.dp))
+                if (!editing) {
+                    PrimaryButton({ notes.copy(content) }, Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(R.drawable.ic_line_copy, 20.dp, Palette.ocean50)
+                            Spacer(Modifier.width(8.dp))
+                            BasicText("Copy Text", style = nunito(16f, 700, Palette.ocean50))
+                        }
+                    }
+                } else {
+                    SecondaryButton(
+                        { notes.copy(content) },
+                        Modifier.align(Alignment.Start),
+                        padding = PaddingValues(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(R.drawable.ic_line_copy, 20.dp, textColor)
+                            Spacer(Modifier.width(8.dp))
+                            BasicText("Copy Text", style = nunito(14f, 700, textColor, height = 20f / 14f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The title and text fields' surface. */
+@Composable
+private fun Modifier.fieldSurface(dark: Boolean, radius: androidx.compose.ui.unit.Dp, focused: Boolean) = boxDecoration(
+    radius = radius,
+    color = white(if (dark) 0.04f else 0.8f),
+    border = white(if (dark) 0.08f else 0.96f),
+    shadows = if (focused) focusShadows else listOf(Shadows.hairline),
+)
+
+@Composable
+private fun TitleChip(filled: Boolean, onTap: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    val dark = Clue.dark
+    Row(
+        Modifier
+            .height(48.dp)
+            .boxDecoration(
+                radius = 12.dp,
+                color = when { dark -> Palette.darkCard; filled -> Color(0xCCFFFFFF); else -> Color(0xCCF5F5F7) },
+                border = when { dark -> white(0.08f); filled -> Color(0x1F141414); else -> white(0.96f) },
+                shadows = if (filled) focusShadows else listOf(Shadows.hairline),
+                innerShadows = if (filled) emptyList() else listOf(BoxShadow(white(if (dark) 0.08f else 0.75f), 4f, dy = 2f)),
+            )
+            .tap(onTap = onTap)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun MoreButton(open: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    val dark = Clue.dark
+    if (!open) {
+        SecondaryButton(onTap, modifier.size(48.dp), padding = PaddingValues(0.dp)) {
+            Icon(R.drawable.ic_line_more_horizontal, 24.dp, if (dark) Color.White else Palette.ocean900)
+        }
+    } else {
+        Box(
+            modifier.size(48.dp).boxDecoration(
+                radius = 200.dp,
+                color = Palette.charcoal50.copy(alpha = 0.8f),
+                innerShadows = listOf(BoxShadow(Color(0x14000000), 4f, dy = 2f), BoxShadow(white(0.75f), 2f, dy = -1f)),
+            ),
+            contentAlignment = Alignment.Center,
+        ) { Icon(R.drawable.ic_line_more_horizontal, 24.dp, Palette.ocean900) }
+    }
+}
