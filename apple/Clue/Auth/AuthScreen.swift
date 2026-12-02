@@ -77,7 +77,7 @@ struct AuthScreen: View {
         .frame(width: width - 32, height: height, alignment: .top)
         .clipped()
         .padding(EdgeInsets(top: 16, leading: 16, bottom: bottom + 16, trailing: 16))
-        .glassEffect(.regular, in: shape)
+        .clueGlass(shape)
         .environment(\.colorScheme, .light)
     }
 

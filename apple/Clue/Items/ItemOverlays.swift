@@ -216,6 +216,6 @@ struct DeleteSheetOverlay: View {
         }
         .padding(EdgeInsets(top: 16, leading: 16, bottom: max(48, 16 + bottomInset), trailing: 16))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: shape)
+        .clueGlass(shape)
     }
 }

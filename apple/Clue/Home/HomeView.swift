@@ -507,7 +507,7 @@ struct SwipeDeleteButton: View {
     var action: () -> Void
 
     var body: some View {
-        PrimaryButton(color: Palette.coral, shape: .roundedRectangle(radius: 16), action: action) {
+        PrimaryButton(color: Palette.coral, radius: 16, action: action) {
             ClueIcon.line("swipe-delete-bin").icon(24, .white)
         }
         .frame(width: NoteRow.actionWidth)
@@ -520,7 +520,7 @@ struct SwipeArchiveButton: View {
     var action: () -> Void
 
     var body: some View {
-        SecondaryButton(shape: .roundedRectangle(radius: 16), action: action) {
+        SecondaryButton(radius: 16, action: action) {
             ClueIcon.line(iconName).icon(24, dark ? .white : Palette.charcoal900)
         }
         .frame(width: NoteRow.actionWidth)

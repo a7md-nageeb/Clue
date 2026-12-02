@@ -57,17 +57,48 @@ extension View {
     }
 }
 
-// MARK: Liquid Glass surfaces
+// MARK: Liquid Glass surfaces, with the Flutter app's depth
 
-/// A Liquid Glass panel, used behind cards, fields and sheets.
-struct GlassCard: View {
-    var radius: CGFloat = 16
+/// The finish Flutter painted on its surfaces, drawn over Liquid Glass so the
+/// glass keeps its refraction but gains the old fill, sheen and rim.
+/// `tint` gives the glossy ocean pill of `PrimaryButtonSurface`; without it
+/// the frosted look of `SecondaryButton` and `GlassCardDecoration`.
+struct ClueSheen<S: InsettableShape>: View {
+    @Environment(\.colorScheme) private var scheme
+    var shape: S
     var tint: Color?
-    var interactive = false
 
     var body: some View {
-        Color.clear.glassEffect(.clue(tint: tint, interactive: interactive),
-                                in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        let dark = scheme == .dark
+        ZStack {
+            if let tint {
+                shape.fill(tint.opacity(0.7))
+                // _PrimaryButtonEffectPainter: gloss on top, darker base,
+                // a lift at the bottom and a soft double rim.
+                shape.fill(LinearGradient(
+                    stops: [.init(color: .white(0.2), location: 0), .init(color: .white(0), location: 0.5)],
+                    startPoint: .top, endPoint: .bottom))
+                shape.fill(LinearGradient(
+                    stops: [.init(color: .black(0.08), location: 0), .init(color: .black(0), location: 0.25)],
+                    startPoint: .bottom, endPoint: .top))
+                shape.fill(LinearGradient(
+                    stops: [.init(color: .white(0.125), location: 0), .init(color: .white(0), location: 0.42)],
+                    startPoint: .bottom, endPoint: .top))
+                shape.stroke(Color.white(0.4), lineWidth: 1).offset(x: -1, y: -1).blur(radius: 0.8)
+                shape.stroke(Color.white(0.4), lineWidth: 1).offset(x: 1, y: 1).blur(radius: 0.8)
+            } else {
+                // GlassCardDecoration's fill, lighter so the glass shows,
+                // and SecondaryButton's bright top fading out by 30%.
+                shape.fill(dark ? Color.white(0.05) : .white(0.5))
+                shape.fill(LinearGradient(
+                    stops: [.init(color: .white(dark ? 0.08 : 0.6), location: 0),
+                            .init(color: .white(0), location: 0.3)],
+                    startPoint: .top, endPoint: .bottom))
+                shape.strokeBorder(dark ? Color.white(0.12) : .white(0.96), lineWidth: 1)
+            }
+        }
+        .clipShape(shape)
+        .allowsHitTesting(false)
     }
 }
 
@@ -80,20 +111,35 @@ extension Glass {
 }
 
 extension View {
-    /// Liquid Glass in a capsule, tinted when `tint` is set.
+    /// Liquid Glass in `shape` with the Flutter finish on top.
+    func clueGlass<S: InsettableShape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+        background(ClueSheen(shape: shape, tint: tint))
+            .glassEffect(.clue(tint: tint, interactive: interactive), in: shape)
+    }
+
     func glassCapsule(tint: Color? = nil, interactive: Bool = true) -> some View {
-        glassEffect(.clue(tint: tint, interactive: interactive), in: Capsule())
+        clueGlass(Capsule(), tint: tint, interactive: interactive)
     }
 
     func glassRect(_ radius: CGFloat, tint: Color? = nil, interactive: Bool = false) -> some View {
-        glassEffect(.clue(tint: tint, interactive: interactive),
-                    in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        clueGlass(RoundedRectangle(cornerRadius: radius, style: .continuous), tint: tint, interactive: interactive)
     }
 }
 
-// MARK: Buttons (app_buttons.dart, now Liquid Glass)
+/// A glass panel, used behind cards, fields and sheets.
+struct GlassCard: View {
+    var radius: CGFloat = 16
+    var tint: Color?
+    var interactive = false
 
-/// Ocean-tinted glass behind selected segments and switches.
+    var body: some View {
+        Color.clear.glassRect(radius, tint: tint, interactive: interactive)
+    }
+}
+
+// MARK: Buttons (app_buttons.dart, on Liquid Glass)
+
+/// Glossy ocean glass behind selected segments and switches.
 struct PrimaryButtonSurface: View {
     var color: Color = Palette.ocean300
     var cornerRadius: CGFloat? = nil
@@ -107,24 +153,26 @@ struct PrimaryButtonSurface: View {
     }
 }
 
-/// The main action: system prominent glass, tinted ocean by default.
+/// The main action: tinted glass with the Flutter gloss. `radius` nil is a
+/// capsule.
 struct PrimaryButton<Label: View>: View {
     var color: Color = Palette.ocean300
-    var shape: ButtonBorderShape = .capsule
+    var radius: CGFloat? = nil
     var action: () -> Void
     @ViewBuilder var label: Label
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius ?? 200, style: .continuous)
         Button(action: action) {
             label.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(shape)
+                .clueGlass(shape, tint: color, interactive: true)
         }
-        .buttonStyle(.glassProminent)
-        .buttonBorderShape(shape)
-        .tint(color)
+        .buttonStyle(PressStyle())
     }
 }
 
-/// Clear glass behind header and secondary actions.
+/// Frosted glass behind header and secondary actions.
 struct SecondarySurface: View {
     var cornerRadius: CGFloat = 200
 
@@ -134,16 +182,18 @@ struct SecondarySurface: View {
 }
 
 struct SecondaryButton<Label: View>: View {
-    var shape: ButtonBorderShape = .capsule
+    var radius: CGFloat? = nil
     var action: () -> Void
     @ViewBuilder var label: Label
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius ?? 200, style: .continuous)
         Button(action: action) {
             label.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(shape)
+                .clueGlass(shape, interactive: true)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(shape)
+        .buttonStyle(PressStyle())
     }
 }
 

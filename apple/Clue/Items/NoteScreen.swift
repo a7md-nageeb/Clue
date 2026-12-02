@@ -121,7 +121,7 @@ struct NoteScreen: View {
             if menuOpen {
                 ClueIcon.line("more-horizontal").icon(24, dark ? .white : Palette.ocean900)
                     .frame(width: 48, height: 48)
-                    .glassEffect(.regular.tint(Palette.primaryOcean.opacity(0.25)), in: Circle())
+                    .clueGlass(Circle(), tint: Palette.primaryOcean.opacity(0.25))
             } else {
                 SecondaryButton(action: openMenu) {
                     ClueIcon.line("more-horizontal").icon(24, dark ? .white : Palette.charcoal900)
