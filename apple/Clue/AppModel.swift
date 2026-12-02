@@ -98,6 +98,7 @@ final class AppModel {
         phase = .ready
 
         Task { await watchSyncEvents() }
+        Task { await watchWidget() }
         Task { await watchAuth() }
         network.onReconnect = { [engine] in Task { await engine.sync() } }
         network.start()
@@ -165,6 +166,7 @@ final class AppModel {
 
     func didBecomeActive() {
         guard phase == .ready else { return }
+        openPendingShare()
         Task { await engine.sync() }
     }
 
@@ -376,10 +378,12 @@ enum Route: Hashable {
     case detail(Item)
     case archive
     case settings
+    case share(content: String, title: String)
 
     static func == (a: Route, b: Route) -> Bool {
         switch (a, b) {
         case (.create, .create), (.archive, .archive), (.settings, .settings): true
+        case let (.share(x, _), .share(y, _)): x == y
         case let (.detail(x), .detail(y)): x.id == y.id
         default: false
         }
@@ -390,6 +394,7 @@ enum Route: Hashable {
         case .create: hasher.combine(0)
         case .archive: hasher.combine(1)
         case .settings: hasher.combine(2)
+        case let .share(content, _): hasher.combine(content)
         case let .detail(item): hasher.combine(item.id)
         }
     }

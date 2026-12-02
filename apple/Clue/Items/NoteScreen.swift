@@ -26,13 +26,15 @@ struct NoteScreen: View {
 
     private enum Field { case title, content }
 
-    init(item: Item?) {
+    /// The initial values pre-fill a new note, as for a shared link.
+    init(item: Item?, initialContent: String? = nil, initialTitle: String? = nil, initialIcon: String? = nil) {
         self.item = item
-        _title = State(initialValue: item?.title ?? "")
-        _content = State(initialValue: item?.content ?? "")
-        _icon = State(initialValue: item?.icon)
+        let title = item?.title ?? initialTitle ?? ""
+        _title = State(initialValue: title)
+        _content = State(initialValue: item?.content ?? initialContent ?? "")
+        _icon = State(initialValue: item?.icon ?? initialIcon)
         _isPinned = State(initialValue: item?.isPinned ?? false)
-        _showTitle = State(initialValue: item != nil)
+        _showTitle = State(initialValue: item != nil || !title.isEmpty)
     }
 
     private var dark: Bool { scheme == .dark }

@@ -33,6 +33,7 @@ struct HomeView: View {
                     case let .detail(note): NoteScreen(item: note)
                     case .archive: ArchiveScreen()
                     case .settings: SettingsScreen()
+                    case let .share(content, title): NoteScreen(item: nil, initialContent: content, initialTitle: title, initialIcon: "note")
                     }
                 }
         }
