@@ -20,6 +20,15 @@ final class AppModel {
         didSet { UserDefaults.standard.set(guestMode, forKey: AppSettings.guestModeKey) }
     }
 
+    let toasts = ToastCenter()
+    var noteTextSizeIndex: Int {
+        didSet { UserDefaults.standard.set(noteTextSizeIndex, forKey: AppSettings.noteTextSizeKey) }
+    }
+    /// 0 system, 1 light, 2 dark, as the Flutter app stores it.
+    var themeMode: Int {
+        didSet { UserDefaults.standard.set(themeMode, forKey: AppSettings.themeModeKey) }
+    }
+
     let store: ItemStore
     let auth: ClueAuth
     let engine: SyncEngine
@@ -51,7 +60,10 @@ final class AppModel {
             isOnline: { network.isOnline },
             onEvent: { continuation.yield($0) }
         )
-        self.guestMode = UserDefaults.standard.bool(forKey: AppSettings.guestModeKey)
+        let defaults = UserDefaults.standard
+        self.guestMode = defaults.bool(forKey: AppSettings.guestModeKey)
+        self.noteTextSizeIndex = defaults.object(forKey: AppSettings.noteTextSizeKey) as? Int ?? NoteTextSizes.defaultIndex
+        self.themeMode = defaults.integer(forKey: AppSettings.themeModeKey)
     }
 
     /// The database lives in the App Group container so the widget and share
@@ -96,6 +108,8 @@ final class AppModel {
         guard !prefs.isEmpty else { return }
         AppSettings.adopt(prefs)
         if let guest = prefs.guestMode { guestMode = guest }
+        if let size = prefs.noteTextSizeIndex { noteTextSizeIndex = size }
+        if let mode = prefs.themeMode { themeMode = mode.rawValue }
 
         if let token = prefs.refreshToken, auth.currentUserId == nil {
             do {
@@ -152,11 +166,35 @@ final class AppModel {
         await write { try await self.store.save(note) }
     }
 
+    /// Deletes and offers Undo, like the Flutter home screen.
     func delete(_ note: Item) async {
         if note.userId == nil {
             await write { try await self.store.deleteGuestItem(id: note.id) }
         } else {
             await write { try await self.store.softDelete(id: note.id) }
+        }
+        let owner = userId
+        toasts.show("Item deleted", actionLabel: "Undo", duration: .seconds(4)) { [weak self] in
+            guard let self else { return }
+            Task { await self.write { try await self.store.restoreDeleted(note, userId: owner) } }
+        }
+    }
+
+    /// Archives an active note or restores an archived one, with Undo.
+    func toggleArchived(_ note: Item) async {
+        let archive = note.archivedAt == nil
+        let owner = userId
+        await write { try await self.store.setArchived(id: note.id, userId: owner, archived: archive) }
+        toasts.show(archive ? "Archived" : "Moved back to notes", actionLabel: "Undo", duration: .seconds(4)) { [weak self] in
+            guard let self else { return }
+            Task {
+                await self.write {
+                    try await self.store.edit(id: note.id, userId: owner) { item in
+                        item.archivedAt = note.archivedAt
+                        item.showArchivedInMenuBar = note.showArchivedInMenuBar
+                    }
+                }
+            }
         }
     }
 

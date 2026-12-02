@@ -13,7 +13,7 @@ React Native/Expo becomes the better choice only if web turns into a first-class
 
 ## Decisions (2026-12-02)
 
-- **Goals:** native look and feel, and better performance. **Keep the current design for now:** port the existing screens, layout, colours and glass style faithfully, using native components where they can match it. A redesign comes later, as its own project.
+- **Goals:** native look and feel, and better performance. **Same exact design everywhere:** every screen, sheet, menu, toast and widget must match the Flutter app (layout, spacing, colours, fonts, icons, corner radii, shadows, glass effects, animations). Each screen is checked side by side against a screenshot of the Flutter app. Native components are used only where they render identically. A redesign, if any, comes later as its own project.
 - **Web:** dropped. No web client after the cut-over. The `web/` target and `lib/core/database/connection/web.dart` go away with Flutter.
 - **Android:** after Apple. Flutter keeps serving Android until the Compose app reaches parity.
 - **Minimum OS:** iOS 26 and macOS 26, so Liquid Glass is always available and no fallback UI is needed. Android min SDK 26 (Android 8).
@@ -52,7 +52,7 @@ React Native/Expo becomes the better choice only if web turns into a first-class
 
 **Started:** `apple/Clue.xcodeproj` is the native iOS app (bundle ID `com.forgottenthings.forgottenThings`, App Group, version 0.8.0 build 18, iOS 26). It opens the notes database in the App Group, imports the Flutter data on first launch, signs in with Apple, syncs, and shows a plain notes list with search, add and delete. The import was checked in the simulator: a planted Flutter database and settings came across, and the old file was renamed. The screens below replace that placeholder UI.
 
-Matching the current design: home, create/edit sheet, detail, archive, swipe-to-delete with undo, settings, Face ID lock, backup import/export (`clue-notes` v1 format), share extension, widget reading straight from `ClueKit`.
+Every screen matches the Flutter app exactly: home, create/edit sheet, detail, archive, swipe-to-delete with undo, settings, Face ID lock, backup import/export (`clue-notes` v1 format), share extension, widget reading straight from `ClueKit`.
 
 ### Phase 3: macOS
 

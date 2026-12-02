@@ -16,7 +16,7 @@ struct RootView: View {
             ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(message))
         case .ready:
             if model.userId != nil || model.guestMode {
-                NotesListView()
+                HomeView()
             } else {
                 WelcomeView()
             }
@@ -78,97 +78,27 @@ struct WelcomeView: View {
     }
 }
 
-struct NotesListView: View {
-    @Environment(AppModel.self) private var model
-    @State private var notes: [Item] = []
-    @State private var search = ""
-    @State private var showingEditor = false
+/// Stand-in for screens not ported yet.
+struct PlaceholderScreen: View {
+    var title: String
+    var body: some View {
+        NavigationStack { Text("Coming next").navigationTitle(title) }
+    }
+}
 
+struct SettingsPlaceholder: View {
+    @Environment(AppModel.self) private var model
     var body: some View {
         NavigationStack {
             List {
-                ForEach(notes) { note in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            if note.isPinned { Image(systemName: "pin.fill").foregroundStyle(.orange) }
-                            Text(note.title.isEmpty ? "Untitled" : note.title).font(.headline)
-                        }
-                        if !note.content.isEmpty {
-                            Text(note.content).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                    }
-                }
-                .onDelete { offsets in
-                    let doomed = offsets.map { notes[$0] }
-                    Task { for note in doomed { await model.delete(note) } }
+                if model.userId != nil {
+                    Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                } else {
+                    Button("Sign in") { model.guestMode = false }
                 }
             }
-            .overlay {
-                if notes.isEmpty {
-                    ContentUnavailableView(search.isEmpty ? "No notes yet" : "No matches", systemImage: "note.text")
-                }
-            }
-            .searchable(text: $search)
-            .navigationTitle("Clue")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { accountMenu }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("New note", systemImage: "plus") { showingEditor = true }
-                }
-            }
-            .sheet(isPresented: $showingEditor) { NoteEditorView() }
-            .refreshable { await model.engine.sync() }
-            .task(id: QueryKey(userId: model.userId, search: search)) { await observe() }
+            .navigationTitle("Settings")
         }
-    }
-
-    private var accountMenu: some View {
-        Menu {
-            Text(statusText)
-            if model.userId != nil {
-                Button("Sync now", systemImage: "arrow.triangle.2.circlepath") {
-                    Task { await model.engine.sync() }
-                }
-                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                    Task { await model.signOut() }
-                }
-            } else {
-                Button("Sign in", systemImage: "person.crop.circle") { model.guestMode = false }
-            }
-        } label: {
-            Image(systemName: model.userId == nil ? "person.crop.circle" : "person.crop.circle.fill")
-        }
-    }
-
-    private var statusText: String {
-        guard model.userId != nil else { return "Notes stay on this device" }
-        return switch model.syncState {
-        case .idle: "Signed in"
-        case .syncing: "Syncing…"
-        case .synced: "Up to date"
-        case .pending: "Waiting to upload"
-        case .offline: "Offline"
-        case .error: "Sync problem, retrying"
-        }
-    }
-
-    private func observe() async {
-        let userId = model.userId
-        let term = search
-        do {
-            for try await page in model.store.observe({ db in
-                try Item.notePage(userId: userId, search: term, limit: 500).fetchAll(db)
-            }) {
-                notes = page
-            }
-        } catch {
-            notes = []
-        }
-    }
-
-    private struct QueryKey: Equatable {
-        var userId: String?
-        var search: String
     }
 }
 

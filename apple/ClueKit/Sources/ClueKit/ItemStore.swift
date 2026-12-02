@@ -21,6 +21,38 @@ public final class ItemStore: Sendable {
         try await writer.read { db in try Item.fetchOne(db, key: id) }
     }
 
+    /// Changes one of `userId`'s notes and queues it for upload, like the
+    /// Flutter app's `_editItem`. Deleted notes and other accounts' notes
+    /// are left alone.
+    public func edit(
+        id: String,
+        userId: String?,
+        now: Date = Date(),
+        _ change: @escaping @Sendable (inout Item) -> Void
+    ) async throws {
+        try await writer.write { db in
+            guard var item = try Item.fetchOne(db, key: id),
+                  item.userId == userId, item.deletedAt == nil
+            else { return }
+            change(&item)
+            item.updatedAt = now
+            if userId == nil {
+                item.syncStatus = .synced
+            } else if item.syncStatus != .pendingInsert {
+                item.syncStatus = .pendingUpdate
+            }
+            try item.upsert(db)
+        }
+    }
+
+    /// Archives or restores a note. Archiving also takes it off the menu bar.
+    public func setArchived(id: String, userId: String?, archived: Bool, now: Date = Date()) async throws {
+        try await edit(id: id, userId: userId, now: now) { item in
+            item.archivedAt = archived ? now : nil
+            if archived { item.showArchivedInMenuBar = false }
+        }
+    }
+
     /// Soft delete: the content stays on the device until the server
     /// acknowledges, so undo can bring it back.
     public func softDelete(id: String, now: Date = Date()) async throws {

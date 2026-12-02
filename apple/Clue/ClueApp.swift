@@ -5,10 +5,15 @@ struct ClueApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() { Nunito.register() }
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .overlay { ToastOverlay(fromBottom: true) }
                 .environment(model)
+                .environment(model.toasts)
+                .preferredColorScheme(model.themeMode == 1 ? .light : model.themeMode == 2 ? .dark : nil)
                 .task { await model.launch() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { model.didBecomeActive() }

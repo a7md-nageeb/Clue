@@ -68,19 +68,23 @@ extension Item {
             .filter(Columns.deletedAt == nil && Columns.syncStatus != ItemSyncStatus.pendingDelete.rawValue)
     }
 
-    /// Active note count per category.
-    public static func categoryCounts(_ db: Database, userId: String?) throws -> [String: Int] {
-        let rows = try Row.fetchAll(
+    /// Active note count per category, ordered by category name.
+    public static func categoryCounts(_ db: Database, userId: String?) throws -> [CategoryCount] {
+        try Row.fetchAll(
             db,
             sql: """
                 SELECT coalesce(icon, 'note') AS category, count(*) AS n FROM items
                 WHERE deleted_at IS NULL AND archived_at IS NULL AND user_id IS ?
-                GROUP BY category
+                GROUP BY category ORDER BY category
                 """,
             arguments: [userId]
-        )
-        return Dictionary(uniqueKeysWithValues: rows.map { ($0["category"], $0["n"]) })
+        ).map { CategoryCount(category: $0["category"], count: $0["n"]) }
     }
+}
+
+public struct CategoryCount: Sendable, Hashable {
+    public var category: String
+    public var count: Int
 }
 
 extension ItemStore {
