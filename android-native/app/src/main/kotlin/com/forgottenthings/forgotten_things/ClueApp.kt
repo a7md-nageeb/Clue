@@ -81,7 +81,7 @@ class ClueApp : Application() {
                 auth.userIds.collect { id ->
                     if (id == _userId.value) return@collect
                     _userId.value = id
-                    if (id != null) settings.guestMode = false
+                    if (id != null) settings.setGuestMode(false)
                     engine.accountChanged()
                 }
             }

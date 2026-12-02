@@ -4,27 +4,41 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.forgottenthings.clue.core.LegacyPreferences
+import com.forgottenthings.forgotten_things.ui.NoteTextSizes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
-/** The app's own settings, with the same meanings as the Flutter keys. */
+/** The app's own settings, with the same meanings as the Flutter keys. Screens watch the flows. */
 class AppSettings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("clue", Context.MODE_PRIVATE)
 
+    private inner class IntSetting(private val key: String, default: Int) {
+        val flow = MutableStateFlow(prefs.getInt(key, default))
+        fun set(value: Int) { prefs.edit { putInt(key, value) }; flow.value = value }
+    }
+    private inner class BoolSetting(private val key: String, default: Boolean) {
+        val flow = MutableStateFlow(prefs.getBoolean(key, default))
+        fun set(value: Boolean) { prefs.edit { putBoolean(key, value) }; flow.value = value }
+    }
+
+    private val theme = IntSetting("theme_mode", 0)
+    private val biometrics = BoolSetting("biometrics_enabled", false)
+    private val textSize = IntSetting("note_text_size_index", NoteTextSizes.DEFAULT_INDEX)
+    private val toastBottom = BoolSetting("toast_from_bottom", true)
+    private val guest = BoolSetting("guest_mode_enabled", false)
+
     /** 0 system, 1 light, 2 dark, as the Flutter app stores it. */
-    var themeMode: Int
-        get() = prefs.getInt("theme_mode", 0)
-        set(value) = prefs.edit { putInt("theme_mode", value) }
-    var biometricsEnabled: Boolean
-        get() = prefs.getBoolean("biometrics_enabled", false)
-        set(value) = prefs.edit { putBoolean("biometrics_enabled", value) }
-    var noteTextSizeIndex: Int
-        get() = prefs.getInt("note_text_size_index", DEFAULT_TEXT_SIZE)
-        set(value) = prefs.edit { putInt("note_text_size_index", value) }
-    var toastFromBottom: Boolean
-        get() = prefs.getBoolean("toast_from_bottom", true)
-        set(value) = prefs.edit { putBoolean("toast_from_bottom", value) }
-    var guestMode: Boolean
-        get() = prefs.getBoolean("guest_mode_enabled", false)
-        set(value) = prefs.edit { putBoolean("guest_mode_enabled", value) }
+    val themeMode: StateFlow<Int> = theme.flow
+    val biometricsEnabled: StateFlow<Boolean> = biometrics.flow
+    val noteTextSizeIndex: StateFlow<Int> = textSize.flow
+    val toastFromBottom: StateFlow<Boolean> = toastBottom.flow
+    val guestMode: StateFlow<Boolean> = guest.flow
+
+    fun setThemeMode(value: Int) = theme.set(value)
+    fun setBiometricsEnabled(value: Boolean) = biometrics.set(value)
+    fun setNoteTextSizeIndex(value: Int) = textSize.set(NoteTextSizes.clamp(value))
+    fun setToastFromBottom(value: Boolean) = toastBottom.set(value)
+    fun setGuestMode(value: Boolean) = guest.set(value)
 
     fun lastSyncedAt(userId: String): Long? =
         prefs.getLong("last_synced_at.$userId", 0).takeIf { it > 0 }
@@ -32,15 +46,11 @@ class AppSettings(context: Context) {
 
     /** Takes over whatever the Flutter app had saved. */
     fun adopt(legacy: LegacyPreferences) {
-        legacy.themeMode?.let { themeMode = it }
-        legacy.biometricsEnabled?.let { biometricsEnabled = it }
-        legacy.noteTextSizeIndex?.let { noteTextSizeIndex = it }
-        legacy.toastFromBottom?.let { toastFromBottom = it }
-        legacy.guestMode?.let { guestMode = it }
+        legacy.themeMode?.let(::setThemeMode)
+        legacy.biometricsEnabled?.let(::setBiometricsEnabled)
+        legacy.noteTextSizeIndex?.let(::setNoteTextSizeIndex)
+        legacy.toastFromBottom?.let(::setToastFromBottom)
+        legacy.guestMode?.let(::setGuestMode)
         legacy.lastSyncedAt.forEach { (user, at) -> setLastSyncedAt(user, at) }
-    }
-
-    companion object {
-        const val DEFAULT_TEXT_SIZE = 2
     }
 }

@@ -1,0 +1,139 @@
+// The Flutter surfaces: GlassCardDecoration, the button gloss painters and
+// BoxShadow, drawn on the Compose canvas.
+package com.forgottenthings.forgotten_things.ui
+
+import android.graphics.BlurMaskFilter
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PaintingStyle
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** A Flutter `BoxShadow`. Values are logical pixels, as in Dart. */
+data class BoxShadow(val color: Color, val blur: Float, val spread: Float = 0f, val dx: Float = 0f, val dy: Float = 0f)
+
+object Shadows {
+    /** `BoxShadow(0x0A000000, blur 2, spread 1)`, the hairline lift on every button. */
+    val hairline = BoxShadow(Color(0x0A000000), 2f, 1f)
+    /** The search bar's second shadow. */
+    val search = BoxShadow(Color(0x0A000000), 12f, 2f, dy = 4f)
+}
+
+/** Rounded rect for a radius; `radius` ≥ half the height is a capsule. */
+fun DrawScope.roundRect(radius: Dp, inset: Float = 0f): RoundRect {
+    val r = minOf(radius.toPx(), size.minDimension / 2)
+    return RoundRect(inset, inset, size.width - inset, size.height - inset, CornerRadius(maxOf(0f, r - inset)))
+}
+
+private fun RoundRect.path() = Path().apply { addRoundRect(this@path) }
+
+/**
+ * Draws Flutter box shadows behind the content. Blur is converted the way
+ * Flutter does (sigma = blur × 0.57735 + 0.5) by the platform's mask blur.
+ */
+fun Modifier.boxShadows(radius: Dp, vararg shadows: BoxShadow) = drawBehind {
+    drawIntoCanvas { canvas ->
+        for (shadow in shadows) {
+            val spread = shadow.spread.dp.toPx()
+            val r = minOf(radius.toPx(), size.minDimension / 2) + spread
+            val paint = Paint().apply {
+                color = shadow.color
+                val sigma = shadow.blur.dp.toPx() * 0.57735f + 0.5f
+                if (shadow.blur > 0) asFrameworkPaint().maskFilter = BlurMaskFilter(sigma, BlurMaskFilter.Blur.NORMAL)
+            }
+            canvas.drawRoundRect(
+                -spread + shadow.dx.dp.toPx(), -spread + shadow.dy.dp.toPx(),
+                size.width + spread + shadow.dx.dp.toPx(), size.height + spread + shadow.dy.dp.toPx(),
+                r, r, paint,
+            )
+        }
+    }
+}
+
+/**
+ * `GlassCardDecoration`: a frosted fill with a 1 px edge drawn 0.6 px
+ * inside, plus an optional `Border.all`.
+ */
+fun Modifier.glassCard(
+    dark: Boolean,
+    radius: Dp = 16.dp,
+    color: Color? = null,
+    edgeColor: Color? = null,
+    border: Color? = null,
+) = drawBehind {
+    val shape = roundRect(radius)
+    drawPath(shape.path(), color ?: white(if (dark) 0.08f else 0.72f))
+    if (size.minDimension > 1.2.dp.toPx()) {
+        drawPath(roundRect(radius, 0.6.dp.toPx()).path(), edgeColor ?: white(if (dark) 0.16f else 0.9f), style = Stroke(1.dp.toPx()))
+    }
+    if (border != null) drawPath(roundRect(radius, 0.5.dp.toPx()).path(), border, style = Stroke(1.dp.toPx()))
+}
+
+/** `_PrimaryButtonEffectPainter`: gloss on top, darker base, a lift at the bottom and a soft double rim. */
+fun DrawScope.primaryGloss(radius: Dp) {
+    val shape = roundRect(radius)
+    val path = shape.path()
+    clipPath(path) {
+        val h = size.height
+        drawPath(path, Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x00FFFFFF)), 0f, h / 2))
+        drawPath(path, Brush.verticalGradient(0f to Color(0x14000000), 0.5f to Color(0x00000000), startY = h, endY = h / 2))
+        drawPath(path, Brush.verticalGradient(0f to Color(0x20FFFFFF), 0.42f to Color(0x00FFFFFF), startY = h, endY = 0f))
+        softRim(shape, Color(0x66FFFFFF), 0.8f)
+    }
+}
+
+/** Two blurred 1 px rims shifted ±1 px, as the Flutter painters draw them. */
+fun DrawScope.softRim(shape: RoundRect, color: Color, blur: Float) {
+    drawIntoCanvas { canvas ->
+        val paint = Paint().apply {
+            this.color = color
+            style = PaintingStyle.Stroke
+            strokeWidth = 1.dp.toPx()
+            asFrameworkPaint().maskFilter = BlurMaskFilter(blur.dp.toPx() * 0.57735f + 0.5f, BlurMaskFilter.Blur.NORMAL)
+        }
+        for (d in listOf(-1f, 1f)) {
+            val o = d.dp.toPx()
+            canvas.drawRoundRect(shape.left + o, shape.top + o, shape.right + o, shape.bottom + o,
+                shape.topLeftCornerRadius.x, shape.topLeftCornerRadius.y, paint)
+        }
+    }
+}
+
+/** `PrimaryButtonSurface`: the hairline shadow, a solid fill and the gloss. */
+fun Modifier.primarySurface(color: Color = Palette.ocean300, radius: Dp = 200.dp) =
+    boxShadows(radius, Shadows.hairline).drawBehind {
+        drawPath(roundRect(radius).path(), color)
+        primaryGloss(radius)
+    }
+
+/** `SecondaryButton`'s surface: a bright top fading out by 30% and a white rim. */
+fun Modifier.secondarySurface(dark: Boolean, radius: Dp = 200.dp) =
+    boxShadows(radius, Shadows.hairline).drawBehind {
+        val base = if (dark) Palette.darkCard else Color(0xCCF5F5F7)
+        val top = lerp(base, Color.White, if (dark) 0.08f else 0.6f)
+        drawPath(roundRect(radius).path(), Brush.verticalGradient(0f to top, 0.3f to base))
+        drawPath(roundRect(radius, 0.5.dp.toPx()).path(), white(if (dark) 0.08f else 0.96f), style = Stroke(1.dp.toPx()))
+    }
+
+/** Flutter's `Color.lerp`, alpha included. */
+fun lerp(a: Color, b: Color, t: Float) = Color(
+    red = a.red + (b.red - a.red) * t,
+    green = a.green + (b.green - a.green) * t,
+    blue = a.blue + (b.blue - a.blue) * t,
+    alpha = a.alpha + (b.alpha - a.alpha) * t,
+)
+
+/** Draws `draw` over the content, for the toast's foreground painter. */
+fun Modifier.drawOver(draw: DrawScope.() -> Unit) = drawWithContent { drawContent(); draw() }
+
