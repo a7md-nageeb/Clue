@@ -11,12 +11,12 @@ Move Clue from Flutter to native apps: **SwiftUI** for iOS and macOS, **Kotlin +
 
 React Native/Expo becomes the better choice only if web turns into a first-class target, or a single codebase matters more than native feel.
 
-## Open decisions
+## Decisions (2026-12-02)
 
-- [ ] Main reason for the move (native feel, performance, platform integration, developer experience).
-- [ ] Is the web build used? If yes, revisit the choice.
-- [ ] How Android is prioritised: in parallel with Apple, or after it.
-- [ ] Minimum OS versions. iOS 26 / macOS 26 means Liquid Glass with no fallback.
+- **Goals:** native look and feel, and better performance. **Keep the current design for now:** port the existing screens, layout, colours and glass style faithfully, using native components where they can match it. A redesign comes later, as its own project.
+- **Web:** dropped. No web client after the cut-over. The `web/` target and `lib/core/database/connection/web.dart` go away with Flutter.
+- **Android:** after Apple. Flutter keeps serving Android until the Compose app reaches parity.
+- **Minimum OS:** iOS 26 and macOS 26, so Liquid Glass is always available and no fallback UI is needed. Android min SDK 26 (Android 8).
 
 ## Phases
 
@@ -25,7 +25,7 @@ React Native/Expo becomes the better choice only if web turns into a first-class
 - [x] Sync protocol spec: [sync-protocol.md](sync-protocol.md)
 - [x] Shared fixtures in [fixtures/](fixtures/), checked against the Flutter code by `test/sync_fixtures_test.dart`
 - [x] Inventory of on-device state to migrate: [local-state.md](local-state.md)
-- [ ] Settle the open decisions above
+- [x] Settle the decisions above
 - [ ] Check the items marked "verify" in local-state.md on real devices
 
 ### Phase 1: Apple core (`ClueKit` Swift package)
@@ -34,7 +34,7 @@ Models, SQLite through GRDB, `supabase-swift`, the sync engine, auth (Sign in wi
 
 ### Phase 2: iOS app at feature parity
 
-Home, create/edit sheet, detail, archive, swipe-to-delete with undo, settings, Face ID lock, backup import/export (`clue-notes` v1 format), share extension, widget reading straight from `ClueKit`.
+Matching the current design: home, create/edit sheet, detail, archive, swipe-to-delete with undo, settings, Face ID lock, backup import/export (`clue-notes` v1 format), share extension, widget reading straight from `ClueKit`.
 
 ### Phase 3: macOS
 
@@ -48,11 +48,11 @@ Compose, Room, `supabase-kt`, Credential Manager for Google sign-in, biometrics,
 
 - Keep the identifiers: iOS `com.forgottenthings.forgottenThings`, macOS `com.forgottenthings.flutterMacos`, Android `com.forgottenthings.forgotten_things`, App Group `group.com.forgottenthings.forgottenThings`. Keep signing Android with the existing upload key.
 - Test the data import on devices that have guest notes, unsynced edits and pending deletes.
-- Staged rollout, iOS first. Retire Flutter once both platforms are at parity.
+- Staged rollout: iOS and macOS first while Flutter still ships Android. Retire Flutter once the Compose app reaches parity.
 
 ## Repo layout
 
-Build in new `apple/` and `android-native/` folders on a long-running branch while Flutter ships from `main`. At cut-over, replace `ios/`, `macos/`, `android/` and `lib/`. Keep `supabase/` and these docs.
+Build in new `apple/` and `android-native/` folders on a long-running branch while Flutter ships from `main`. When the Apple apps ship, stop building `ios/` and `macos/` from Flutter but keep `lib/` and `android/` until the Compose app replaces them. Keep `supabase/` and these docs.
 
 ## Main risks
 
