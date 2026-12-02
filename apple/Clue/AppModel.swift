@@ -7,6 +7,8 @@ import OSLog
 import Supabase
 #if canImport(UIKit)
 import UIKit
+#else
+import AppKit
 #endif
 
 private let log = Logger(subsystem: "com.forgottenthings.forgottenThings", category: "app")
@@ -299,6 +301,15 @@ final class AppModel {
     #if canImport(UIKit)
     func signInWithGoogle(presenting controller: UIViewController) async throws {
         try await auth.signInWithGoogle(presenting: controller)
+        await didSignIn()
+    }
+    #endif
+
+    #if os(macOS)
+    /// Google or Apple in the browser, returning to 127.0.0.1.
+    func signInInBrowser(_ provider: ClueAuth.BrowserProvider) async throws {
+        try await auth.signInInBrowser(provider) { url in NSWorkspace.shared.open(url) }
+        NSApp.activate()
         await didSignIn()
     }
     #endif

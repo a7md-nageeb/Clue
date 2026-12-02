@@ -85,10 +85,18 @@ struct AuthScreen: View {
     private var signInContent: some View {
         VStack(spacing: 16) {
             socialButton("Continue with Google", icon: Image("google_logo"), loading: googleLoading) {
+                #if os(macOS)
+                Task { await signInInBrowser(.google) }
+                #else
                 Task { await signInWithGoogle() }
+                #endif
             }
             socialButton("Continue with Apple", icon: ClueIcon.item("apple"), loading: appleLoading) {
+                #if os(macOS)
+                Task { await signInInBrowser(.apple) }
+                #else
                 signInWithApple()
+                #endif
             }
             SecondaryButton(action: { withAnimation(motion) { showingEmail = true } }) {
                 HStack(spacing: 12) {
@@ -125,11 +133,27 @@ struct AuthScreen: View {
 
     // MARK: Sign in
 
+    #if os(macOS)
+    /// The Mac signs in through the browser, like the Flutter app.
+    private func signInInBrowser(_ provider: ClueAuth.BrowserProvider) async {
+        let name = provider == .google ? "Google" : "Apple"
+        if provider == .google { googleLoading = true } else { appleLoading = true }
+        defer { googleLoading = false; appleLoading = false }
+        do {
+            try await model.signInInBrowser(provider)
+            model.toasts.show("Signed in with \(name)!")
+        } catch ClueAuth.BrowserSignInFailure.timedOut {
+            model.toasts.show("\(name) Sign-In timed out. Complete sign-in in your browser and try again.", isSuccess: false)
+        } catch ClueAuth.BrowserSignInFailure.couldNotListen {
+            model.toasts.show("Couldn’t start \(name) Sign-In. Quit other copies of Clue and try again.", isSuccess: false)
+        } catch {
+            model.toasts.show("\(name) Sign-In failed. Please try again.", isSuccess: false)
+        }
+    }
+    #endif
+
     private func signInWithGoogle() async {
-        #if os(macOS)
-        // Browser sign-in for the Mac comes in a later step.
-        model.toasts.show("Google Sign-In isn’t available on Mac yet.", isSuccess: false)
-        #else
+        #if !os(macOS)
         guard let controller = topViewController() else { return }
         googleLoading = true
         defer { googleLoading = false }
