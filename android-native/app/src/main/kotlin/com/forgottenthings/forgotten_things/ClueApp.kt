@@ -90,6 +90,59 @@ class ClueApp : Application() {
         }
     }
 
+    // Account
+
+    /** Signs out on this device. With `removeLocalData`, also deletes the account's notes, unless more became unsynced than the user approved. Returns the toast to show. */
+    suspend fun signOut(removeLocalData: Boolean, approvedPending: Int): Pair<String, Boolean> {
+        val account = _userId.value ?: return "Signed out." to true
+        engine.pause()
+        try {
+            if (removeLocalData && !store.removeLocalAccountData(account, approvedPending)) {
+                return "Unsynced changes increased. Review them before removing local notes." to false
+            }
+            auth.signOut()
+            _userId.value = auth.currentUserId
+            _syncState.value = SyncState.Idle
+            return (if (removeLocalData) "Signed out and removed local notes." else "Signed out. Local notes kept.") to true
+        } catch (error: Exception) {
+            Log.e(TAG, "Sign-out failed", error)
+            return (if (auth.currentUserId == account) "Couldn’t finish signing out. Try again."
+            else "Signed out. Some local data couldn’t be cleared.") to false
+        } finally {
+            engine.resume()
+        }
+    }
+
+    /** Moves the chosen guest notes into the signed-in account. Returns the toast to show. */
+    suspend fun importGuestNotes(ids: Set<String>): Pair<String, Boolean> {
+        val account = _userId.value ?: return "Sign in first." to false
+        return try {
+            val count = store.importGuestItems(ids, account)
+            engine.scheduleSync()
+            when (count) {
+                0 -> "The selected notes are no longer available."
+                1 -> "1 note moved to your account."
+                else -> "$count notes moved to your account."
+            } to (count > 0)
+        } catch (error: Exception) {
+            "Couldn’t move the selected notes." to false
+        }
+    }
+
+    suspend fun restoreBackup(notes: List<com.forgottenthings.clue.core.Item>) {
+        store.insertBackup(notes)
+        if (_userId.value != null) engine.scheduleSync()
+    }
+
+    /** Called right after a sign-in call returns, so the screen switches without waiting for the session flow. */
+    fun didSignIn() {
+        val id = auth.currentUserId ?: return
+        if (id == _userId.value) return
+        _userId.value = id
+        settings.setGuestMode(false)
+        engine.accountChanged()
+    }
+
     private fun onSyncEvent(event: SyncEvent) {
         when (event) {
             is SyncEvent.StateChanged -> if (event.userId == _userId.value) _syncState.value = event.state

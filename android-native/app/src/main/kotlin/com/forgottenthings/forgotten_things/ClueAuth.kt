@@ -3,7 +3,11 @@ package com.forgottenthings.forgotten_things
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.IDToken
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -45,6 +49,26 @@ class ClueAuth(val client: SupabaseClient) {
         val session = client.auth.refreshSession(refreshToken)
         client.auth.importSession(session)
     }
+
+    /** Exchanges a Google ID token from Credential Manager for a session. */
+    suspend fun signInWithGoogle(idToken: String) = client.auth.signInWith(IDToken) {
+        this.idToken = idToken
+        provider = Google
+    }
+
+    val email: String? get() = client.auth.currentUserOrNull()?.email
+
+    /** "Signed in by google", as the Flutter settings card words it. */
+    val providerLabel: String
+        get() {
+            val user = client.auth.currentUserOrNull()
+            val provider = (user?.appMetadata?.get("provider") as? JsonPrimitive)?.contentOrNull
+                ?: user?.identities?.firstOrNull()?.provider
+            return when (provider) {
+                "google", "apple", "email" -> "Signed in by $provider"
+                else -> "Signed in"
+            }
+        }
 
     /** Ends the session on this device. */
     suspend fun signOut() = client.auth.signOut(SignOutScope.LOCAL)

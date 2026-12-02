@@ -58,7 +58,6 @@ fun TextSizeSheet(initial: Int, onChange: (Int) -> Unit) {
     val dark = Clue.dark
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var index by remember { mutableIntStateOf(NoteTextSizes.clamp(initial)) }
-    val letters = if (dark) white(0.45f) else Palette.charcoal400
     Column(
         Modifier.fillMaxWidth().sheetSurface().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp + inset),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -67,19 +66,29 @@ fun TextSizeSheet(initial: Int, onChange: (Int) -> Unit) {
         Spacer(Modifier.height(20.dp))
         BasicText("Text Size", Modifier.fillMaxWidth(), style = nunito(16f, 700, if (dark) white(0.5f) else Palette.charcoal400))
         Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().height(72.dp).glassCard(dark).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText("A", style = nunito(14f, 700, letters))
-            Spacer(Modifier.width(16.dp))
-            StepSlider(index, Modifier.weight(1f)) {
-                index = it
-                onChange(it)
-            }
-            Spacer(Modifier.width(16.dp))
-            BasicText("A", style = nunito(22f, 700, letters))
+        NoteTextSizeControl(index, showBackground = true) {
+            index = it
+            onChange(it)
         }
+    }
+}
+
+/** The "A ── A" slider, used by the sheet and by Settings. */
+@Composable
+fun NoteTextSizeControl(index: Int, showBackground: Boolean, onChange: (Int) -> Unit) {
+    val dark = Clue.dark
+    val letters = if (dark) white(0.45f) else Palette.charcoal400
+    Row(
+        Modifier.fillMaxWidth().height(if (showBackground) 72.dp else 52.dp)
+            .then(if (showBackground) Modifier.glassCard(dark) else Modifier)
+            .padding(horizontal = if (showBackground) 16.dp else 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText("A", style = nunito(14f, 700, letters))
+        Spacer(Modifier.width(16.dp))
+        StepSlider(index, Modifier.weight(1f), onChange)
+        Spacer(Modifier.width(16.dp))
+        BasicText("A", style = nunito(22f, 700, letters))
     }
 }
 

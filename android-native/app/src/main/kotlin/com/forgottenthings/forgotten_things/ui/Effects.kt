@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -164,16 +165,25 @@ fun DrawScope.innerShadow(shape: RoundRect, shadow: BoxShadow) {
     }
 }
 
-/** A filled rounded surface with a 1 px `Border.all` and optional outer and inner shadows, as a Flutter `BoxDecoration`. */
+/** A filled rounded surface with a 1 px `Border.all` and optional outer and inner shadows, as a Flutter `BoxDecoration`. `topOnly` rounds just the top corners, for sheets. */
 fun Modifier.boxDecoration(
     radius: Dp,
     color: Color,
     border: Color? = null,
     shadows: List<BoxShadow> = emptyList(),
     innerShadows: List<BoxShadow> = emptyList(),
+    topOnly: Boolean = false,
 ) = (if (shadows.isEmpty()) this else boxShadows(radius, *shadows.toTypedArray())).drawBehind {
-    val shape = roundRect(radius)
-    drawPath(Path().apply { addRoundRect(shape) }, color)
-    for (inner in innerShadows) innerShadow(shape, inner)
-    if (border != null) drawPath(Path().apply { addRoundRect(roundRect(radius, 0.5.dp.toPx())) }, border, style = Stroke(1.dp.toPx()))
+    fun shape(inset: Float): RoundRect {
+        val full = roundRect(radius, inset)
+        if (!topOnly) return full
+        val r = full.topLeftCornerRadius
+        return RoundRect(full.left, full.top, full.right, size.height + r.y + 1f, r)
+    }
+    val outer = shape(0f)
+    clipRect(0f, 0f, size.width, size.height) {
+        drawPath(Path().apply { addRoundRect(outer) }, color)
+        for (inner in innerShadows) innerShadow(outer, inner)
+        if (border != null) drawPath(Path().apply { addRoundRect(shape(0.5.dp.toPx())) }, border, style = Stroke(1.dp.toPx()))
+    }
 }

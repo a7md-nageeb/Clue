@@ -2,7 +2,7 @@ package com.forgottenthings.forgotten_things
 
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import com.forgottenthings.clue.core.Item
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import com.forgottenthings.forgotten_things.auth.AuthScreen
 import com.forgottenthings.forgotten_things.home.HomeActions
+import com.forgottenthings.forgotten_things.settings.SettingsScreen
 import com.forgottenthings.forgotten_things.items.ArchiveScreen
 import com.forgottenthings.forgotten_things.items.NoteActions
 import com.forgottenthings.forgotten_things.items.NoteRoute
@@ -58,21 +60,29 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val app get() = application as ClueApp
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val coldLaunch = savedInstanceState == null
         enableEdgeToEdge()
         setContent {
             val mode by app.settings.themeMode.collectAsState()
             val dark = when (mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
-            LaunchedEffect(dark) {
-                val bars = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            val signedIn by app.userId.collectAsState()
+            val guest by app.settings.guestMode.collectAsState()
+            // The ocean sign-in screen and splash take light status bar icons.
+            val lightIcons = dark || (signedIn == null && !guest)
+            LaunchedEffect(lightIcons) {
+                val bars = if (lightIcons) SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                 else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            ClueTheme(dark) { ClueRoot(app) }
+            ClueTheme(dark) {
+                AppLockGate(app) { ClueRoot(app) }
+                if (coldLaunch) BrandSplash()
+            }
         }
     }
 
@@ -94,7 +104,25 @@ private fun ClueRoot(app: ClueApp) {
     val fromBottom by app.settings.toastFromBottom.collectAsState()
     val dark = Clue.dark
 
+    val ready by app.ready.collectAsState()
+    val userId by app.userId.collectAsState()
+    val guest by app.settings.guestMode.collectAsState()
+    // Signing out returns to the root.
+    LaunchedEffect(userId, guest) { if (userId == null && !guest) navigator.popToHome() }
+
     BackHandler(ui.hasOverlay || navigator.canPop) { ui.back() }
+
+    if (!ready) {
+        Box(Modifier.fillMaxSize().background(Palette.primaryOcean))
+        return
+    }
+    if (userId == null && !guest) {
+        Box(Modifier.fillMaxSize()) {
+            ClueTheme(false) { AuthScreen(app, toasts) }
+            ToastHost(toasts, fromBottom, haze)
+        }
+        return
+    }
 
     Box(Modifier.fillMaxSize().background(Palette.background(dark))) {
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
@@ -121,25 +149,12 @@ private fun ClueRoot(app: ClueApp) {
                     Route.Archive -> ArchiveScreen(notes) { navigator.push(Route.Note(it.id)) }
                     is Route.Note -> NoteRoute(notes, route.id)
                     is Route.Create -> NoteScreen(notes, null, route.title, route.content, route.icon)
-                    else -> Placeholder(route, onBack = navigator::pop)
+                    Route.Settings -> SettingsScreen(app, ui)
                 }
             }
         }
         MenuHost(ui)
         SheetHost(ui)
         ToastHost(toasts, fromBottom, haze)
-    }
-}
-
-/** Stands in for the screens still to be ported. */
-@Composable
-private fun Placeholder(route: Route, onBack: () -> Unit) {
-    val dark = Clue.dark
-    Column(Modifier.fillMaxSize().background(Palette.background(dark)).safeDrawingPadding().padding(20.dp)) {
-        SecondaryButton(onBack, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-            Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.charcoal900)
-        }
-        Spacer(Modifier.height(24.dp))
-        BasicText(route.toString(), style = nunito(18f, 700, if (dark) Color.White else Palette.ocean900))
     }
 }

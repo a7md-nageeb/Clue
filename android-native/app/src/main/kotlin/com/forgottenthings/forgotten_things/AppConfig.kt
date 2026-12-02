@@ -12,4 +12,7 @@ object AppConfig {
     /** OAuth redirect, registered in Supabase and in the manifest. */
     const val AUTH_SCHEME = "io.supabase.forgotten-things"
     const val AUTH_HOST = "login-callback"
+
+    /** The Google web client; its ID tokens are what Supabase accepts. Same as the Flutter app. */
+    const val GOOGLE_WEB_CLIENT_ID = "398688850525-6vvt83pansdfjcd0ga61r5iih0o51dad.apps.googleusercontent.com"
 }
