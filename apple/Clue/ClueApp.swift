@@ -10,6 +10,8 @@ struct ClueApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .overlay { MoreMenuOverlay() }
+                .overlay { DeleteSheetOverlay() }
                 .overlay { ToastOverlay(fromBottom: true) }
                 .environment(model)
                 .environment(model.toasts)

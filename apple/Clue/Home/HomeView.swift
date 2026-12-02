@@ -13,10 +13,8 @@ struct HomeView: View {
     @State private var openSwipeId: String?
     @State private var scrollOffset: CGFloat = 0
     @State private var pageKey = 0
-    @State private var showingCreate = false
     @State private var showingArchive = false
     @State private var showingSettings = false
-    @State private var detailNote: Item?
     @FocusState private var searchFocused: Bool
 
     private var dark: Bool { scheme == .dark }
@@ -27,6 +25,20 @@ struct HomeView: View {
     }
 
     var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $model.path) {
+            content
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .create: NoteScreen(item: nil)
+                    case let .detail(note): NoteScreen(item: note)
+                    }
+                }
+        }
+    }
+
+    private var content: some View {
         GeometryReader { geo in
             let top = geo.safeAreaInsets.top
             let bottom = geo.safeAreaInsets.bottom
@@ -55,11 +67,16 @@ struct HomeView: View {
                                             openSwipeId = open ? note.id : (openSwipeId == note.id ? nil : openSwipeId)
                                         },
                                         onTap: {
-                                            if openSwipeId == note.id { openSwipeId = nil } else { detailNote = note }
+                                            if openSwipeId == note.id { openSwipeId = nil } else { model.path.append(.detail(note)) }
+                                        },
+                                        onLongPress: { center in
+                                            openSwipeId = nil
+                                            Haptics.medium()
+                                            model.menuRequest = MoreMenuRequest(item: note, anchor: center, placement: .atPointer)
                                         },
                                         onCopy: { copy(note) },
                                         onArchive: { Task { await model.toggleArchived(note) } },
-                                        onDelete: { Task { await model.delete(note) } }
+                                        onDelete: { model.requestDelete(note) }
                                     )
                                 }
                             }
@@ -89,8 +106,6 @@ struct HomeView: View {
             await observeNotes()
         }
         .task(id: model.userId) { await observeCounts() }
-        .sheet(isPresented: $showingCreate) { NoteEditorView() }
-        .sheet(item: $detailNote) { note in PlaceholderScreen(title: note.title.isEmpty ? "Note" : note.title) }
         .sheet(isPresented: $showingArchive) { PlaceholderScreen(title: "Archive") }
         .sheet(isPresented: $showingSettings) { SettingsPlaceholder() }
     }
@@ -214,7 +229,7 @@ struct HomeView: View {
     private func bottomBar(bottom: CGFloat) -> some View {
         HStack(spacing: 16) {
             searchBar
-            PrimaryButton(action: { showingCreate = true }) {
+            PrimaryButton(action: { model.path.append(.create) }) {
                 AddRoundedGlyph().fill(.white).frame(width: 36, height: 36)
             }
             .frame(width: 64, height: 64)
@@ -390,6 +405,7 @@ struct NoteRow: View {
     var isOpen: Bool
     var onOpenChanged: (Bool) -> Void
     var onTap: () -> Void
+    var onLongPress: (CGPoint) -> Void
     var onCopy: () -> Void
     var onArchive: () -> Void
     var onDelete: () -> Void
@@ -403,6 +419,7 @@ struct NoteRow: View {
     @State private var dragStart: CGFloat?
     @State private var hapticFired = false
     @State private var appeared = false
+    @State private var cardFrame: CGRect = .zero
 
     var body: some View {
         let appear = min(max(progress, 0), 1)
@@ -462,7 +479,9 @@ struct NoteRow: View {
                               edge: dark ? .white(0.42) : nil))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .contentShape(RoundedRectangle(cornerRadius: 16))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardFrame = $0 }
         .onTapGesture(perform: onTap)
+        .onLongPressGesture { onLongPress(CGPoint(x: cardFrame.midX, y: cardFrame.midY)) }
         .overlay(alignment: .topTrailing) {
             Color.clear
                 .frame(width: 48, height: 48)

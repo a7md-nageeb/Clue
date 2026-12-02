@@ -101,34 +101,3 @@ struct SettingsPlaceholder: View {
         }
     }
 }
-
-struct NoteEditorView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
-    @State private var content = ""
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Title", text: $title)
-                TextField("Details", text: $content, axis: .vertical)
-                    .lineLimit(4...12)
-            }
-            .navigationTitle("New note")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await model.addNote(title: title, content: content)
-                            dismiss()
-                        }
-                    }
-                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty && content.isEmpty)
-                }
-            }
-        }
-    }
-}

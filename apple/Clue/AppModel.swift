@@ -21,6 +21,12 @@ final class AppModel {
     }
 
     let toasts = ToastCenter()
+    /// Screens pushed over home, like the Flutter navigator stack.
+    var path: [Route] = []
+    /// The note waiting on the delete confirmation sheet.
+    var deleteRequest: Item?
+    /// The open more menu, if any.
+    var menuRequest: MoreMenuRequest?
     var noteTextSizeIndex: Int {
         didSet { UserDefaults.standard.set(noteTextSizeIndex, forKey: AppSettings.noteTextSizeKey) }
     }
@@ -153,57 +159,97 @@ final class AppModel {
 
     // MARK: Notes
 
-    func addNote(title: String, content: String) async {
+    /// Saves a new note. Returns false, with an error toast, if it failed.
+    func createNote(title: String, content: String, icon: String?) async -> Bool {
         let now = Date()
         let note = Item(
-            userId: userId,
-            title: title,
-            content: content,
-            createdAt: now,
-            updatedAt: now,
+            userId: userId, title: title, content: content, icon: icon,
+            createdAt: now, updatedAt: now,
             syncStatus: userId == nil ? .synced : .pendingInsert
         )
-        await write { try await self.store.save(note) }
+        return await save { try await self.store.save(note) }
     }
 
-    /// Deletes and offers Undo, like the Flutter home screen.
-    func delete(_ note: Item) async {
-        if note.userId == nil {
-            await write { try await self.store.deleteGuestItem(id: note.id) }
-        } else {
-            await write { try await self.store.softDelete(id: note.id) }
-        }
+    func updateNote(_ original: Item, title: String, content: String, icon: String?) async -> Bool {
+        if original.title == title, original.content == content, original.icon == icon { return true }
         let owner = userId
-        toasts.show("Item deleted", actionLabel: "Undo", duration: .seconds(4)) { [weak self] in
-            guard let self else { return }
-            Task { await self.write { try await self.store.restoreDeleted(note, userId: owner) } }
-        }
-    }
-
-    /// Archives an active note or restores an archived one, with Undo.
-    func toggleArchived(_ note: Item) async {
-        let archive = note.archivedAt == nil
-        let owner = userId
-        await write { try await self.store.setArchived(id: note.id, userId: owner, archived: archive) }
-        toasts.show(archive ? "Archived" : "Moved back to notes", actionLabel: "Undo", duration: .seconds(4)) { [weak self] in
-            guard let self else { return }
-            Task {
-                await self.write {
-                    try await self.store.edit(id: note.id, userId: owner) { item in
-                        item.archivedAt = note.archivedAt
-                        item.showArchivedInMenuBar = note.showArchivedInMenuBar
-                    }
-                }
+        return await save {
+            try await self.store.edit(id: original.id, userId: owner) { item in
+                item.title = title
+                item.content = content
+                item.icon = icon
             }
         }
     }
 
-    private func write(_ change: @escaping () async throws -> Void) async {
+    func setPinned(_ note: Item, _ pinned: Bool) async -> Bool {
+        let owner = userId
+        let saved = await save {
+            try await self.store.edit(id: note.id, userId: owner) { $0.isPinned = pinned }
+        }
+        if saved {
+            toasts.show(pinned ? "Moved to top!" : "Removed from top.")
+        } else {
+            toasts.show("Couldn’t save the pin on this device. Try again.", isSuccess: false)
+        }
+        return saved
+    }
+
+    /// Shows the delete confirmation sheet.
+    func requestDelete(_ note: Item) {
+        menuRequest = nil
+        deleteRequest = note
+    }
+
+    /// Deletes, returns to home and offers Undo, like `confirmAndDeleteItem`.
+    func delete(_ note: Item) async {
+        let saved = await save {
+            if note.userId == nil {
+                try await self.store.deleteGuestItem(id: note.id)
+            } else {
+                try await self.store.softDelete(id: note.id)
+            }
+        }
+        guard saved else {
+            toasts.show("Couldn’t delete the note on this device. Try again.", isSuccess: false)
+            return
+        }
+        path.removeAll()
+        let owner = userId
+        toasts.show("Item deleted", actionLabel: "Undo", duration: .seconds(4)) { [weak self] in
+            guard let self else { return }
+            Task { _ = await self.save { try await self.store.restoreDeleted(note, userId: owner) } }
+        }
+    }
+
+    /// Archives an active note or restores an archived one, returns to home
+    /// and offers Undo, like `toggleItemArchived`.
+    func toggleArchived(_ note: Item) async {
+        let archive = note.archivedAt == nil
+        let owner = userId
+        let saved = await save { try await self.store.setArchived(id: note.id, userId: owner, archived: archive) }
+        guard saved else {
+            toasts.show(archive ? "Couldn’t archive the note on this device. Try again."
+                                : "Couldn’t restore the note from the archive. Try again.", isSuccess: false)
+            return
+        }
+        path.removeAll()
+        toasts.show(archive ? "Archived" : "Moved back to notes", actionLabel: "Undo", duration: .seconds(4)) { [weak self] in
+            guard let self else { return }
+            Task { _ = await self.save { try await self.store.setArchived(id: note.id, userId: owner, archived: !archive) } }
+        }
+    }
+
+    /// Runs a local write and schedules an upload. Returns whether it saved.
+    @discardableResult
+    private func save(_ change: @escaping () async throws -> Void) async -> Bool {
         do {
             try await change()
             if userId != nil { await engine.scheduleSync() }
+            return true
         } catch {
             log.error("Could not save: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 
@@ -228,6 +274,27 @@ final class AppModel {
         userId = auth.currentUserId
         syncState = .idle
         await engine.resume()
+    }
+}
+
+/// Screens pushed over home.
+enum Route: Hashable {
+    case create
+    case detail(Item)
+
+    static func == (a: Route, b: Route) -> Bool {
+        switch (a, b) {
+        case (.create, .create): true
+        case let (.detail(x), .detail(y)): x.id == y.id
+        default: false
+        }
+    }
+
+    func hash(into hasher: inout Hasher) {
+        switch self {
+        case .create: hasher.combine(0)
+        case let .detail(item): hasher.combine(item.id)
+        }
     }
 }
 
