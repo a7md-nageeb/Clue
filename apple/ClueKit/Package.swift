@@ -11,6 +11,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"),
         .package(url: "https://github.com/supabase/supabase-swift", exact: "2.55.8"),
+        .package(url: "https://github.com/google/GoogleSignIn-iOS", from: "8.0.0"),
     ],
     targets: [
         // Local notes, sync rules and the sync engine. No network code, so it
@@ -25,6 +26,7 @@ let package = Package(
             dependencies: [
                 "ClueKit",
                 .product(name: "Supabase", package: "supabase-swift"),
+                .product(name: "GoogleSignIn", package: "GoogleSignIn-iOS"),
             ]
         ),
         // Talks to a real Supabase. Skipped unless CLUE_SUPABASE_URL and

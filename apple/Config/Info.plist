@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Merged into the generated Info.plist. Same values as ios/Runner/Info.plist. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>forgotten-things</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.398688850525-pjpr7aeb6ldavka8brreflrc4hdrafqe</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>io.supabase.forgotten-things</string>
+			</array>
+		</dict>
+	</array>
+	<key>GIDClientID</key>
+	<string>398688850525-pjpr7aeb6ldavka8brreflrc4hdrafqe.apps.googleusercontent.com</string>
+	<key>GIDServerClientID</key>
+	<string>398688850525-6vvt83pansdfjcd0ga61r5iih0o51dad.apps.googleusercontent.com</string>
+</dict>
+</plist>

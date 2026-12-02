@@ -5,6 +5,7 @@ import Network
 import Observation
 import OSLog
 import Supabase
+import UIKit
 
 private let log = Logger(subsystem: "com.forgottenthings.forgottenThings", category: "app")
 
@@ -265,6 +266,28 @@ final class AppModel {
 
     // MARK: Account
 
+    func signInWithGoogle(presenting controller: UIViewController) async throws {
+        try await auth.signInWithGoogle(presenting: controller)
+        await didSignIn()
+    }
+
+    func signIn(email: String, password: String) async throws {
+        try await auth.signIn(email: email, password: password)
+        await didSignIn()
+    }
+
+    func signUp(email: String, password: String) async throws {
+        try await auth.signUp(email: email, password: password)
+        if auth.currentUserId != nil { await didSignIn() }
+    }
+
+    private func didSignIn() async {
+        guard userId != auth.currentUserId else { return }
+        userId = auth.currentUserId
+        guestMode = false
+        await engine.accountChanged()
+    }
+
     func signInWithApple(idToken: String, rawNonce: String) async throws {
         try await auth.signInWithApple(idToken: idToken, rawNonce: rawNonce)
         userId = auth.currentUserId
@@ -327,6 +350,7 @@ final class AppModel {
                 }
             }
             try await auth.signOut()
+            ClueAuth.signOutOfGoogle()
             userId = auth.currentUserId
             syncState = .idle
             path.removeAll()

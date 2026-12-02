@@ -1,79 +1,131 @@
-// A plain shell to exercise ClueKit end to end. The real screens, matching
-// the Flutter design, replace these in Phase 2.
-import AuthenticationServices
+// The root: launch splash, app lock and the switch between sign-in and
+// home, matching lib/main.dart and lib/core/widgets/brand_splash.dart.
 import ClueKit
-import ClueSupabase
+import LocalAuthentication
 import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        switch model.phase {
-        case .loading:
-            ProgressView()
-        case .failed(let message):
-            ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(message))
-        case .ready:
-            if model.userId != nil || model.guestMode {
-                HomeView()
-            } else {
-                WelcomeView()
+        Group {
+            switch model.phase {
+            case .loading:
+                Palette.primaryOcean.ignoresSafeArea()
+            case .failed(let message):
+                ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(message))
+            case .ready:
+                if model.userId != nil || model.guestMode {
+                    HomeView()
+                } else {
+                    AuthScreen()
+                }
+            }
+        }
+        .modifier(AppLockGate())
+        .overlay { BrandSplash() }
+    }
+}
+
+/// The ocean splash with the logo, held 900 ms and faded over 420 ms.
+struct BrandSplash: View {
+    @State private var visible = true
+    @State private var opacity = 1.0
+
+    var body: some View {
+        if visible {
+            ZStack {
+                Palette.primaryOcean
+                Image("clue_logo").resizable().scaledToFit().frame(height: 72).padding(.horizontal, 48)
+            }
+            .ignoresSafeArea()
+            .opacity(opacity)
+            .allowsHitTesting(false)
+            .task {
+                try? await Task.sleep(for: .milliseconds(900))
+                withAnimation(.easeInOut(duration: 0.42)) { opacity = 0 } completion: { visible = false }
             }
         }
     }
 }
 
-struct WelcomeView: View {
+/// Hides the app behind a lock screen while biometric lock is on and the
+/// app hasn't been unlocked since it last went to the background.
+struct AppLockGate: ViewModifier {
     @Environment(AppModel.self) private var model
-    @State private var nonce = ClueAuth.makeNonce()
-    @State private var error: String?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var unlocked = false
+    @State private var authenticating = false
+    /// Bumped on every trip to the background, so a Face ID result that
+    /// finishes late can't unlock a newer session.
+    @State private var generation = 0
 
-    var body: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            Image(systemName: "note.text")
-                .font(.system(size: 56))
-                .foregroundStyle(.tint)
-            Text("Clue").font(.largeTitle.bold())
-            Text("Small things worth remembering.")
-                .foregroundStyle(.secondary)
-            Spacer()
-
-            SignInWithAppleButton(.signIn) { request in
-                nonce = ClueAuth.makeNonce()
-                request.requestedScopes = [.email, .fullName]
-                request.nonce = nonce.hashed
-            } onCompletion: { result in
-                Task { await finishAppleSignIn(result) }
+    func body(content: Content) -> some View {
+        let foreground = scenePhase == .active
+        let blocked = model.biometricsEnabled && (!unlocked || !foreground)
+        ZStack {
+            content
+                .opacity(blocked ? 0 : 1)
+                .allowsHitTesting(!blocked)
+                .accessibilityHidden(blocked)
+            if blocked {
+                Palette.lightBackground
+                    .ignoresSafeArea()
+                    .overlay {
+                        if foreground && !authenticating { lockScreen }
+                    }
             }
-            .frame(height: 50)
-
-            Button("Continue without an account") { model.guestMode = true }
-                .buttonStyle(.glass)
-
-            if let error {
-                Text(error).font(.footnote).foregroundStyle(.red)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                generation += 1
+                unlocked = false
+            } else if phase == .active, model.biometricsEnabled, !unlocked {
+                authenticate()
             }
+        }
+        .onChange(of: model.biometricsEnabled) { _, enabled in
+            // Turning the lock on in Settings already checked the user.
+            unlocked = enabled && scenePhase == .active
+        }
+        .task {
+            if model.biometricsEnabled { authenticate() }
+        }
+    }
+
+    private var lockScreen: some View {
+        VStack(spacing: 0) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 54))
+                .frame(width: 64, height: 64)
+                .foregroundStyle(Palette.charcoal900)
+            Text("Clue is locked")
+                .font(.nunito(22, 500))
+                .foregroundStyle(Palette.charcoal900)
+                .padding(.top, 16)
+            PrimaryButton(action: authenticate) {
+                Text("Unlock Clue")
+                    .font(.nunito(16, 700))
+                    .foregroundStyle(Palette.charcoal50)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 14)
+            }
+            .fixedSize()
+            .padding(.top, 24)
         }
         .padding(24)
     }
 
-    private func finishAppleSignIn(_ result: Result<ASAuthorization, any Error>) async {
-        do {
-            let authorization = try result.get()
-            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                  let tokenData = credential.identityToken,
-                  let token = String(data: tokenData, encoding: .utf8)
-            else {
-                error = "Apple didn't return a sign-in token."
-                return
+    private func authenticate() {
+        guard !authenticating else { return }
+        authenticating = true
+        let started = generation
+        let context = LAContext()
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Please authenticate to access your micro-reminders.") { success, _ in
+            Task { @MainActor in
+                authenticating = false
+                unlocked = success && started == generation
             }
-            try await model.signInWithApple(idToken: token, rawNonce: nonce.raw)
-        } catch let failure as ASAuthorizationError where failure.code == .canceled {
-            return
-        } catch {
-            self.error = "Sign-in failed. Please try again."
         }
     }
 }

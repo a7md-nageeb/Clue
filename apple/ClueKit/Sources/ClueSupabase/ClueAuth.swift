@@ -3,8 +3,9 @@ import CryptoKit
 import Foundation
 import Supabase
 
-/// Sign-in on top of Supabase Auth. The system sheets (Sign in with Apple,
-/// Google Sign-In) live in the app; they hand their tokens to this type.
+/// Sign-in on top of Supabase Auth. The Sign in with Apple sheet lives in
+/// the app and hands its token to this type; Google Sign-In is in
+/// GoogleSignInFlow.swift.
 ///
 /// The session is stored in the Keychain by supabase-swift.
 public final class ClueAuth: Sendable {
@@ -45,6 +46,16 @@ public final class ClueAuth: Sendable {
         try await client.auth.signInWithIdToken(
             credentials: OpenIDConnectCredentials(provider: .google, idToken: idToken, accessToken: accessToken)
         )
+    }
+
+    @discardableResult
+    public func signIn(email: String, password: String) async throws -> Session {
+        try await client.auth.signIn(email: email, password: password)
+    }
+
+    /// Creates an account. Supabase emails a confirmation link first.
+    public func signUp(email: String, password: String) async throws {
+        _ = try await client.auth.signUp(email: email, password: password)
     }
 
     /// Signs in with the refresh token the Flutter app left behind, so the
