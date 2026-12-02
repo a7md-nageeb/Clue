@@ -256,7 +256,13 @@ struct NoteScreen: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glassRect(16, tint: active ? Palette.primaryOcean.opacity(0.06) : nil)
+        .glassRect(16)
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Palette.primaryOcean.opacity(active ? 0.35 : 0), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .animation(.easeOut(duration: 0.18), value: active)
     }
 
     @ViewBuilder

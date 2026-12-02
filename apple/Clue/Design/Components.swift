@@ -90,10 +90,10 @@ struct ClueSheen<S: InsettableShape>: View {
                 // GlassCardDecoration's fill, lighter so the glass shows,
                 // and SecondaryButton's bright top fading out by 30%.
                 shape.fill(dark ? Color.white(0.05) : .white(0.5))
-                shape.fill(LinearGradient(
-                    stops: [.init(color: .white(dark ? 0.08 : 0.6), location: 0),
-                            .init(color: .white(0), location: 0.3)],
-                    startPoint: .top, endPoint: .bottom))
+                // 30% of a 48 pt button: tall panels keep the same short sheen.
+                LinearGradient(colors: [.white(dark ? 0.08 : 0.6), .white(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 14)
+                    .frame(maxHeight: .infinity, alignment: .top)
                 shape.strokeBorder(dark ? Color.white(0.12) : .white(0.96), lineWidth: 1)
             }
         }
