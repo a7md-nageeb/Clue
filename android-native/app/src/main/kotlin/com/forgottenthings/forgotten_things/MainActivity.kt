@@ -1,7 +1,12 @@
 package com.forgottenthings.forgotten_things
 
 import android.graphics.Color as AndroidColor
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import com.forgottenthings.forgotten_things.ui.Haptics
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -62,10 +67,13 @@ import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
     private val app get() = application as ClueApp
+    /** A note to open from a share or a `forgotten-things://create` link. */
+    private val incoming = mutableStateOf<Route?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val coldLaunch = savedInstanceState == null
+        if (coldLaunch) incoming.value = routeFor(intent)
         enableEdgeToEdge()
         setContent {
             val mode by app.settings.themeMode.collectAsState()
@@ -80,10 +88,31 @@ class MainActivity : FragmentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             ClueTheme(dark) {
-                AppLockGate(app) { ClueRoot(app) }
+                AppLockGate(app) { ClueRoot(app, incoming) }
                 if (coldLaunch) BrandSplash()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        routeFor(intent)?.let { incoming.value = it }
+    }
+
+    /** Shared text opens a new note titled with the link's host, as in home_screen.dart. */
+    private fun routeFor(intent: Intent?): Route? = when {
+        intent == null -> null
+        intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true -> {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            if (text.isEmpty()) null else {
+                val host = runCatching { Uri.parse(text.trim()) }.getOrNull()
+                    ?.takeIf { it.scheme != null && !it.host.isNullOrEmpty() }?.host
+                Route.Create(content = text, title = host ?: "Shared Link", icon = "note")
+            }
+        }
+        intent.data?.scheme == "forgotten-things" && intent.data?.host == "create" -> Route.Create()
+        else -> null
     }
 
     override fun onStart() {
@@ -93,7 +122,7 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-private fun ClueRoot(app: ClueApp) {
+private fun ClueRoot(app: ClueApp, incoming: MutableState<Route?>) {
     val navigator = remember { Navigator() }
     val toasts = remember { ToastCenter() }
     val ui = remember { ClueUi(navigator, toasts) }
@@ -111,6 +140,18 @@ private fun ClueRoot(app: ClueApp) {
     LaunchedEffect(userId, guest) { if (userId == null && !guest) navigator.popToHome() }
 
     BackHandler(ui.hasOverlay || navigator.canPop) { ui.back() }
+
+    // Shares and create links wait for sign-in (or guest) before opening.
+    val pending = incoming.value
+    LaunchedEffect(pending, ready, userId, guest) {
+        if (pending == null || !ready || (userId == null && !guest)) return@LaunchedEffect
+        incoming.value = null
+        ui.sheet = null
+        ui.closeMenu()
+        navigator.popToHome()
+        navigator.push(pending)
+        if ((pending as? Route.Create)?.content?.isNotEmpty() == true) Haptics.heavy(view)
+    }
 
     if (!ready) {
         Box(Modifier.fillMaxSize().background(Palette.primaryOcean))

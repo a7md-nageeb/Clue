@@ -87,6 +87,7 @@ class ClueApp : Application() {
             }
             network.start()
             engine.start()
+            WidgetBridge(this@ClueApp).start(scope)
         }
     }
 

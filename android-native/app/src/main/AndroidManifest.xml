@@ -26,6 +26,56 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="io.supabase.forgotten-things" android:host="login-callback" />
             </intent-filter>
+            <!-- Share a link or text into a new note -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- forgotten-things://create opens a new note, as from the widget's + -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="forgotten-things" android:host="create" />
+            </intent-filter>
         </activity>
+
+        <!-- The home-screen widget, with the Flutter app's class names so placed widgets survive the update -->
+        <activity
+            android:name=".WidgetCopyActivity"
+            android:autoRemoveFromRecents="true"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity="com.forgottenthings.forgotten_things.copy"
+            android:theme="@style/Theme.WidgetCopy" />
+
+        <activity
+            android:name=".WidgetConfigureActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity="com.forgottenthings.forgotten_things.configure"
+            android:theme="@style/Theme.WidgetConfigure">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".ForgottenThingsWidgetProvider"
+            android:exported="true"
+            android:label="Clue">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
+        </receiver>
+
+        <service
+            android:name=".ForgottenThingsWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>
 </manifest>
