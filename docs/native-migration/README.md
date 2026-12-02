@@ -28,9 +28,19 @@ React Native/Expo becomes the better choice only if web turns into a first-class
 - [x] Settle the decisions above
 - [ ] Check the items marked "verify" in local-state.md on real devices
 
-### Phase 1: Apple core (`ClueKit` Swift package)
+### Phase 1: Apple core (`ClueKit` Swift package, in progress)
 
-Models, SQLite through GRDB, `supabase-swift`, the sync engine, auth (Sign in with Apple, Google), search. On first launch, import the old Drift database and preferences ([local-state.md](local-state.md)). Done when the package passes every fixture.
+[`apple/ClueKit`](../../apple/ClueKit) has two targets. `ClueKit` holds the database (GRDB), the queries, the sync rules, the sync engine and the legacy import; it has no network code. `ClueSupabase` adapts supabase-swift as the sync backend and handles sign-in. Run the tests with `swift test` in `apple/ClueKit`.
+
+- [x] Notes database with the same columns and indexes as Flutter schema 9 (timestamps in milliseconds)
+- [x] List, archive, menu bar, guest, backup and search queries, with live observation
+- [x] Sync rules: all 28 shared fixtures pass
+- [x] Sync engine: debounce, queued passes, retry backoff, account and pause guards; tested with two simulated devices against an in-memory copy of `sync_item`
+- [x] Supabase backend and auth: Apple and Google ID-token sign-in, sign-out, restoring the Flutter session from its refresh token
+- [x] Import of the Flutter database (tested with a file written by the real Drift schema, `fixtures/legacy-drift-v9.sqlite`, and with an older schema 4 file) and of the Flutter preferences
+- [ ] Run `ClueSupabase` against a local Supabase (`supabase start`, needs Docker) or the staging project. So far it only compiles.
+- [ ] Backup export/import (`clue-notes` v1)
+- [ ] CI job for `swift test`
 
 ### Phase 2: iOS app at feature parity
 
