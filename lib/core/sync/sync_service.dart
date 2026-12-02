@@ -12,8 +12,8 @@ import '../platform/menubar_service.dart';
 import '../widgets/widget_snapshot.dart';
 import '../../features/settings/providers/settings_provider.dart';
 import 'item_sync_payload.dart';
-import 'item_conflict.dart';
 import 'item_sync_download.dart';
+import 'item_sync_upload.dart';
 import 'sync_retry.dart';
 
 enum SyncState { idle, synced, syncing, pending, offline, error }
@@ -346,13 +346,11 @@ class SyncService {
     for (final item in pendingItems) {
       if (!_canSync(userId, generation)) return;
       try {
-        final deleting =
-            item.syncStatus == 'pending_delete' || item.deletedAt != null;
         final result = await client
             .rpc<Map<String, dynamic>>(
               'sync_item',
               params: {
-                'p_item': deleting
+                'p_item': isItemDeletion(item)
                     ? itemDeletionPayload(item)
                     : itemSyncPayload(item),
                 'p_expected_revision': item.serverRevision,
@@ -360,31 +358,13 @@ class SyncService {
             )
             .timeout(const Duration(seconds: 30));
         if (!_canSync(userId, generation)) return;
-        final raw = result['item'];
-        final remote = raw is Map<String, dynamic>
-            ? _decodeRemoteItem(raw)
-            : null;
-        if (remote != null &&
-            (remote.id != item.id || remote.userId != userId)) {
-          throw const FormatException('Sync returned an unexpected note');
-        }
-
-        if (result['outcome'] == 'saved' && remote != null) {
-          await _db.acknowledgeUpload(item, remote);
-        } else if ((result['outcome'] == 'conflict' && remote != null) ||
-            result['outcome'] == 'missing') {
-          final needsCopy =
-              !(deleting && (remote == null || remote.deletedAt != null));
-          final applied = await _db.applySyncResult(
-            item.id,
-            expected: item,
-            replacement: remote,
-            conflictCopy: needsCopy ? makeItemConflictCopy(item) : null,
-          );
-          if (needsCopy && applied) _syncQueued = true;
-        } else {
-          throw const FormatException('Unexpected item sync response');
-        }
+        final needsUpload = await applyUploadResponse(
+          database: _db,
+          userId: userId,
+          sent: item,
+          response: result,
+        );
+        if (needsUpload) _syncQueued = true;
       } catch (e) {
         debugPrint('A note could not upload (${e.runtimeType}).');
         // Keep all remaining notes queued when the transport has failed.
@@ -411,33 +391,9 @@ class SyncService {
             .timeout(const Duration(seconds: 30));
         return [
           for (final row in rows)
-            (cursor: row['sync_cursor'] as int, item: _decodeRemoteItem(row)),
+            (cursor: row['sync_cursor'] as int, item: decodeRemoteItem(row)),
         ];
       },
     );
   }
-
-  Item _decodeRemoteItem(Map<String, dynamic> remote) {
-    return Item(
-      id: remote['id'] as String,
-      userId: remote['user_id'] as String,
-      title: remote['title'] as String,
-      content: remote['content'] as String,
-      searchTitle: (remote['title'] as String).toLowerCase(),
-      searchContent: (remote['content'] as String).toLowerCase(),
-      icon: remote['icon'] as String?,
-      isPinned: remote['is_pinned'] as bool,
-      showInMenuBar: remote['show_in_menu_bar'] as bool,
-      showArchivedInMenuBar: remote['show_archived_in_menu_bar'] as bool,
-      createdAt: DateTime.parse(remote['created_at'] as String),
-      updatedAt: DateTime.parse(remote['updated_at'] as String),
-      deletedAt: _parseOptionalTimestamp(remote['deleted_at']),
-      archivedAt: _parseOptionalTimestamp(remote['archived_at']),
-      serverRevision: remote['revision'] as int,
-      syncStatus: 'synced',
-    );
-  }
-
-  DateTime? _parseOptionalTimestamp(Object? value) =>
-      value == null ? null : DateTime.parse(value as String);
 }

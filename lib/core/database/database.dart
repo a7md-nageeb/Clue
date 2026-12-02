@@ -448,7 +448,9 @@ class AppDatabase extends _$AppDatabase {
       } else {
         await saveItem(replacement);
       }
-      if (conflictCopy != null) await into(items).insert(conflictCopy);
+      if (conflictCopy != null) {
+        await into(items).insert(_searchable(conflictCopy.toCompanion(false)));
+      }
       return true;
     });
   }
