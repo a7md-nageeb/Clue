@@ -1,0 +1,148 @@
+// archive_screen.dart, plus the pinned page header both it and settings use
+// (page_header_glass.dart).
+import ClueKit
+import SwiftUI
+
+/// A scrolling page with the frosted title header pinned on top. The
+/// header's bottom border fades in over the first 40 pt of scrolling.
+struct GlassPage<Content: View>: View {
+    var title: String
+    /// Header padding below the safe area, and below the title row.
+    var headerTop: CGFloat
+    var headerBottom: CGFloat
+    /// Space above the content, below the safe area.
+    var contentTop: CGFloat
+    @ViewBuilder var content: Content
+
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
+    @State private var offset: CGFloat = 0
+
+    var body: some View {
+        let dark = scheme == .dark
+        GeometryReader { geo in
+            let top = geo.safeAreaInsets.top
+            ZStack(alignment: .top) {
+                ScrollView {
+                    content
+                        .padding(.horizontal, 20)
+                        .padding(.top, top + contentTop)
+                        .padding(.bottom, 32 + geo.safeAreaInsets.bottom)
+                }
+                .scrollIndicators(.hidden)
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+                    offset = y
+                }
+
+                header(dark: dark, top: top)
+            }
+            .ignoresSafeArea()
+        }
+        .background((dark ? Palette.darkSurface : Palette.charcoal50).ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func header(dark: Bool, top: CGFloat) -> some View {
+        let raw = offset <= 0 ? 0 : min(offset / 40, 1)
+        let border = raw < 0.08 ? 0 : raw
+        return HStack(spacing: 0) {
+            SecondaryButton(action: { dismiss() }) {
+                ClueIcon.line("arrow-left-alt2").icon(24, dark ? .white : Palette.charcoal900)
+            }
+            .frame(width: 48, height: 48)
+            Text(title)
+                .font(.nunito(24, 700))
+                .tracking(-0.06)
+                .foregroundStyle(dark ? .white : Palette.charcoal900)
+                .frame(maxWidth: .infinity)
+            Color.clear.frame(width: 48, height: 48)
+        }
+        .padding(EdgeInsets(top: top + headerTop, leading: 20, bottom: headerBottom, trailing: 20))
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                LinearGradient(
+                    colors: [dark ? .black(0.8) : .white(0.8), dark ? .black(0) : Palette.charcoal50.opacity(0)],
+                    startPoint: .top, endPoint: .bottom)
+            }
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(Palette.charcoal200.opacity((dark ? 0.2 : 1) * border))
+                    .frame(height: 0.5)
+            }
+        }
+    }
+}
+
+struct ArchiveScreen: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @State private var notes: [Item]?
+    @State private var openSwipeId: String?
+
+    var body: some View {
+        let dark = scheme == .dark
+        GlassPage(title: "Archive", headerTop: 12, headerBottom: 20, contentTop: notes?.isEmpty == true ? 80 : 96) {
+            if let notes {
+                if notes.isEmpty {
+                    emptyState(dark: dark)
+                } else {
+                    LazyVStack(spacing: 12) {
+                        ForEach(notes) { note in
+                            NoteRow(
+                                note: note,
+                                dark: dark,
+                                textSizeIndex: model.noteTextSizeIndex,
+                                pageKey: 0,
+                                isOpen: openSwipeId == note.id,
+                                onOpenChanged: { open in
+                                    openSwipeId = open ? note.id : (openSwipeId == note.id ? nil : openSwipeId)
+                                },
+                                onTap: {
+                                    if openSwipeId == note.id { openSwipeId = nil } else { model.path.append(.detail(note)) }
+                                },
+                                onLongPress: { center in
+                                    openSwipeId = nil
+                                    Haptics.medium()
+                                    model.menuRequest = MoreMenuRequest(item: note, anchor: center, placement: .atPointer)
+                                },
+                                onCopy: {},
+                                onArchive: { Task { await model.toggleArchived(note) } },
+                                onDelete: { model.requestDelete(note) },
+                                archived: true
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        .task(id: model.userId) { await observe() }
+    }
+
+    private func emptyState(dark: Bool) -> some View {
+        VStack(spacing: 0) {
+            ClueIcon.line("archive").icon(48, dark ? .white(0.6) : Palette.primaryOcean)
+            Text("Nothing archived yet")
+                .font(.nunito(18, 700))
+                .tracking(-0.045)
+                .foregroundStyle(dark ? .white : Palette.ocean900)
+                .padding(.top, 16)
+            Text("Archived notes stay here until you move them back")
+                .font(.nunito(16))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(dark ? .white(0.6) : Palette.ocean900.opacity(0.6))
+                .padding(.top, 12)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 120)
+    }
+
+    private func observe() async {
+        let userId = model.userId
+        do {
+            for try await page in model.store.observe({ db in try Item.archived(userId: userId).fetchAll(db) }) {
+                notes = page
+            }
+        } catch {}
+    }
+}

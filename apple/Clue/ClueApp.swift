@@ -12,7 +12,7 @@ struct ClueApp: App {
             RootView()
                 .overlay { MoreMenuOverlay() }
                 .overlay { DeleteSheetOverlay() }
-                .overlay { ToastOverlay(fromBottom: true) }
+                .overlay { ToastOverlay(fromBottom: model.toastFromBottom) }
                 .environment(model)
                 .environment(model.toasts)
                 .preferredColorScheme(model.themeMode == 1 ? .light : model.themeMode == 2 ? .dark : nil)

@@ -30,6 +30,12 @@ final class AppModel {
     var noteTextSizeIndex: Int {
         didSet { UserDefaults.standard.set(noteTextSizeIndex, forKey: AppSettings.noteTextSizeKey) }
     }
+    var toastFromBottom: Bool {
+        didSet { UserDefaults.standard.set(toastFromBottom, forKey: AppSettings.toastFromBottomKey) }
+    }
+    var biometricsEnabled: Bool {
+        didSet { UserDefaults.standard.set(biometricsEnabled, forKey: AppSettings.biometricsKey) }
+    }
     /// 0 system, 1 light, 2 dark, as the Flutter app stores it.
     var themeMode: Int {
         didSet { UserDefaults.standard.set(themeMode, forKey: AppSettings.themeModeKey) }
@@ -70,6 +76,8 @@ final class AppModel {
         self.guestMode = defaults.bool(forKey: AppSettings.guestModeKey)
         self.noteTextSizeIndex = defaults.object(forKey: AppSettings.noteTextSizeKey) as? Int ?? NoteTextSizes.defaultIndex
         self.themeMode = defaults.integer(forKey: AppSettings.themeModeKey)
+        self.toastFromBottom = defaults.object(forKey: AppSettings.toastFromBottomKey) as? Bool ?? true
+        self.biometricsEnabled = defaults.bool(forKey: AppSettings.biometricsKey)
     }
 
     /// The database lives in the App Group container so the widget and share
@@ -116,6 +124,8 @@ final class AppModel {
         if let guest = prefs.guestMode { guestMode = guest }
         if let size = prefs.noteTextSizeIndex { noteTextSizeIndex = size }
         if let mode = prefs.themeMode { themeMode = mode.rawValue }
+        if let bottom = prefs.toastFromBottom { toastFromBottom = bottom }
+        if let on = prefs.biometricsEnabled { biometricsEnabled = on }
 
         if let token = prefs.refreshToken, auth.currentUserId == nil {
             do {
@@ -262,18 +272,77 @@ final class AppModel {
         await engine.accountChanged()
     }
 
-    /// Signs out and keeps this account's notes on the device. The full
-    /// keep-or-remove choice comes with the settings screen.
-    func signOut() async {
-        await engine.pause()
+    var accountEmail: String? { userId == nil ? nil : client.auth.currentUser?.email }
+
+    var accountProviderLabel: String {
+        let user = client.auth.currentUser
+        let provider = user?.appMetadata["provider"]?.stringValue ?? user?.identities?.first?.provider
+        return switch provider {
+        case "google": "Signed in by google"
+        case "apple": "Signed in by apple"
+        case "email": "Signed in by email"
+        default: "Signed in"
+        }
+    }
+
+    func lastSyncedAt(_ userId: String) -> Date? {
+        UserDefaults.standard.object(forKey: AppSettings.lastSyncedKey(userId)) as? Date
+    }
+
+    /// Leaves guest mode so the sign-in screen shows.
+    func goToSignIn() {
+        path.removeAll()
+        guestMode = false
+    }
+
+    /// Moves the chosen guest notes into the signed-in account.
+    func importGuestNotes(_ ids: Set<String>) async {
+        guard let userId else { return }
         do {
+            let count = try await store.importGuestItems(ids, into: userId)
+            await engine.scheduleSync()
+            let message = switch count {
+            case 0: "The selected notes are no longer available."
+            case 1: "1 note moved to your account."
+            default: "\(count) notes moved to your account."
+            }
+            toasts.show(message, isSuccess: count > 0)
+        } catch {
+            toasts.show("Couldn’t move the selected notes.", isSuccess: false)
+        }
+    }
+
+    /// Signs out on this device. With `removeLocalData`, also deletes this
+    /// account's notes, unless more became unsynced than the user approved.
+    func signOut(removeLocalData: Bool, approvedPending: Int) async {
+        guard let account = userId else { return }
+        toasts.dismiss()
+        await engine.pause()
+        defer { Task { await engine.resume() } }
+        do {
+            if removeLocalData {
+                guard try await store.removeLocalAccountData(userId: account, approvedPending: approvedPending) else {
+                    toasts.show("Unsynced changes increased. Review them before removing local notes.", isSuccess: false)
+                    return
+                }
+            }
             try await auth.signOut()
+            userId = auth.currentUserId
+            syncState = .idle
+            path.removeAll()
+            toasts.show(removeLocalData ? "Signed out and removed local notes." : "Signed out. Local notes kept.")
         } catch {
             log.error("Sign-out failed: \(error.localizedDescription, privacy: .public)")
+            toasts.show(auth.currentUserId == account
+                        ? "Couldn’t finish signing out. Try again."
+                        : "Signed out. Some local data couldn’t be cleared.", isSuccess: false)
         }
-        userId = auth.currentUserId
-        syncState = .idle
-        await engine.resume()
+    }
+
+    /// Writes restored backup notes and schedules their upload.
+    func restoreBackup(_ notes: [Item]) async throws {
+        try await store.insertBackup(notes)
+        if userId != nil { await engine.scheduleSync() }
     }
 }
 
@@ -281,10 +350,12 @@ final class AppModel {
 enum Route: Hashable {
     case create
     case detail(Item)
+    case archive
+    case settings
 
     static func == (a: Route, b: Route) -> Bool {
         switch (a, b) {
-        case (.create, .create): true
+        case (.create, .create), (.archive, .archive), (.settings, .settings): true
         case let (.detail(x), .detail(y)): x.id == y.id
         default: false
         }
@@ -293,6 +364,8 @@ enum Route: Hashable {
     func hash(into hasher: inout Hasher) {
         switch self {
         case .create: hasher.combine(0)
+        case .archive: hasher.combine(1)
+        case .settings: hasher.combine(2)
         case let .detail(item): hasher.combine(item.id)
         }
     }

@@ -13,8 +13,6 @@ struct HomeView: View {
     @State private var openSwipeId: String?
     @State private var scrollOffset: CGFloat = 0
     @State private var pageKey = 0
-    @State private var showingArchive = false
-    @State private var showingSettings = false
     @FocusState private var searchFocused: Bool
 
     private var dark: Bool { scheme == .dark }
@@ -33,6 +31,8 @@ struct HomeView: View {
                     switch route {
                     case .create: NoteScreen(item: nil)
                     case let .detail(note): NoteScreen(item: note)
+                    case .archive: ArchiveScreen()
+                    case .settings: SettingsScreen()
                     }
                 }
         }
@@ -106,8 +106,6 @@ struct HomeView: View {
             await observeNotes()
         }
         .task(id: model.userId) { await observeCounts() }
-        .sheet(isPresented: $showingArchive) { PlaceholderScreen(title: "Archive") }
-        .sheet(isPresented: $showingSettings) { SettingsPlaceholder() }
     }
 
     // MARK: Header (_TopNavDelegate)
@@ -164,11 +162,11 @@ struct HomeView: View {
                 .frame(height: 48)
             Spacer()
             HStack(spacing: 12) {
-                SecondaryButton(action: { showingArchive = true }) {
+                SecondaryButton(action: { model.path.append(.archive) }) {
                     ClueIcon.line("archive").icon(24, dark ? .white : Palette.charcoal900)
                 }
                 .frame(width: 48, height: 48)
-                SecondaryButton(action: { showingSettings = true }) {
+                SecondaryButton(action: { model.path.append(.settings) }) {
                     ClueIcon.line("gear").icon(24, dark ? .white : Palette.charcoal900)
                 }
                 .frame(width: 48, height: 48)
@@ -409,6 +407,9 @@ struct NoteRow: View {
     var onCopy: () -> Void
     var onArchive: () -> Void
     var onDelete: () -> Void
+    /// The archive screen's cards have no copy button and use the plain
+    /// glass fill, and swipe shows "inbox" to move a note back.
+    var archived = false
 
     static let gap: CGFloat = 8
     static let actionWidth: CGFloat = 72
@@ -426,7 +427,7 @@ struct NoteRow: View {
         ZStack(alignment: .trailing) {
             if progress > 0.001 {
                 HStack(spacing: Self.gap) {
-                    SwipeArchiveButton(dark: dark) {
+                    SwipeArchiveButton(dark: dark, iconName: archived ? "inbox" : "archive") {
                         Haptics.medium()
                         onOpenChanged(false)
                         onArchive()
@@ -470,25 +471,31 @@ struct NoteRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            ClueIcon.line("copy").icon(20, dark ? .white(0.38) : Palette.charcoal500)
-                .padding(2)
+            if !archived {
+                ClueIcon.line("copy").icon(20, dark ? .white(0.38) : Palette.charcoal500)
+                    .padding(2)
+            }
         }
         .padding(12)
         .background(GlassCard(dark: dark, radius: 16,
-                              fill: dark ? Color(argb: 0xFF2C2C2E) : nil,
-                              edge: dark ? .white(0.42) : nil))
+                              fill: dark && !archived ? Color(argb: 0xFF2C2C2E) : nil,
+                              edge: dark && !archived ? .white(0.42) : nil))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .contentShape(RoundedRectangle(cornerRadius: 16))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardFrame = $0 }
         .onTapGesture(perform: onTap)
         .onLongPressGesture { onLongPress(CGPoint(x: cardFrame.midX, y: cardFrame.midY)) }
         .overlay(alignment: .topTrailing) {
-            Color.clear
+            if !archived { copyHitArea }
+        }
+    }
+
+    private var copyHitArea: some View {
+        Color.clear
                 .frame(width: 48, height: 48)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onCopy)
         }
-    }
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 12)

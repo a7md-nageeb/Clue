@@ -77,27 +77,3 @@ struct WelcomeView: View {
         }
     }
 }
-
-/// Stand-in for screens not ported yet.
-struct PlaceholderScreen: View {
-    var title: String
-    var body: some View {
-        NavigationStack { Text("Coming next").navigationTitle(title) }
-    }
-}
-
-struct SettingsPlaceholder: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        NavigationStack {
-            List {
-                if model.userId != nil {
-                    Button("Sign out", role: .destructive) { Task { await model.signOut() } }
-                } else {
-                    Button("Sign in") { model.guestMode = false }
-                }
-            }
-            .navigationTitle("Settings")
-        }
-    }
-}

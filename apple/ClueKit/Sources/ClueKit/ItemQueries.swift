@@ -68,6 +68,11 @@ extension Item {
             .filter(Columns.deletedAt == nil && Columns.syncStatus != ItemSyncStatus.pendingDelete.rawValue)
     }
 
+    /// Notes of `userId` waiting to upload.
+    public static func pendingCount(_ db: Database, userId: String) throws -> Int {
+        try pending(userId: userId).fetchCount(db)
+    }
+
     /// Active note count per category, ordered by category name.
     public static func categoryCounts(_ db: Database, userId: String?) throws -> [CategoryCount] {
         try Row.fetchAll(
