@@ -5,36 +5,58 @@ import SwiftUI
 struct ClueApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
+    #endif
 
     init() { Nunito.register() }
 
     var body: some Scene {
-        WindowGroup {
-            RootView()
-                .overlay { MoreMenuOverlay() }
-                .overlay { DeleteSheetOverlay() }
-                .overlay { ToastOverlay(fromBottom: model.toastFromBottom) }
-                .environment(model)
-                .environment(model.toasts)
-                .preferredColorScheme(model.themeMode == 1 ? .light : model.themeMode == 2 ? .dark : nil)
-                .task { await model.launch() }
-                .onOpenURL { url in
-                    #if canImport(UIKit)
-                    if ClueAuth.handleGoogleURL(url) { return }
-                    #endif
-                    model.handle(url: url)
-                }
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { model.didBecomeActive() }
-                }
-                #if os(macOS)
-                .frame(minWidth: 380, minHeight: 400)
-                #endif
-        }
         #if os(macOS)
-        // MainFlutterWindow: 380 × 680, never narrower than 380 × 400.
+        // One window, like MainFlutterWindow: 380 × 680, never narrower than
+        // 380 × 400. Closing it leaves Clue in the menu bar.
+        Window("Clue", id: "main") {
+            root
+                .frame(minWidth: 380, minHeight: 400)
+                .modifier(MainWindowOpener())
+        }
         .defaultSize(width: 380, height: 680)
         .windowResizability(.contentMinSize)
+        #else
+        WindowGroup { root }
         #endif
     }
+
+    private var root: some View {
+        RootView()
+            .overlay { MoreMenuOverlay() }
+            .overlay { DeleteSheetOverlay() }
+            .overlay { ToastOverlay(fromBottom: model.toastFromBottom) }
+            .environment(model)
+            .environment(model.toasts)
+            .preferredColorScheme(model.themeMode == 1 ? .light : model.themeMode == 2 ? .dark : nil)
+            .task { await model.launch() }
+            .onOpenURL { url in
+                #if canImport(UIKit)
+                if ClueAuth.handleGoogleURL(url) { return }
+                #endif
+                model.handle(url: url)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { model.didBecomeActive() }
+            }
+    }
 }
+
+#if os(macOS)
+/// Lets the menu bar and Dock reopen the window after it was closed.
+private struct MainWindowOpener: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.onAppear {
+            AppAppearanceController.openWindow = { [openWindow] in openWindow(id: "main") }
+        }
+    }
+}
+#endif

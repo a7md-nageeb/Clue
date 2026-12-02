@@ -14,6 +14,10 @@ struct SettingsScreen: View {
     @State private var showingGuestImport = false
     @State private var signOutPending: Int?
     @State private var removeLocalData = false
+    #if os(macOS)
+    @State private var startAtStartup = LaunchAtLogin.isEnabled
+    @State private var menuBarOnly = AppAppearanceController.isMenuBarOnlyEnabled()
+    #endif
 
     private var dark: Bool { scheme == .dark }
     private var text: Color { dark ? .white : Palette.charcoal900 }
@@ -49,6 +53,10 @@ struct SettingsScreen: View {
                     }
                     .padding(.top, 20)
                 }
+
+                #if os(macOS)
+                macSection.padding(.top, 20)
+                #endif
 
                 section("Security") {
                     SettingsCard {
@@ -116,6 +124,43 @@ struct SettingsScreen: View {
     }
 
     // MARK: Pieces
+
+    #if os(macOS)
+    /// The macOS section from settings_screen.dart.
+    private var macSection: some View {
+        section("macOS") {
+            VStack(spacing: 12) {
+                SettingsCard(height: 72) {
+                    settingsRow(icon: "power", title: "Start at startup", subtitle: "Launch when you log in") {
+                        SettingsToggle(isOn: startAtStartup) { value in
+                            if LaunchAtLogin.set(value) {
+                                startAtStartup = value
+                            } else {
+                                startAtStartup = LaunchAtLogin.isEnabled
+                                model.toasts.show("Failed to update startup setting.", isSuccess: false)
+                            }
+                        }
+                    }
+                }
+                SettingsCard(height: 72) {
+                    settingsRow(icon: "menu", title: "Menu bar only", subtitle: "Hide Clue from the dock") {
+                        SettingsToggle(isOn: menuBarOnly) { value in
+                            menuBarOnly = value
+                            AppAppearanceController.setMenuBarOnly(value) { success in
+                                if !success {
+                                    menuBarOnly = AppAppearanceController.isMenuBarOnlyEnabled()
+                                    model.toasts.show("Failed to update menu bar setting.", isSuccess: false)
+                                } else if value {
+                                    model.toasts.show("Clue is now in the menu bar. Open it from the Clue icon.")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #endif
 
     private func section<Body: View>(_ title: String, @ViewBuilder _ body: () -> Body) -> some View {
         VStack(alignment: .leading, spacing: 8) {

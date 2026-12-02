@@ -118,6 +118,9 @@ final class AppModel {
 
         Task { await watchSyncEvents() }
         Task { await watchWidget() }
+        #if os(macOS)
+        Task { await watchMenuBar() }
+        #endif
         Task { await watchAuth() }
         network.onReconnect = { [engine] in Task { await engine.sync() } }
         network.start()

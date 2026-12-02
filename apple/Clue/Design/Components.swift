@@ -16,12 +16,15 @@ enum ClueIcon {
 
     /// A note's icon, with the Flutter app's aliases and its fallback to
     /// `note`.
-    static func item(_ name: String?) -> Image {
+    static func item(_ name: String?) -> Image { Image(itemAssetName(name)) }
+
+    /// The asset catalog name `item(_:)` draws.
+    static func itemAssetName(_ name: String?) -> String {
         let candidates = aliases[name ?? "note"] ?? [name ?? "note"]
         for candidate in candidates + ["note", "stickyNote"] where PlatformAssets.hasImage("item/\(candidate)") {
-            return Image("item/\(candidate)")
+            return "item/\(candidate)"
         }
-        return Image("item/note")
+        return "item/note"
     }
 
     static func line(_ name: String) -> Image { Image("line/\(name)") }
