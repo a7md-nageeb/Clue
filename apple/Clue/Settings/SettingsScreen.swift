@@ -275,7 +275,6 @@ struct SettingsScreen: View {
         .padding(20)
         .presentationDetents([.height(removeLocalData ? 300 : 230)])
         .presentationCornerRadius(28)
-        .presentationBackground(dark ? Palette.darkSurface : Palette.charcoal50)
         .animation(.easeOut(duration: 0.2), value: removeLocalData)
     }
 
@@ -314,8 +313,7 @@ struct SettingsCard<Content: View>: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: height)
-            .background(GlassCard(dark: scheme == .dark, radius: 16).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)))
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .background(GlassCard(radius: 16))
     }
 }
 

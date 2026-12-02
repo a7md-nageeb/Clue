@@ -57,101 +57,93 @@ extension View {
     }
 }
 
-// MARK: Glass card (glass_card_decoration.dart)
+// MARK: Liquid Glass surfaces
 
+/// A Liquid Glass panel, used behind cards, fields and sheets.
 struct GlassCard: View {
-    var dark: Bool
     var radius: CGFloat = 16
-    var fill: Color?
-    var edge: Color?
+    var tint: Color?
+    var interactive = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
-        shape
-            .fill(fill ?? .white(dark ? 0.08 : 0.72))
-            .overlay(
-                shape.inset(by: 0.6)
-                    .stroke(edge ?? .white(dark ? 0.16 : 0.9), lineWidth: 1)
-            )
+        Color.clear.glassEffect(.clue(tint: tint, interactive: interactive),
+                                in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 
-// MARK: Buttons (app_buttons.dart)
+extension Glass {
+    static func clue(tint: Color? = nil, interactive: Bool = false) -> Glass {
+        var glass = Glass.regular
+        if let tint { glass = glass.tint(tint) }
+        return interactive ? glass.interactive() : glass
+    }
+}
 
-/// The ocean pill with the glossy top, darker base and soft rim.
+extension View {
+    /// Liquid Glass in a capsule, tinted when `tint` is set.
+    func glassCapsule(tint: Color? = nil, interactive: Bool = true) -> some View {
+        glassEffect(.clue(tint: tint, interactive: interactive), in: Capsule())
+    }
+
+    func glassRect(_ radius: CGFloat, tint: Color? = nil, interactive: Bool = false) -> some View {
+        glassEffect(.clue(tint: tint, interactive: interactive),
+                    in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}
+
+// MARK: Buttons (app_buttons.dart, now Liquid Glass)
+
+/// Ocean-tinted glass behind selected segments and switches.
 struct PrimaryButtonSurface: View {
     var color: Color = Palette.ocean300
     var cornerRadius: CGFloat? = nil
 
     var body: some View {
-        GeometryReader { geo in
-            let radius = cornerRadius ?? min(geo.size.width, geo.size.height) / 2
-            let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
-            ZStack {
-                shape.fill(color)
-                shape.fill(LinearGradient(
-                    stops: [.init(color: .white(0.2), location: 0), .init(color: .white(0), location: 0.5)],
-                    startPoint: .top, endPoint: .bottom))
-                shape.fill(LinearGradient(
-                    stops: [.init(color: .black(0.08), location: 0), .init(color: .black(0), location: 0.25)],
-                    startPoint: .bottom, endPoint: .top))
-                shape.fill(LinearGradient(
-                    stops: [.init(color: .white(0.125), location: 0), .init(color: .white(0), location: 0.42)],
-                    startPoint: .bottom, endPoint: .top))
-                shape.stroke(Color.white(0.4), lineWidth: 1).offset(x: -1, y: -1).blur(radius: 0.8)
-                shape.stroke(Color.white(0.4), lineWidth: 1).offset(x: 1, y: 1).blur(radius: 0.8)
-            }
-            .clipShape(shape)
+        if let cornerRadius {
+            GlassCard(radius: cornerRadius, tint: color)
+        } else {
+            Color.clear.glassCapsule(tint: color, interactive: false)
         }
-        .hairlineShadow()
     }
 }
 
+/// The main action: system prominent glass, tinted ocean by default.
 struct PrimaryButton<Label: View>: View {
     var color: Color = Palette.ocean300
+    var shape: ButtonBorderShape = .capsule
     var action: () -> Void
     @ViewBuilder var label: Label
 
     var body: some View {
         Button(action: action) {
             label.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(PrimaryButtonSurface(color: color))
-                .contentShape(Capsule())
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(shape)
+        .tint(color)
     }
 }
 
-/// Frosted pill used for header and secondary actions.
+/// Clear glass behind header and secondary actions.
 struct SecondarySurface: View {
-    @Environment(\.colorScheme) private var scheme
     var cornerRadius: CGFloat = 200
 
     var body: some View {
-        let dark = scheme == .dark
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .circular)
-        // Color.lerp(0xCCF5F5F7, white, 0.6) and Color.lerp(darkCard, white, 0.08).
-        let top = dark ? Color(argb: 0xFF3A3A3A) : Color(argb: 0xEBFBFBFC)
-        let base = dark ? Palette.darkCard : Color(argb: 0xCCF5F5F7)
-        shape
-            .fill(LinearGradient(stops: [.init(color: top, location: 0), .init(color: base, location: 0.3)],
-                                 startPoint: .top, endPoint: .bottom))
-            .overlay(shape.strokeBorder(dark ? Color.white(0.08) : .white(0.96), lineWidth: 1))
-            .hairlineShadow()
+        GlassCard(radius: cornerRadius, interactive: true)
     }
 }
 
 struct SecondaryButton<Label: View>: View {
+    var shape: ButtonBorderShape = .capsule
     var action: () -> Void
     @ViewBuilder var label: Label
 
     var body: some View {
         Button(action: action) {
             label.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(SecondarySurface())
-                .contentShape(Capsule())
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(.glass)
+        .buttonBorderShape(shape)
     }
 }
 
@@ -239,7 +231,7 @@ struct ToastOverlay: View {
                     .foregroundStyle(current.isSuccess ? Palette.green : Palette.deleteRed)
                 Text(current.message)
                     .font(.nunito(16))
-                    .foregroundStyle(current.isSuccess ? Palette.ocean900 : Palette.deleteRed)
+                    .foregroundStyle(current.isSuccess ? (scheme == .dark ? .white : Palette.ocean900) : Palette.deleteRed)
                     .lineLimit(1)
                     .frame(height: 24)
                     .padding(.leading, 8)
@@ -256,21 +248,7 @@ struct ToastOverlay: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background {
-                let shape = Capsule()
-                ZStack {
-                    shape.fill(.ultraThinMaterial)
-                    shape.fill(Color.white(scheme == .dark ? 0.52 : 0.4))
-                    shape.fill(LinearGradient(stops: [.init(color: .white(0.75), location: 0), .init(color: .white(0), location: 0.5)],
-                                              startPoint: .top, endPoint: .bottom))
-                    shape.fill(LinearGradient(stops: [.init(color: .black(0.08), location: 0), .init(color: .black(0), location: 0.5)],
-                                              startPoint: .bottom, endPoint: .top))
-                    shape.stroke(Color.white(0.96), lineWidth: 1).blur(radius: 1)
-                }
-                .clipShape(shape)
-                .shadow(color: .black(0.04), radius: 1.5)
-                .shadow(color: .black(0.04), radius: 3.5, y: 4)
-            }
+            .glassCapsule(interactive: current.actionLabel != nil)
             .allowsHitTesting(current.actionLabel != nil)
             .id(current.id)
             .transition(.asymmetric(

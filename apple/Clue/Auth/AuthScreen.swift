@@ -77,15 +77,7 @@ struct AuthScreen: View {
         .frame(width: width - 32, height: height, alignment: .top)
         .clipped()
         .padding(EdgeInsets(top: 16, leading: 16, bottom: bottom + 16, trailing: 16))
-        .background {
-            ZStack {
-                shape.fill(.ultraThinMaterial)
-                shape.fill(Color.white(0.8))
-                shape.stroke(Palette.charcoal900.opacity(0.12), lineWidth: 1)
-            }
-            .hairlineShadow()
-        }
-        .clipShape(shape)
+        .glassEffect(.regular, in: shape)
         .environment(\.colorScheme, .light)
     }
 
@@ -296,16 +288,7 @@ private struct EmailAuthContent: View {
             }
             .padding(.horizontal, 16)
             .frame(height: 56)
-            .background {
-                let shape = Capsule()
-                ZStack {
-                    shape.fill(Palette.charcoal50.opacity(0.8))
-                    shape.fill(LinearGradient(colors: [.black(0.04), .clear], startPoint: .bottom, endPoint: .center))
-                    shape.stroke(Color.white(0.96), lineWidth: 2).blur(radius: 1)
-                    shape.strokeBorder(Color.white(0.96), lineWidth: 1)
-                }
-                .clipShape(shape)
-            }
+            .glassCapsule(interactive: false)
             if let error {
                 Text(error).font(.nunito(12)).foregroundStyle(Palette.coral600).padding(.leading, 16)
             }
@@ -350,8 +333,7 @@ private struct ModeToggle: View {
         GeometryReader { geo in
             let segment = (geo.size.width - 8 - 12) / 2
             ZStack(alignment: .leading) {
-                Capsule().fill(Palette.charcoal50.opacity(0.8))
-                Capsule().stroke(Color.white(0.96), lineWidth: 2).blur(radius: 1).clipShape(Capsule())
+                Color.clear.glassCapsule(interactive: false)
                 PrimaryButtonSurface()
                     .frame(width: segment)
                     .padding(4)

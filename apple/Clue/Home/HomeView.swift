@@ -162,7 +162,8 @@ struct HomeView: View {
                 .scaledToFit()
                 .frame(height: 48)
             Spacer()
-            HStack(spacing: 12) {
+            GlassEffectContainer(spacing: 12) {
+              HStack(spacing: 12) {
                 SecondaryButton(action: { model.path.append(.archive) }) {
                     ClueIcon.line("archive").icon(24, dark ? .white : Palette.charcoal900)
                 }
@@ -171,6 +172,7 @@ struct HomeView: View {
                     ClueIcon.line("gear").icon(24, dark ? .white : Palette.charcoal900)
                 }
                 .frame(width: 48, height: 48)
+              }
             }
         }
     }
@@ -226,26 +228,18 @@ struct HomeView: View {
     // MARK: Bottom bar
 
     private func bottomBar(bottom: CGFloat) -> some View {
-        HStack(spacing: 16) {
+        GlassEffectContainer(spacing: 16) {
+          HStack(spacing: 16) {
             searchBar
             PrimaryButton(action: { model.path.append(.create) }) {
                 AddRoundedGlyph().fill(.white).frame(width: 36, height: 36)
             }
             .frame(width: 64, height: 64)
+          }
         }
         .padding(.horizontal, 20)
         .padding(.top, 24)
         .padding(.bottom, bottom + 20)
-        .background(
-            LinearGradient(
-                stops: [
-                    .init(color: dark ? .black(0) : .white(0), location: 0),
-                    .init(color: dark ? .black(0.9) : .white(0.95), location: 0.7),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            .allowsHitTesting(false)
-        )
     }
 
     private var searchBar: some View {
@@ -275,16 +269,7 @@ struct HomeView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(height: 64)
-        .background {
-            let shape = Capsule()
-            ZStack {
-                GlassCard(dark: dark, radius: 32,
-                          fill: dark ? Palette.darkCard : .white(searchFocused ? 0.94 : 0.9))
-                shape.strokeBorder(dark ? Color.white(0.08) : .white(0.96), lineWidth: 1)
-            }
-            .clipShape(shape)
-            .searchShadow()
-        }
+        .glassCapsule()
         .animation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.18), value: searchFocused)
     }
 
@@ -338,13 +323,7 @@ struct TagChip<Label: View>: View {
         label(isActive)
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
-            .background {
-                Capsule()
-                    .fill(isActive ? Palette.primaryOcean : (dark ? Palette.darkCard : Palette.charcoal50))
-                    .overlay(Capsule().strokeBorder(
-                        isActive ? Color(argb: 0x331A1A1A) : (dark ? Color.white(0.08) : Color(argb: 0x1F1A1A1A)),
-                        lineWidth: 1))
-            }
+            .glassCapsule(tint: isActive ? Palette.primaryOcean : nil)
             .contentShape(Capsule())
             .onTapGesture(perform: action)
             .animation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.18), value: isActive)
@@ -362,6 +341,7 @@ struct TagScroller: View {
 
     var body: some View {
         ScrollView(.horizontal) {
+            GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 ForEach(counts, id: \.category) { entry in
                     TagChip(isActive: selected == entry.category, dark: dark) {
@@ -378,6 +358,7 @@ struct TagScroller: View {
                 }
             }
             .padding(.trailing, 20)
+            }
         }
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in offset = max(0, x) }
@@ -478,10 +459,7 @@ struct NoteRow: View {
             }
         }
         .padding(12)
-        .background(GlassCard(dark: dark, radius: 16,
-                              fill: dark && !archived ? Color(argb: 0xFF2C2C2E) : nil,
-                              edge: dark && !archived ? .white(0.42) : nil))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .glassRect(16, interactive: true)
         .contentShape(RoundedRectangle(cornerRadius: 16))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardFrame = $0 }
         .onTapGesture(perform: onTap)
@@ -529,22 +507,10 @@ struct SwipeDeleteButton: View {
     var action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16)
-        ZStack {
-            shape.fill(Palette.coral)
-            shape.fill(LinearGradient(stops: [.init(color: .white(0.25), location: 0), .init(color: .white(0), location: 0.5)],
-                                      startPoint: .top, endPoint: .bottom))
-            shape.fill(LinearGradient(stops: [.init(color: .black(0.08), location: 0), .init(color: .black(0), location: 0.225)],
-                                      startPoint: .bottom, endPoint: .top))
-            shape.stroke(Color.white(0.6), lineWidth: 1).offset(x: -1, y: -1).blur(radius: 0.8)
-            shape.stroke(Color.white(0.6), lineWidth: 1).offset(x: 1, y: 1).blur(radius: 0.8)
+        PrimaryButton(color: Palette.coral, shape: .roundedRectangle(radius: 16), action: action) {
             ClueIcon.line("swipe-delete-bin").icon(24, .white)
         }
-        .clipShape(shape)
         .frame(width: NoteRow.actionWidth)
-        .hairlineShadow()
-        .contentShape(shape)
-        .onTapGesture(perform: action)
     }
 }
 
@@ -554,11 +520,10 @@ struct SwipeArchiveButton: View {
     var action: () -> Void
 
     var body: some View {
-        ClueIcon.line(iconName).icon(24, dark ? .white : Palette.charcoal900)
-            .frame(width: NoteRow.actionWidth)
-            .frame(maxHeight: .infinity)
-            .background(SecondarySurface(cornerRadius: 16))
-            .contentShape(RoundedRectangle(cornerRadius: 16))
-            .onTapGesture(perform: action)
+        SecondaryButton(shape: .roundedRectangle(radius: 16), action: action) {
+            ClueIcon.line(iconName).icon(24, dark ? .white : Palette.charcoal900)
+        }
+        .frame(width: NoteRow.actionWidth)
+        .frame(maxHeight: .infinity)
     }
 }

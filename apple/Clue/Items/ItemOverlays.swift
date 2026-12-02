@@ -79,13 +79,7 @@ struct MoreMenuOverlay: View {
                 model.requestDelete(item)
             }
         }
-        .background {
-            GlassCard(dark: false, radius: 12, fill: Palette.charcoal50.opacity(0.8))
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black(0.04), radius: 3, y: 4)
-        .hairlineShadow()
+        .glassRect(12)
     }
 
     private func share(title: String, content: String) {
@@ -150,7 +144,6 @@ struct DeleteSheetOverlay: View {
             ZStack(alignment: .bottom) {
                 if model.deleteRequest != nil {
                     Color(argb: 0x1F1A1A1A)
-                        .background(.ultraThinMaterial.opacity(0.35))
                         .contentShape(Rectangle())
                         .onTapGesture { model.deleteRequest = nil }
                         .transition(.opacity)
@@ -203,7 +196,7 @@ struct DeleteSheetOverlay: View {
             }
             .frame(height: 24)
             .padding(12)
-            .background(GlassCard(dark: dark, radius: 16))
+            .background(GlassCard(radius: 16))
             .padding(.top, 24)
 
             HStack(spacing: 12) {
@@ -223,13 +216,6 @@ struct DeleteSheetOverlay: View {
         }
         .padding(EdgeInsets(top: 16, leading: 16, bottom: max(48, 16 + bottomInset), trailing: 16))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            ZStack {
-                shape.fill(.ultraThinMaterial)
-                GlassCard(dark: dark, radius: 0, fill: dark ? .white(0.08) : Palette.charcoal50.opacity(0.5))
-                    .clipShape(shape)
-            }
-        }
-        .clipShape(shape)
+        .glassEffect(.regular, in: shape)
     }
 }

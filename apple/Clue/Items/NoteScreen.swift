@@ -103,7 +103,7 @@ struct NoteScreen: View {
     }
 
     private var textSizeButton: some View {
-        Button(action: {
+        SecondaryButton(action: {
             focus = nil
             showingTextSize = true
         }) {
@@ -111,23 +111,17 @@ struct NoteScreen: View {
                 ClueIcon.line("text").icon(24, dark ? .white : Palette.charcoal900)
                 ClueIcon.line("arrows-upDown-alt2").icon(24, dark ? .white : Palette.charcoal900)
             }
-            .padding(12)
-            .frame(height: 48)
-            .background(SecondarySurface())
         }
-        .buttonStyle(PressStyle())
+        .frame(width: 80, height: 48)
         .accessibilityLabel("Text size")
     }
 
     private var moreButton: some View {
         Group {
             if menuOpen {
-                ClueIcon.line("more-horizontal").icon(24, Palette.ocean900)
+                ClueIcon.line("more-horizontal").icon(24, dark ? .white : Palette.ocean900)
                     .frame(width: 48, height: 48)
-                    .background(Circle().fill(Palette.charcoal50.opacity(0.8)))
-                    .overlay(Circle().fill(LinearGradient(
-                        colors: [.black(0.06), .clear], startPoint: .top, endPoint: .center)))
-                    .clipShape(Circle())
+                    .glassEffect(.regular.tint(Palette.primaryOcean.opacity(0.25)), in: Circle())
             } else {
                 SecondaryButton(action: openMenu) {
                     ClueIcon.line("more-horizontal").icon(24, dark ? .white : Palette.charcoal900)
@@ -196,34 +190,18 @@ struct NoteScreen: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 48)
-        .background {
-            ZStack {
-                shape.fill(dark ? Palette.darkCard : Color(argb: filled ? 0xCCFFFFFF : 0xCCF5F5F7))
-                if !filled {
-                    // Inner glow: BoxShadow(white .75, blur 8, offset 0,4, inner).
-                    shape.stroke(Color.white(dark ? 0.08 : 0.75), lineWidth: 6)
-                        .blur(radius: 4).offset(y: 4).clipShape(shape)
-                }
-                shape.strokeBorder(
-                    dark ? Color.white(0.08) : (filled ? Color(argb: 0x1F141414) : .white(0.96)),
-                    lineWidth: 1)
-            }
-            .shadow(color: .black(filled ? 0.04 : 0), radius: 3, y: 4)
-            .hairlineShadow()
-        }
+        .glassRect(12, interactive: true)
         .contentShape(shape)
         .onTapGesture(perform: action)
     }
 
-    private var fieldFill: Color { dark ? .white(0.04) : Color(argb: 0xCCFFFFFF) }
-    private var fieldBorder: Color { dark ? .white(0.08) : .white(0.96) }
 
     private var iconButton: some View {
         let shape = RoundedRectangle(cornerRadius: 12)
         return (icon.map { ClueIcon.item($0) } ?? ClueIcon.line("star"))
             .icon(24, Palette.primaryOcean)
             .frame(width: 48, height: 48)
-            .background(shape.fill(fieldFill).overlay(shape.strokeBorder(fieldBorder, lineWidth: 1)).hairlineShadow())
+            .glassRect(12, interactive: true)
             .contentShape(shape)
             .onTapGesture(perform: openIconPicker)
     }
@@ -239,11 +217,7 @@ struct NoteScreen: View {
             .focused($focus, equals: .title)
             .padding(.horizontal, 12)
             .frame(height: 48)
-            .background(
-                shape.fill(fieldFill)
-                    .overlay(shape.strokeBorder(fieldBorder, lineWidth: 1))
-                    .shadow(color: .black(!isDetail || focus == .title ? 0.04 : 0), radius: 1.5)
-            )
+            .glassRect(12)
     }
 
     private func openIconPicker() {
@@ -282,12 +256,7 @@ struct NoteScreen: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            shape.fill(fieldFill)
-                .overlay(shape.strokeBorder(fieldBorder, lineWidth: 1))
-                .shadow(color: .black(active ? 0.04 : 0), radius: 3, y: 4)
-                .shadow(color: .black(active ? 0.04 : 0), radius: 1.5)
-        )
+        .glassRect(16, tint: active ? Palette.primaryOcean.opacity(0.06) : nil)
     }
 
     @ViewBuilder
@@ -302,15 +271,14 @@ struct NoteScreen: View {
             }
             .frame(height: 56)
         } else {
-            Button(action: copyText) {
+            SecondaryButton(action: copyText) {
                 HStack(spacing: 8) {
                     ClueIcon.line("copy").icon(20, dark ? .white : Palette.ocean900)
                     Text("Copy Text").font(.nunito(14, 700)).foregroundStyle(dark ? .white : Palette.ocean900)
                 }
                 .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 16))
-                .background(SecondarySurface())
             }
-            .buttonStyle(PressStyle())
+            .fixedSize()
         }
     }
 
@@ -423,7 +391,6 @@ struct IconPickerSheet: View {
         .presentationDetents([.fraction(0.8)])
         .presentationCornerRadius(28)
         .presentationDragIndicator(.hidden)
-        .presentationBackground(dark ? Palette.darkSurface.opacity(0.92) : Palette.charcoal50.opacity(0.96))
         .task { await loadRecent() }
     }
 
@@ -446,11 +413,7 @@ struct IconPickerSheet: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 56)
-        .background(
-            GlassCard(dark: dark, radius: 28, fill: dark ? .white(0.04) : .white(0.9))
-                .overlay(Capsule().strokeBorder(dark ? Color.white(0.08) : .white(0.96), lineWidth: 1))
-                .hairlineShadow()
-        )
+        .glassCapsule(interactive: false)
     }
 
     private var tabBar: some View {
@@ -464,12 +427,7 @@ struct IconPickerSheet: View {
                             .foregroundStyle(active ? .white : (dark ? .white(0.7) : Palette.charcoal900))
                             .padding(.horizontal, 12)
                             .frame(height: 32)
-                            .background(
-                                Capsule().fill(active ? Palette.primaryOcean : (dark ? Palette.darkCard : .white))
-                                    .overlay(Capsule().strokeBorder(
-                                        active ? Color(argb: 0x331A1A1A) : (dark ? .white(0.08) : Color(argb: 0x1F1A1A1A)),
-                                        lineWidth: 1))
-                            )
+                            .glassCapsule(tint: active ? Palette.primaryOcean : nil)
                             .id(tab)
                             .onTapGesture { selectedTab = tab }
                     }
@@ -548,7 +506,6 @@ struct TextSizeSheet: View {
         .presentationDetents([.height(12 + 4 + 20 + 22 + 12 + 72 + 28 + 34)])
         .presentationCornerRadius(28)
         .presentationDragIndicator(.hidden)
-        .presentationBackground(.ultraThinMaterial)
         .presentationBackgroundInteraction(.disabled)
     }
 }
@@ -567,7 +524,7 @@ struct NoteTextSizeControl: View {
         if showBackground {
             row.padding(.horizontal, 16)
                 .frame(height: 72)
-                .background(GlassCard(dark: dark, radius: 16))
+                .background(GlassCard(radius: 16))
         } else {
             row
         }
