@@ -396,36 +396,53 @@ struct SettingsToggle: View {
     }
 }
 
-/// theme_mode_control.dart.
+/// theme_mode_control.dart, as a compact segmented control: an inset track
+/// with a sliding ocean pill, radii nested 10 → 7 around the 3 pt inset.
 struct ThemeModeControl: View {
     @Binding var mode: Int
     @Environment(\.colorScheme) private var scheme
+    @Namespace private var selection
+
+    private static let options = [(0, "System", "display"), (1, "Light", "sun"), (2, "Dark", "moon")]
 
     var body: some View {
         let dark = scheme == .dark
         let text = dark ? Color.white : Palette.charcoal900
         let muted = dark ? Color.white(0.5) : Palette.charcoal400
         SettingsCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     ClueIcon.line("palette").icon(24, muted)
                     Text("Theme").font(.nunito(16, 600)).foregroundStyle(text)
                 }
-                HStack(spacing: 8) {
-                    ForEach([(0, "System", "display"), (1, "Light", "sun"), (2, "Dark", "moon")], id: \.0) { option in
+                HStack(spacing: 0) {
+                    ForEach(Self.options, id: \.0) { option in
                         let selected = mode == option.0
-                        VStack(spacing: 4) {
-                            ClueIcon.line(option.2).icon(20, selected ? .white : muted)
-                            Text(option.1).font(.nunito(16, 600)).foregroundStyle(selected ? .white : text).lineLimit(1)
+                        HStack(spacing: 6) {
+                            ClueIcon.line(option.2).icon(18, selected ? .white : muted)
+                            Text(option.1).font(.nunito(14, 700)).foregroundStyle(selected ? .white : text).lineLimit(1)
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
-                        .frame(maxWidth: .infinity, minHeight: 64)
-                        .background { if selected { PrimaryButtonSurface(cornerRadius: 200) } }
-                        .contentShape(Capsule())
-                        .onTapGesture { mode = option.0 }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background {
+                            if selected {
+                                PrimaryButtonSurface(cornerRadius: 7)
+                                    .matchedGeometryEffect(id: "selection", in: selection)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            withAnimation(.spring(duration: 0.3, bounce: 0.12)) { mode = option.0 }
+                        }
+                        .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                     }
+                }
+                .padding(3)
+                .background {
+                    let track = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    track.fill(dark ? Color.white(0.06) : Palette.charcoal50)
+                        .overlay(track.strokeBorder(dark ? Color.white(0.08) : Color.black.opacity(0.05), lineWidth: 1))
                 }
             }
         }

@@ -3,6 +3,12 @@
 // and sign out.
 package com.forgottenthings.forgotten_things.settings
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -321,9 +327,15 @@ fun SettingsToggle(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
+/**
+ * theme_mode_control.dart, as a compact segmented control: an inset track
+ * with a sliding ocean pill, radii nested 10 → 7 around the 3dp inset.
+ */
 @Composable
 private fun ThemeModeControl(mode: Int, onChange: (Int) -> Unit) {
-    val c = Colors(Clue.dark)
+    val dark = Clue.dark
+    val c = Colors(dark)
+    val options = listOf(Triple(0, "System", R.drawable.ic_line_display), Triple(1, "Light", R.drawable.ic_line_sun), Triple(2, "Dark", R.drawable.ic_line_moon))
     SettingsCard {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -331,23 +343,34 @@ private fun ThemeModeControl(mode: Int, onChange: (Int) -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 BasicText("Theme", style = nunito(16f, 600, c.text))
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Triple(0, "System", R.drawable.ic_line_display), Triple(1, "Light", R.drawable.ic_line_sun), Triple(2, "Dark", R.drawable.ic_line_moon))
-                    .forEach { (value, label, icon) ->
+            Spacer(Modifier.height(10.dp))
+            val track = RoundedCornerShape(10.dp)
+            BoxWithConstraints(
+                Modifier.fillMaxWidth().height(40.dp)
+                    .background(if (dark) white(0.06f) else Palette.charcoal50, track)
+                    .border(1.dp, if (dark) white(0.08f) else Color(0x0D000000), track)
+                    .padding(3.dp),
+            ) {
+                val segment = maxWidth / options.size
+                val offset by animateDpAsState(segment * options.indexOfFirst { it.first == mode }.coerceAtLeast(0),
+                    spring(dampingRatio = 0.85f, stiffness = 500f), label = "themePill")
+                Box(Modifier.offset(x = offset).width(segment).fillMaxHeight().primarySurface(radius = 7.dp))
+                Row(Modifier.fillMaxSize()) {
+                    options.forEach { (value, label, icon) ->
                         val selected = mode == value
-                        Column(
-                            Modifier.weight(1f).heightIn(min = 64.dp)
-                                .then(if (selected) Modifier.primarySurface() else Modifier)
-                                .tap { onChange(value) }
-                                .padding(horizontal = 8.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        val labelColor by animateColorAsState(if (selected) Color.White else c.text, tween(200), label = "themeLabel")
+                        val iconColor by animateColorAsState(if (selected) Color.White else c.muted, tween(200), label = "themeIcon")
+                        Row(
+                            Modifier.weight(1f).fillMaxHeight().tap { onChange(value) },
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(icon, 20.dp, if (selected) Color.White else c.muted)
-                            BasicText(label, style = nunito(16f, 600, if (selected) Color.White else c.text), maxLines = 1)
+                            Icon(icon, 18.dp, iconColor)
+                            Spacer(Modifier.width(6.dp))
+                            BasicText(label, style = nunito(14f, 700, labelColor), maxLines = 1)
                         }
                     }
+                }
             }
         }
     }
