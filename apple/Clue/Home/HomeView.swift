@@ -54,7 +54,7 @@ struct HomeView: View {
                         Color.clear.frame(height: maxExtent)
                         if notes.isEmpty {
                             emptyState
-                                .frame(height: max(0, geo.size.height + top + bottom - maxExtent - (bottom + 120)))
+                                .frame(height: max(0, geo.size.height + top + bottom - maxExtent - (Self.barInset + 64 + 32)))
                         } else {
                             LazyVStack(spacing: 12) {
                                 ForEach(notes) { note in
@@ -83,7 +83,7 @@ struct HomeView: View {
                             }
                             .padding(.horizontal, 20)
                             .padding(.top, 6)
-                            .padding(.bottom, bottom + 120)
+                            .padding(.bottom, Self.barInset + 64 + 32)
                         }
                     }
                 }
@@ -97,8 +97,8 @@ struct HomeView: View {
 
                 header(top: top, maxExtent: maxExtent, minExtent: minExtent)
 
-                VStack { Spacer(); bottomBar(bottom: bottom) }
-                    .ignoresSafeArea()
+                VStack(spacing: 0) { Spacer(); bottomBar }
+                    .ignoresSafeArea(.container, edges: .bottom)
             }
         }
         .task(id: QueryKey(userId: model.userId, search: search.trimmingCharacters(in: .whitespacesAndNewlines), category: activeCategory)) {
@@ -227,7 +227,10 @@ struct HomeView: View {
 
     // MARK: Bottom bar
 
-    private func bottomBar(bottom: CGFloat) -> some View {
+    /// The gap between the bar and the screen's sides and bottom edge, like the Home Screen dock.
+    static let barInset: CGFloat = 20
+
+    private var bottomBar: some View {
         GlassEffectContainer(spacing: 16) {
           HStack(spacing: 16) {
             searchBar
@@ -237,9 +240,30 @@ struct HomeView: View {
             .frame(width: 64, height: 64)
           }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 24)
-        .padding(.bottom, bottom + 20)
+        .padding(.horizontal, Self.barInset)
+        .padding(.top, 40)
+        .padding(.bottom, Self.barInset)
+        .background(alignment: .bottom) { bottomFade }
+    }
+
+    /// Notes blur and fade into the background as they pass under the bar.
+    private var bottomFade: some View {
+        let background = Palette.background(dark)
+        return ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .mask(LinearGradient(stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.55),
+                ], startPoint: .top, endPoint: .bottom))
+            LinearGradient(stops: [
+                .init(color: background.opacity(0), location: 0),
+                .init(color: background.opacity(0.7), location: 0.5),
+                .init(color: background.opacity(0.95), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 
     private var searchBar: some View {
@@ -357,7 +381,9 @@ struct TagScroller: View {
                     }
                 }
             }
+            .padding(.leading, Self.overflow)
             .padding(.trailing, 20)
+            .padding(.vertical, Self.overflow)
             }
         }
         .scrollIndicators(.hidden)
@@ -372,7 +398,13 @@ struct TagScroller: View {
                 )
             }
         }
+        // The scroller is taller and starts further left than the row it
+        // sits in, so a chip that grows when pressed isn't clipped.
+        .padding(.vertical, -Self.overflow)
+        .padding(.leading, -Self.overflow)
     }
+
+    private static let overflow: CGFloat = 12
 }
 
 // MARK: Note card with swipe actions (swipe_to_delete.dart)
