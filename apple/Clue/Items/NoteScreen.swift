@@ -53,8 +53,17 @@ struct NoteScreen: View {
             header
             titleRow.padding(.top, 24)
             textArea.padding(.top, 16)
+            // Below the card rather than inside it, so no rounded shape sits
+            // in another, and at the home screen bar's 28pt from the edges.
+            if isDetail {
+                copyButton
+                    .padding(.horizontal, HomeView.barInset - 16)
+                    .padding(.top, 16)
+            }
         }
-        .padding(16)
+        .padding([.horizontal, .top], 16)
+        .padding(.bottom, HomeView.barInset)
+        .ignoresSafeArea(.container, edges: .bottom)
         .background((dark ? Palette.darkSurface : Palette.lightBackground).ignoresSafeArea())
         .hiddenNavigationBar()
         .sheet(isPresented: $showingIconPicker) {
@@ -251,7 +260,6 @@ struct NoteScreen: View {
                             .allowsHitTesting(false)
                     }
                 }
-            if isDetail { copyButton }
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -284,6 +292,7 @@ struct NoteScreen: View {
                 .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 16))
             }
             .fixedSize()
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

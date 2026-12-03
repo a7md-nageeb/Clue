@@ -19,7 +19,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -142,12 +149,21 @@ fun NoteScreen(
         })
     }
 
+    // Like the home screen bar: 28dp from the bottom edge over the gesture
+    // bar, above the keyboard or the 3-button bar when either is showing.
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = when {
+        imeBottom > 0.dp -> imeBottom + 16.dp
+        navBottom > 32.dp -> navBottom + 12.dp
+        else -> 28.dp
+    }
     Column(
         Modifier
             .fillMaxSize()
             .background(noteBackground())
-            .safeDrawingPadding()
-            .padding(16.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding),
     ) {
         // Header
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -251,27 +267,29 @@ fun NoteScreen(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
             }
-            if (item != null) {
-                Spacer(Modifier.height(12.dp))
-                if (!editing) {
-                    PrimaryButton({ notes.copy(content) }, Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(R.drawable.ic_line_copy, 20.dp, Palette.ocean50)
-                            Spacer(Modifier.width(8.dp))
-                            BasicText("Copy Text", style = nunito(16f, 700, Palette.ocean50))
-                        }
+        }
+        // Below the text card rather than inside it, so no rounded shape sits
+        // in another, and 28dp from the sides like the home screen bar.
+        if (item != null) {
+            Spacer(Modifier.height(16.dp))
+            if (!editing) {
+                PrimaryButton({ notes.copy(content) }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), padding = PaddingValues(vertical = 16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(R.drawable.ic_line_copy, 20.dp, Palette.ocean50)
+                        Spacer(Modifier.width(8.dp))
+                        BasicText("Copy Text", style = nunito(16f, 700, Palette.ocean50))
                     }
-                } else {
-                    SecondaryButton(
-                        { notes.copy(content) },
-                        Modifier.align(Alignment.Start),
-                        padding = PaddingValues(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(R.drawable.ic_line_copy, 20.dp, textColor)
-                            Spacer(Modifier.width(8.dp))
-                            BasicText("Copy Text", style = nunito(14f, 700, textColor, height = 20f / 14f))
-                        }
+                }
+            } else {
+                SecondaryButton(
+                    { notes.copy(content) },
+                    Modifier.padding(horizontal = 12.dp),
+                    padding = PaddingValues(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(R.drawable.ic_line_copy, 20.dp, textColor)
+                        Spacer(Modifier.width(8.dp))
+                        BasicText("Copy Text", style = nunito(14f, 700, textColor, height = 20f / 14f))
                     }
                 }
             }
