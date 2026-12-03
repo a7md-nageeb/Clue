@@ -198,15 +198,16 @@ fun Modifier.boxDecoration(
 /**
  * Note cards, styled like the note screen's icon and title cards: a
  * near-white fill (the dark card colour in dark mode), a soft rim, a faint
- * top highlight in dark mode, and the same light lift. Put [noteCardShadow]
+ * top highlight in dark mode, and a wide, faint shadow. Put [noteCardShadow]
  * before any clip so the shadow isn't cut off. Uses Compose's shadow
  * modifiers, which the GPU renders and caches, so long lists scroll smoothly.
  */
 fun Modifier.noteCardShadow(dark: Boolean, radius: Dp = 16.dp): Modifier {
     val shape = RoundedCornerShape(radius)
     return this
-        .dropShadow(shape, Shadow(4.dp, Color(if (dark) 0x1F000000 else 0x0A000000), spread = 2.dp, offset = DpOffset(0.dp, 4.dp)))
-        .dropShadow(shape, Shadow(2.dp, Color(if (dark) 0x1F000000 else 0x0A000000), spread = 1.dp))
+        // One wide, faint shadow with no spread, so there's no hard edge
+        // around the card; the rim gives the card its outline.
+        .dropShadow(shape, Shadow(16.dp, Color(if (dark) 0x29000000 else 0x0C000000), offset = DpOffset(0.dp, 4.dp)))
 }
 
 fun Modifier.noteCard(dark: Boolean, radius: Dp = 16.dp): Modifier {
