@@ -435,6 +435,8 @@ struct NoteRow: View {
     @State private var hapticFired = false
     @State private var appeared = false
     @State private var cardFrame: CGRect = .zero
+    @State private var pressed = false
+    @State private var pressTask: Task<Void, Never>?
 
     var body: some View {
         let appear = min(max(progress, 0), 1)
@@ -459,7 +461,11 @@ struct NoteRow: View {
 
             card
                 .offset(x: -Self.extent * progress)
+                #if canImport(UIKit)
+                .gesture(HorizontalPan(onChanged: dragChanged, onEnded: dragEnded))
+                #else
                 .simultaneousGesture(swipe)
+                #endif
         }
         .opacity(appeared ? 1 : 0.92)
         .offset(y: appeared ? 0 : 3)
@@ -491,11 +497,20 @@ struct NoteRow: View {
             }
         }
         .padding(12)
-        .glassRect(16, interactive: true)
+        .glassRect(16)
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.white.opacity(pressed ? (dark ? 0.08 : 0.35) : 0))
+                .allowsHitTesting(false)
+        }
+        .scaleEffect(pressed ? 1.015 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 16))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardFrame = $0 }
         .onTapGesture(perform: onTap)
-        .onLongPressGesture { onLongPress(CGPoint(x: cardFrame.midX, y: cardFrame.midY)) }
+        .onLongPressGesture(minimumDuration: 0.5) {
+            setPressed(false)
+            onLongPress(CGPoint(x: cardFrame.midX, y: cardFrame.midY))
+        } onPressingChanged: { pressingChanged($0) }
         .overlay(alignment: .topTrailing) {
             if !archived { copyHitArea }
         }
@@ -508,30 +523,54 @@ struct NoteRow: View {
                 .onTapGesture(perform: onCopy)
         }
 
+    private func dragChanged(_ translation: CGFloat) {
+        if dragStart == nil {
+            dragStart = progress
+            hapticFired = progress >= 0.92
+            setPressed(false)
+        }
+        let next = min(max(dragStart! - translation / Self.extent, 0), 1.22)
+        progress = next
+        if !hapticFired, next >= 0.92 {
+            hapticFired = true
+            Haptics.medium()
+        }
+    }
+
+    private func dragEnded(_ translation: CGFloat, _ velocityX: CGFloat) {
+        guard dragStart != nil else { return }
+        dragStart = nil
+        let velocity = -velocityX / Self.extent
+        let open = progress > 0.38 || velocity > 1.6
+        if open, !hapticFired { Haptics.medium() }
+        onOpenChanged(open)
+        withAnimation(Self.spring) { progress = open ? 1 : 0 }
+    }
+
+    /// The Mac's pointer drag; a mouse doesn't fight the scroll view.
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 12)
             .onChanged { value in
                 guard abs(value.translation.width) > abs(value.translation.height) || dragStart != nil else { return }
-                if dragStart == nil {
-                    dragStart = progress
-                    hapticFired = progress >= 0.92
-                }
-                let next = min(max(dragStart! - value.translation.width / Self.extent, 0), 1.22)
-                progress = next
-                if !hapticFired, next >= 0.92 {
-                    hapticFired = true
-                    Haptics.medium()
-                }
+                dragChanged(value.translation.width)
             }
-            .onEnded { value in
-                guard dragStart != nil else { return }
-                dragStart = nil
-                let velocity = -value.velocity.width / Self.extent
-                let open = progress > 0.38 || velocity > 1.6
-                if open, !hapticFired { Haptics.medium() }
-                onOpenChanged(open)
-                withAnimation(Self.spring) { progress = open ? 1 : 0 }
-            }
+            .onEnded { value in dragEnded(value.translation.width, value.velocity.width) }
+    }
+
+    /// Lights the card up only once the finger has rested on it briefly, so
+    /// a scroll that starts on a card never makes it glow.
+    private func pressingChanged(_ pressing: Bool) {
+        pressTask?.cancel()
+        guard pressing else { setPressed(false); return }
+        pressTask = Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            if !Task.isCancelled { setPressed(true) }
+        }
+    }
+
+    private func setPressed(_ value: Bool) {
+        guard pressed != value else { return }
+        withAnimation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.18)) { pressed = value }
     }
 }
 

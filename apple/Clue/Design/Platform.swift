@@ -92,3 +92,41 @@ func presentShareSheet(_ item: Any) {
     NSSharingServicePicker(items: [item]).show(relativeTo: anchor, of: view, preferredEdge: .minY)
     #endif
 }
+
+#if canImport(UIKit)
+/// A pan that only starts when the finger moves more sideways than up or
+/// down. A vertical drag fails it straight away, so the scroll view gets the
+/// touch, the way UIKit lists handle swipe actions. A SwiftUI DragGesture
+/// would claim any movement and stop light scrolls.
+struct HorizontalPan: UIGestureRecognizerRepresentable {
+    /// The horizontal translation since the pan started.
+    var onChanged: (CGFloat) -> Void
+    /// The final translation and horizontal velocity, in points per second.
+    var onEnded: (CGFloat, CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let translation = recognizer.translation(in: recognizer.view).x
+        switch recognizer.state {
+        case .began, .changed: onChanged(translation)
+        case .ended, .cancelled, .failed: onEnded(translation, recognizer.velocity(in: recognizer.view).x)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+    }
+}
+#endif
