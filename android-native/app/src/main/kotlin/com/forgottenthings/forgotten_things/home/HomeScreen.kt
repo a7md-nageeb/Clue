@@ -397,10 +397,10 @@ private fun TagsRow(counts: List<CategoryCount>, total: Int, selected: String?, 
     val scroll = rememberScrollState()
     Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.padding(start = 20.dp)) {
-            TagChip(active = selected == null, onTap = { onSelect(null) }) {
-                BasicText("All", style = nunito(16f, 700, if (selected == null) Color.White else if (dark) Palette.white70 else Palette.charcoal900))
+            TagChip(active = selected == null, onTap = { onSelect(null) }) { label, count ->
+                BasicText("All", style = nunito(16f, 700, label))
                 Spacer(Modifier.width(4.dp))
-                BasicText("$total", style = nunito(16f, 400, if (selected == null) Palette.ocean100 else if (dark) Palette.white38 else Palette.charcoal600))
+                BasicText("$total", style = nunito(16f, 400, count))
             }
         }
         Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(22.dp)
@@ -425,10 +425,10 @@ private fun TagsRow(counts: List<CategoryCount>, total: Int, selected: String?, 
         ) {
             for (count in counts) {
                 val active = selected == count.category
-                TagChip(active = active, onTap = { onSelect(if (active) null else count.category) }) {
-                    ItemIcon(count.category, 20.dp, if (active) Color.White else if (dark) Palette.white70 else Palette.charcoal900)
+                TagChip(active = active, onTap = { onSelect(if (active) null else count.category) }) { label, number ->
+                    ItemIcon(count.category, 20.dp, label)
                     Spacer(Modifier.width(4.dp))
-                    BasicText("${count.count}", style = nunito(16f, 400, if (active) Palette.ocean100 else if (dark) Palette.white38 else Palette.charcoal600))
+                    BasicText("${count.count}", style = nunito(16f, 400, number))
                 }
             }
         }
@@ -436,22 +436,31 @@ private fun TagsRow(counts: List<CategoryCount>, total: Int, selected: String?, 
 }
 
 @Composable
-private fun TagChip(active: Boolean, onTap: () -> Unit, content: @Composable () -> Unit) {
+/**
+ * A filter chip. The label and count colours animate with the fill, so a
+ * chip never shows dark text on blue, or white text on grey, mid-change.
+ */
+private fun TagChip(active: Boolean, onTap: () -> Unit, content: @Composable (label: Color, count: Color) -> Unit) {
     val dark = Clue.dark
+    val spec = tween<Color>(180, easing = easeOutCubic)
     val fill by animateColorAsState(
-        if (active) Palette.primaryOcean else if (dark) Palette.darkCard else Palette.charcoal50,
-        tween(180, easing = easeOutCubic), label = "chip",
+        if (active) Palette.primaryOcean else if (dark) Palette.darkCard else Palette.charcoal50, spec, label = "chip",
     )
     val edge by animateColorAsState(
-        if (active) Color(0x331A1A1A) else if (dark) white(0.08f) else Color(0x1F1A1A1A),
-        tween(180, easing = easeOutCubic), label = "chipEdge",
+        if (active) Color(0x331A1A1A) else if (dark) white(0.08f) else Color(0x1F1A1A1A), spec, label = "chipEdge",
+    )
+    val label by animateColorAsState(
+        if (active) Color.White else if (dark) Palette.white70 else Palette.charcoal900, spec, label = "chipLabel",
+    )
+    val count by animateColorAsState(
+        if (active) Palette.ocean100 else if (dark) Palette.white38 else Palette.charcoal600, spec, label = "chipCount",
     )
     val shape = RoundedCornerShape(200.dp)
     Row(
         Modifier.clip(shape).background(fill).border(1.dp, edge, shape).tap(onTap = onTap)
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) { content() }
+    ) { content(label, count) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
