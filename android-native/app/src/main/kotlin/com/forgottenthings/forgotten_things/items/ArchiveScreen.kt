@@ -1,6 +1,9 @@
 // lib/features/items/views/archive_screen.dart, with PageHeaderGlass's Android look.
 package com.forgottenthings.forgotten_things.items
 
+import com.forgottenthings.forgotten_things.ui.pageHeaderGlass
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -81,6 +84,7 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
             else (list.firstVisibleItemScrollOffset / with(density) { 40.dp.toPx() }).coerceIn(0f, 1f)
         }
     }
+    val haze = rememberHazeState()
 
     Box(Modifier.fillMaxSize().background(if (dark) Palette.darkSurface else Palette.charcoal50)) {
         val current = items
@@ -99,7 +103,7 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
         } else {
             LazyColumn(
                 state = list,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().hazeSource(haze),
                 contentPadding = PaddingValues(start = 20.dp, top = top + 96.dp, end = 20.dp, bottom = 32.dp + bottom),
             ) {
                 items(current.orEmpty(), key = { it.id }) { item ->
@@ -116,18 +120,11 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
             }
         }
 
-        // PageHeaderGlass, Android: a plain gradient and a border that fades in on scroll.
+        // PageHeaderGlass, Android: clear until the list scrolls, then blurred with a border.
         Row(
             Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawRect(
-                        if (dark) Brush.verticalGradient(listOf(Palette.darkSurface, Palette.darkSurface, Palette.darkSurface))
-                        else Brush.verticalGradient(0f to Color.White, 0.62f to Palette.charcoal50, 1f to Palette.charcoal50)
-                    )
-                    val line = Palette.charcoal200.copy(alpha = (if (dark) 0.2f else 1f) * borderOpacity)
-                    drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
-                }
+                .pageHeaderGlass(haze, dark, borderOpacity)
                 .padding(start = 20.dp, top = top + 12.dp, end = 20.dp, bottom = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

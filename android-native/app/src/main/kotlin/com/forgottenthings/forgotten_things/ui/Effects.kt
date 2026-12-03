@@ -2,6 +2,9 @@
 // BoxShadow, drawn on the Compose canvas.
 package com.forgottenthings.forgotten_things.ui
 
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.HazeState
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpOffset
@@ -216,4 +219,29 @@ fun Modifier.noteCard(dark: Boolean, radius: Dp = 16.dp): Modifier {
         .background(if (dark) Palette.darkCard else white(0.8f), shape)
         .then(if (dark) Modifier.innerShadow(shape, Shadow(4.dp, white(0.08f), offset = DpOffset(0.dp, 2.dp))) else Modifier)
         .border(1.dp, if (dark) white(0.08f) else white(0.96f), shape)
+}
+
+
+/**
+ * PageHeaderGlass: clear over the page until it scrolls (`progress` 0 → 1
+ * over the first 40dp), then a blurred, page-tinted bar with a hairline at
+ * the bottom, like the home header. `haze` must be the scrolling content's source.
+ */
+fun Modifier.pageHeaderGlass(haze: HazeState, dark: Boolean, progress: Float): Modifier {
+    val page = if (dark) Palette.darkSurface else Palette.charcoal50
+    val glass = if (progress > 0f) hazeEffect(haze) {
+        blurRadius = 32.dp * progress
+        noiseFactor = 0f
+        backgroundColor = page
+        tints = listOf(HazeTint(page.copy(alpha = 0.6f * progress)))
+    } else this
+    val line = if (progress < 0.08f) 0f else progress
+    return glass.drawWithContent {
+        drawContent()
+        if (line > 0f) drawRect(
+            Palette.charcoal200.copy(alpha = (if (dark) 0.2f else 1f) * line),
+            androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+            androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()),
+        )
+    }
 }

@@ -59,12 +59,13 @@ struct GlassPage<Content: View>: View {
         }
         .padding(EdgeInsets(top: top + headerTop, leading: 20, bottom: headerBottom, trailing: 20))
         .background {
+            // Clear over the page until the content scrolls under it, then
+            // a blurred, page-tinted bar with a hairline, like the home header.
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)
-                LinearGradient(
-                    colors: [dark ? .black(0.8) : .white(0.8), dark ? .black(0) : Palette.charcoal50.opacity(0)],
-                    startPoint: .top, endPoint: .bottom)
+                (dark ? Palette.darkSurface : Palette.charcoal50).opacity(0.5)
             }
+            .opacity(raw)
             .overlay(alignment: .bottom) {
                 Rectangle()
                     .fill(Palette.charcoal200.opacity((dark ? 0.2 : 1) * border))

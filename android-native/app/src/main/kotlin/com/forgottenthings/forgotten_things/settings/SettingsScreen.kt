@@ -3,6 +3,10 @@
 // and sign out.
 package com.forgottenthings.forgotten_things.settings
 
+import com.forgottenthings.forgotten_things.ui.pageHeaderGlass
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.HazeState
 import com.forgottenthings.forgotten_things.Route
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -135,6 +139,7 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scroll = rememberScrollState()
     val borderOpacity by remember { derivedStateOf { (scroll.value / with(density) { 40.dp.toPx() }).coerceIn(0f, 1f) } }
+    val haze = rememberHazeState()
 
     fun setBiometrics(on: Boolean) {
         if (!on) return app.settings.setBiometricsEnabled(false)
@@ -146,7 +151,7 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
 
     Box(Modifier.fillMaxSize().background(if (dark) Palette.darkSurface else Palette.charcoal50)) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll)
+            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(scroll)
                 .padding(start = 20.dp, top = top + 84.dp, end = 20.dp, bottom = 32.dp + bottom),
         ) {
             AccountCard(app, ui, userId)
@@ -232,7 +237,7 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
             )
         }
 
-        PageHeader("Settings", top, borderOpacity) { ui.navigator.pop() }
+        PageHeader("Settings", top, borderOpacity, haze) { ui.navigator.pop() }
     }
 }
 
@@ -410,23 +415,14 @@ private fun AccountCard(app: ClueApp, ui: ClueUi, userId: String?) {
 
 // Backup (note_backup_actions.dart)
 
-/** PageHeaderGlass, Android: back button, centred title, a divider that fades in on scroll. */
+/** PageHeaderGlass, Android: back button and centred title over a bar that blurs in on scroll. */
 @Composable
-private fun PageHeader(title: String, top: androidx.compose.ui.unit.Dp, borderOpacity: Float, onBack: () -> Unit) {
+private fun PageHeader(title: String, top: androidx.compose.ui.unit.Dp, borderOpacity: Float, haze: HazeState, onBack: () -> Unit) {
     val dark = Clue.dark
     Row(
         Modifier
             .fillMaxWidth()
-            .drawBehind {
-                drawRect(
-                    if (dark) Brush.verticalGradient(listOf(Palette.darkSurface, Palette.darkSurface))
-                    else Brush.verticalGradient(0f to Color.White, 0.62f to Palette.charcoal50, 1f to Palette.charcoal50)
-                )
-                drawRect(
-                    Palette.charcoal200.copy(alpha = (if (dark) 0.2f else 1f) * borderOpacity),
-                    Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()),
-                )
-            }
+            .pageHeaderGlass(haze, dark, borderOpacity)
             .padding(start = 20.dp, top = top + 8.dp, end = 20.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -508,10 +504,11 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scroll = rememberScrollState()
     val borderOpacity by remember { derivedStateOf { (scroll.value / with(density) { 40.dp.toPx() }).coerceIn(0f, 1f) } }
+    val haze = rememberHazeState()
 
     Box(Modifier.fillMaxSize().background(if (dark) Palette.darkSurface else Palette.charcoal50)) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll)
+            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(scroll)
                 .padding(start = 20.dp, top = top + 84.dp, end = 20.dp, bottom = 32.dp + bottom)
                 .animateContentSize(tween(200)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -580,7 +577,7 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
                 )
             }
         }
-        PageHeader("Backup & Restore", top, borderOpacity) { ui.navigator.pop() }
+        PageHeader("Backup & Restore", top, borderOpacity, haze) { ui.navigator.pop() }
     }
 }
 
