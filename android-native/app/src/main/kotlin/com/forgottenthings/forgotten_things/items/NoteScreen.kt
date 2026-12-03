@@ -271,11 +271,11 @@ fun NoteScreen(
             }
         }
         // Below the text card rather than inside it, so no rounded shape sits
-        // in another, and 28dp from the sides like the home screen bar.
+        // in another, and as wide as the cards above it.
         if (item != null) {
             Spacer(Modifier.height(16.dp))
             if (!editing) {
-                PrimaryButton({ notes.copy(content) }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), padding = PaddingValues(vertical = 16.dp)) {
+                PrimaryButton({ notes.copy(content) }, Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(R.drawable.ic_line_copy, 20.dp, Palette.ocean50)
                         Spacer(Modifier.width(8.dp))
@@ -285,7 +285,7 @@ fun NoteScreen(
             } else {
                 SecondaryButton(
                     { notes.copy(content) },
-                    Modifier.padding(horizontal = 12.dp),
+                    Modifier,
                     padding = PaddingValues(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

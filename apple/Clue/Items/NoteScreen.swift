@@ -54,10 +54,9 @@ struct NoteScreen: View {
             titleRow.padding(.top, 24)
             textArea.padding(.top, 16)
             // Below the card rather than inside it, so no rounded shape sits
-            // in another, and at the home screen bar's 28pt from the edges.
+            // in another, and as wide as the cards above it.
             if isDetail {
                 copyButton
-                    .padding(.horizontal, HomeView.barInset - 16)
                     .padding(.top, 16)
             }
         }
