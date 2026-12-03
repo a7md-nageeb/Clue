@@ -162,15 +162,17 @@ struct PrimaryButton<Label: View>: View {
     var radius: CGFloat? = nil
     var action: () -> Void
     @ViewBuilder var label: Label
+    @State private var wide = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius ?? 200, style: .continuous)
         Button(action: action) {
             label.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(shape)
-                .clueGlass(shape, tint: color, interactive: true)
+                .clueGlass(shape, tint: color, interactive: !wide)
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(GlassPressStyle(soft: wide, shape: shape))
+        .onGeometryChange(for: Bool.self) { $0.size.width > glassPressWideWidth } action: { wide = $0 }
     }
 }
 
@@ -187,15 +189,36 @@ struct SecondaryButton<Label: View>: View {
     var radius: CGFloat? = nil
     var action: () -> Void
     @ViewBuilder var label: Label
+    @State private var wide = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius ?? 200, style: .continuous)
         Button(action: action) {
             label.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(shape)
-                .clueGlass(shape, interactive: true)
+                .clueGlass(shape, interactive: !wide)
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(GlassPressStyle(soft: wide, shape: shape))
+        .onGeometryChange(for: Bool.self) { $0.size.width > glassPressWideWidth } action: { wide = $0 }
+    }
+}
+
+/// Wider than this, a glass button uses the soft press.
+let glassPressWideWidth: CGFloat = 160
+
+/// How glass buttons react to a press. Small buttons keep Liquid Glass's own
+/// interactive effect. On wide ones that effect stretches into a flare and
+/// grows the button past its neighbours, so they dim and shrink a little instead.
+struct GlassPressStyle<S: Shape>: ButtonStyle {
+    var soft: Bool
+    var shape: S
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = soft && configuration.isPressed
+        configuration.label
+            .overlay { shape.fill(.white.opacity(pressed ? 0.14 : 0)).allowsHitTesting(false) }
+            .scaleEffect(pressed ? 0.98 : 1)
+            .animation(.easeOut(duration: pressed ? 0.1 : 0.22), value: pressed)
     }
 }
 
