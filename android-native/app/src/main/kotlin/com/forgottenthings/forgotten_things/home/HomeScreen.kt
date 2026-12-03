@@ -610,4 +610,4 @@ private fun BottomBar(
 }
 
 /** The gap between the bottom bar and the screen's sides and bottom edge, like the iOS dock. */
-private val BAR_INSET = 20.dp
+private val BAR_INSET = 28.dp

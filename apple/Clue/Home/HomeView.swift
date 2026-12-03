@@ -228,7 +228,7 @@ struct HomeView: View {
     // MARK: Bottom bar
 
     /// The gap between the bar and the screen's sides and bottom edge, like the Home Screen dock.
-    static let barInset: CGFloat = 20
+    static let barInset: CGFloat = 28
 
     private var bottomBar: some View {
         GlassEffectContainer(spacing: 16) {
