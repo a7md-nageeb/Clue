@@ -104,6 +104,9 @@ object NoteTextSizes {
 
 val LocalDark = staticCompositionLocalOf { false }
 
+/** The whole app screen as a blur source, for sheets and menus drawn above it. */
+val LocalRootHaze = staticCompositionLocalOf<dev.chrisbanes.haze.HazeState?> { null }
+
 object Clue {
     val dark: Boolean @Composable @ReadOnlyComposable get() = LocalDark.current
 }

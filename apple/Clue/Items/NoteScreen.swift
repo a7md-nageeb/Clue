@@ -190,7 +190,8 @@ struct NoteScreen: View {
     }
 
     private func chip(icon: Image?, label: String, filled: Bool, action: @escaping () -> Void) -> some View {
-        let color = filled ? Palette.ocean900 : Palette.primaryOcean
+        // A picked icon shows in the text colour, so it stays visible in dark mode.
+        let color = filled ? (scheme == .dark ? Color.white : Palette.ocean900) : Palette.primaryOcean
         let shape = RoundedRectangle(cornerRadius: 12)
         return HStack(spacing: 8) {
             if let icon { icon.icon(24, color) }

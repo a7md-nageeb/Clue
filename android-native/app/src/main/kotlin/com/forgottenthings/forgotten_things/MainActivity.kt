@@ -1,5 +1,7 @@
 package com.forgottenthings.forgotten_things
 
+import com.forgottenthings.forgotten_things.ui.LocalRootHaze
+import androidx.compose.runtime.CompositionLocalProvider
 import android.graphics.Color as AndroidColor
 import android.content.Intent
 import android.net.Uri
@@ -194,8 +196,10 @@ private fun ClueRoot(app: ClueApp, incoming: MutableState<Route?>) {
                 }
             }
         }
-        MenuHost(ui)
-        SheetHost(ui)
+        CompositionLocalProvider(LocalRootHaze provides haze) {
+            MenuHost(ui)
+            SheetHost(ui)
+        }
         ToastHost(toasts, fromBottom, haze)
     }
 }

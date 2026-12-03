@@ -1,6 +1,10 @@
 // lib/features/items/widgets/item_more_menu.dart and delete_item_sheet.dart.
 package com.forgottenthings.forgotten_things.items
 
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.HazeEffectScope
+import dev.chrisbanes.haze.hazeEffect
+import com.forgottenthings.forgotten_things.ui.LocalRootHaze
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -78,7 +82,9 @@ fun MoreMenu(item: Item, placement: MenuPlacement, dismiss: () -> Unit, notes: N
                 .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                 .width(MENU_WIDTH.dp)
                 .boxShadows(12.dp, *MenuShadows)
-                .glassCard(dark, radius = 12.dp, color = Palette.charcoal50.copy(alpha = 0.8f))
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .then(LocalRootHaze.current?.let { Modifier.hazeEffect(it) { overlayGlass(dark) } } ?: Modifier)
+                .glassCard(dark, radius = 12.dp, color = if (dark) white(0.06f) else Palette.charcoal50.copy(alpha = 0.5f))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(horizontal = 10.dp),
         ) {
@@ -105,37 +111,52 @@ fun MoreMenu(item: Item, placement: MenuPlacement, dismiss: () -> Unit, notes: N
 private fun MenuRow(
     @DrawableRes icon: Int,
     label: String,
-    iconColor: Color = Palette.ocean900,
-    textColor: Color = Palette.ocean900,
+    iconColor: Color? = null,
+    textColor: Color? = null,
     last: Boolean = false,
     onTap: () -> Unit,
 ) {
+    val dark = Clue.dark
+    val divider = if (dark) white(0.08f) else Color(0x0A0F2343)
     Row(
         Modifier
             .fillMaxWidth()
             .tap(onTap = onTap)
             .drawBehind {
-                if (!last) drawRect(Color(0x0A0F2343), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+                if (!last) drawRect(divider, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
                     size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
             }
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, 20.dp, iconColor)
+        Icon(icon, 20.dp, iconColor ?: if (dark) Color.White else Palette.ocean900)
         Spacer(Modifier.width(8.dp))
-        BasicText(label, style = nunito(16f, 600, textColor, height = 24f / 16f))
+        BasicText(label, style = nunito(16f, 600, textColor ?: if (dark) Color.White else Palette.ocean900, height = 24f / 16f))
     }
 }
 
 val DeleteSheetScrim = Color(0x1F1A1A1A)
 
-/** The surface every bottom sheet shares on Android: no blur, a 28 pt top radius. */
+/**
+ * The surface every bottom sheet shares: the screen behind blurred and
+ * tinted, like iOS's sheet material, with a 28 pt top radius.
+ */
 @Composable
 fun Modifier.sheetSurface(): Modifier {
     val dark = Clue.dark
+    val haze = LocalRootHaze.current
     return this
         .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-        .glassCard(dark, radius = 0.dp, color = if (dark) white(0.08f) else Palette.charcoal50.copy(alpha = 0.5f))
+        .then(if (haze != null) Modifier.hazeEffect(haze) { overlayGlass(dark) } else Modifier)
+        .glassCard(dark, radius = 0.dp, color = if (dark) white(0.04f) else white(0.3f))
+}
+
+/** Blurred, tinted glass for sheets and menus. */
+fun HazeEffectScope.overlayGlass(dark: Boolean) {
+    blurRadius = 32.dp
+    noiseFactor = 0f
+    backgroundColor = if (dark) Palette.darkSurface else Palette.lightBackground
+    tints = listOf(HazeTint(if (dark) Palette.darkSurface.copy(alpha = 0.72f) else Palette.charcoal50.copy(alpha = 0.72f)))
 }
 
 @Composable

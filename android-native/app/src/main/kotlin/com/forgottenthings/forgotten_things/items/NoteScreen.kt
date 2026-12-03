@@ -207,14 +207,16 @@ fun NoteScreen(
         // Title row
         AnimatedContent(showTitle, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(240)) }, label = "title") { expanded ->
             if (!expanded) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TitleChip(filled = icon != null, onTap = ::pickIcon) {
-                        ItemIcon(icon ?: "star", 24.dp, if (icon != null) Palette.ocean900 else Palette.primaryOcean)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // A picked icon shows in the text colour, so it stays visible in dark mode.
+                    val picked = if (dark) Color.White else Palette.ocean900
+                    TitleChip(filled = icon != null, onTap = ::pickIcon, modifier = Modifier.weight(1f)) {
+                        ItemIcon(icon ?: "star", 24.dp, if (icon != null) picked else Palette.primaryOcean)
                         Spacer(Modifier.width(8.dp))
                         BasicText(icon?.replaceFirstChar { it.uppercase() } ?: "Add Icon",
-                            style = nunito(16f, 700, if (icon != null) Palette.ocean900 else Palette.primaryOcean), maxLines = 1)
+                            style = nunito(16f, 700, if (icon != null) picked else Palette.primaryOcean), maxLines = 1)
                     }
-                    TitleChip(filled = false, onTap = { showTitle = true; focusTitle = true }) {
+                    TitleChip(filled = false, onTap = { showTitle = true; focusTitle = true }, modifier = Modifier.weight(1f)) {
                         Icon(R.drawable.ic_line_text, 24.dp, Palette.primaryOcean)
                         Spacer(Modifier.width(8.dp))
                         BasicText("Add Title", style = nunito(16f, 700, Palette.primaryOcean))
@@ -307,10 +309,10 @@ private fun Modifier.fieldSurface(dark: Boolean, radius: androidx.compose.ui.uni
 )
 
 @Composable
-private fun TitleChip(filled: Boolean, onTap: () -> Unit, content: @Composable RowScope.() -> Unit) {
+private fun TitleChip(filled: Boolean, onTap: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val dark = Clue.dark
     Row(
-        Modifier
+        modifier
             .height(48.dp)
             .boxDecoration(
                 radius = 12.dp,
@@ -322,6 +324,7 @@ private fun TitleChip(filled: Boolean, onTap: () -> Unit, content: @Composable R
             .tap(onTap = onTap)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
         content = content,
     )
 }
@@ -337,10 +340,10 @@ private fun MoreButton(open: Boolean, modifier: Modifier, onTap: () -> Unit) {
         Box(
             modifier.size(48.dp).boxDecoration(
                 radius = 200.dp,
-                color = Palette.charcoal50.copy(alpha = 0.8f),
-                innerShadows = listOf(BoxShadow(Color(0x14000000), 4f, dy = 2f), BoxShadow(white(0.75f), 2f, dy = -1f)),
+                color = if (dark) Palette.darkCard else Palette.charcoal50.copy(alpha = 0.8f),
+                innerShadows = listOf(BoxShadow(Color(if (dark) 0x40000000 else 0x14000000), 4f, dy = 2f), BoxShadow(white(if (dark) 0.08f else 0.75f), 2f, dy = -1f)),
             ),
             contentAlignment = Alignment.Center,
-        ) { Icon(R.drawable.ic_line_more_horizontal, 24.dp, Palette.ocean900) }
+        ) { Icon(R.drawable.ic_line_more_horizontal, 24.dp, if (dark) Color.White else Palette.ocean900) }
     }
 }

@@ -108,14 +108,14 @@ fun ToastHost(center: ToastCenter, fromBottom: Boolean, haze: HazeState) {
                     blurRadius = 16.dp
                     noiseFactor = 0f
                     backgroundColor = if (dark) Palette.darkSurface else Palette.lightBackground
-                    tints = listOf(HazeTint(white(if (dark) 0.52f else 0.4f)))
+                    tints = listOf(HazeTint(if (dark) Palette.darkCard.copy(alpha = 0.78f) else white(0.4f)))
                 }
                 .drawOver {
                     val h = size.height
                     val shapeRect = roundRect(200.dp)
-                    drawRect(Brush.verticalGradient(listOf(Color(0xBFFFFFFF), Color(0x00FFFFFF)), 0f, h / 2))
-                    drawRect(Brush.verticalGradient(listOf(Color(0x14000000), Color(0x00000000)), h, h / 2))
-                    softRim(shapeRect, Color(0xF5FFFFFF), 1f)
+                    drawRect(Brush.verticalGradient(listOf(if (dark) white(0.10f) else Color(0xBFFFFFFF), Color(0x00FFFFFF)), 0f, h / 2))
+                    drawRect(Brush.verticalGradient(listOf(Color(if (dark) 0x33000000 else 0x14000000), Color(0x00000000)), h, h / 2))
+                    softRim(shapeRect, if (dark) white(0.14f) else Color(0xF5FFFFFF), 1f)
                 }
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -127,7 +127,7 @@ fun ToastHost(center: ToastCenter, fromBottom: Boolean, haze: HazeState) {
             BasicText(
                 toast.message,
                 Modifier.weight(1f, fill = false),
-                style = nunito(16f, 400, if (toast.isSuccess) Palette.ocean900 else Palette.deleteRed, height = 1.5f),
+                style = nunito(16f, 400, if (toast.isSuccess) (if (dark) Color.White else Palette.ocean900) else Palette.deleteRed, height = 1.5f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
