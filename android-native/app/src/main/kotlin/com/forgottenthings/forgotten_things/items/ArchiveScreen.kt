@@ -57,6 +57,8 @@ import com.forgottenthings.clue.core.Item
 import com.forgottenthings.clue.core.archived
 import com.forgottenthings.forgotten_things.R
 import com.forgottenthings.forgotten_things.ui.Clue
+import com.forgottenthings.forgotten_things.ui.noteCard
+import com.forgottenthings.forgotten_things.ui.noteCardShadow
 import com.forgottenthings.forgotten_things.ui.Icon
 import com.forgottenthings.forgotten_things.ui.ItemIcon
 import com.forgottenthings.forgotten_things.ui.Palette
@@ -156,8 +158,9 @@ private fun ArchiveCard(item: Item, onOpen: () -> Unit, onLongPress: (Float, Flo
             .pointerInput(Unit) {
                 awaitEachGesture { down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position }
             }
+            .noteCardShadow(dark)
             .clip(RoundedCornerShape(16.dp))
-            .glassCard(dark)
+            .noteCard(dark)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(),

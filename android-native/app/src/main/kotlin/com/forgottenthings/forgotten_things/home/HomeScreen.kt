@@ -99,6 +99,8 @@ import com.forgottenthings.forgotten_things.items.SwipeToDelete
 import com.forgottenthings.forgotten_things.ui.BoxShadow
 import com.forgottenthings.forgotten_things.ui.ClueUi
 import com.forgottenthings.forgotten_things.ui.Clue
+import com.forgottenthings.forgotten_things.ui.noteCard
+import com.forgottenthings.forgotten_things.ui.noteCardShadow
 import com.forgottenthings.forgotten_things.ui.Haptics
 import com.forgottenthings.forgotten_things.ui.Icon
 import com.forgottenthings.forgotten_things.ui.ItemIcon
@@ -113,8 +115,8 @@ import com.forgottenthings.forgotten_things.ui.glassCard
 import com.forgottenthings.forgotten_things.ui.nunito
 import com.forgottenthings.forgotten_things.ui.tap
 import com.forgottenthings.forgotten_things.ui.white
-import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -358,7 +360,12 @@ private fun TopNav(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .then(if (progress > 0f) Modifier.hazeEffect(haze) { blurRadius = 20.dp; noiseFactor = 0f } else Modifier)
+                    // Like iOS's ultraThinMaterial: a strong blur tinted with the page colour.
+                    .then(if (progress > 0f) Modifier.hazeEffect(haze) {
+                        blurRadius = 32.dp
+                        noiseFactor = 0f
+                        tints = listOf(HazeTint(Palette.background(dark).copy(alpha = 0.6f)))
+                    } else Modifier)
                     .background(Brush.verticalGradient(listOf(
                         (if (dark) Color.Black else Color.White).copy(alpha = 0.8f * progress),
                         (if (dark) Color.Black else Palette.charcoal50).copy(alpha = 0f),
@@ -477,8 +484,9 @@ private fun ItemCard(
             .pointerInput(Unit) {
                 awaitEachGesture { down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position }
             }
+            .noteCardShadow(dark)
             .clip(shape)
-            .glassCard(dark, color = if (dark) Color(0xFF2C2C2E) else null, edgeColor = if (dark) white(0.42f) else null)
+            .noteCard(dark)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(),
@@ -541,20 +549,28 @@ private fun BottomBar(
     val showCancel = focused || search.isNotBlank()
     val background = Palette.background(dark)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Row(
+      Box(Modifier.fillMaxWidth()) {
+        // Notes blur and fade into the background as they pass under the bar:
+        // a tinted blur that fades in from the top, then a colour gradient,
+        // the same layers as the iOS bar.
+        Box(
             Modifier
-                .fillMaxWidth()
-                // Notes blur and fade into the background as they pass under the bar.
+                .matchParentSize()
                 .hazeEffect(haze) {
-                    blurRadius = 20.dp
+                    blurRadius = 32.dp
                     noiseFactor = 0f
-                    progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
+                    tints = listOf(HazeTint(background.copy(alpha = 0.5f)))
+                    mask = Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Black)
                 }
                 .background(Brush.verticalGradient(
                     0f to background.copy(alpha = 0f),
                     0.5f to background.copy(alpha = 0.7f),
                     1f to background.copy(alpha = 0.95f),
-                ))
+                )),
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
                 .padding(start = BAR_INSET, end = BAR_INSET, top = 40.dp, bottom = bottomPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -606,6 +622,7 @@ private fun BottomBar(
                 Icon(R.drawable.ic_add_rounded, 36.dp, Color.White)
             }
         }
+      }
     }
 }
 

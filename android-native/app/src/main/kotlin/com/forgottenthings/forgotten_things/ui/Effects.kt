@@ -4,6 +4,13 @@ package com.forgottenthings.forgotten_things.ui
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.draw.innerShadow
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -186,4 +193,30 @@ fun Modifier.boxDecoration(
         for (inner in innerShadows) innerShadow(outer, inner)
         if (border != null) drawPath(Path().apply { addRoundRect(shape(0.5.dp.toPx())) }, border, style = Stroke(1.dp.toPx()))
     }
+}
+
+/**
+ * Note cards, raised off the page the same way in light and dark: a soft
+ * drop shadow, a fill that darkens slightly towards the bottom, a bright
+ * top edge and a faint shade along the bottom edge. Put [noteCardShadow]
+ * before any clip so the shadow isn't cut off. Uses Compose's shadow
+ * modifiers, which the GPU renders and caches, so long lists scroll smoothly.
+ */
+fun Modifier.noteCardShadow(dark: Boolean, radius: Dp = 16.dp): Modifier {
+    val shape = RoundedCornerShape(radius)
+    return this
+        .dropShadow(shape, Shadow(12.dp, Color(if (dark) 0x66000000 else 0x14000000), offset = DpOffset(0.dp, 6.dp)))
+        .dropShadow(shape, Shadow(2.dp, Color(if (dark) 0x59000000 else 0x0F000000), offset = DpOffset(0.dp, 1.dp)))
+}
+
+fun Modifier.noteCard(dark: Boolean, radius: Dp = 16.dp): Modifier {
+    val shape = RoundedCornerShape(radius)
+    return this
+        .background(
+            Brush.verticalGradient(if (dark) listOf(Color(0xFF333336), Color(0xFF29292C)) else listOf(Color.White, Color(0xFFF9F9FB))),
+            shape,
+        )
+        .innerShadow(shape, Shadow(1.dp, if (dark) white(0.14f) else Color.White, offset = DpOffset(0.dp, 1.5.dp)))
+        .innerShadow(shape, Shadow(2.dp, Color(if (dark) 0x40000000 else 0x0A000000), offset = DpOffset(0.dp, (-1.5).dp)))
+        .border(1.dp, if (dark) white(0.07f) else Color(0x0D000000), shape)
 }
