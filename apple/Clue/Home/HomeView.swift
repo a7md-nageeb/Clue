@@ -272,9 +272,9 @@ struct HomeView: View {
             ClueIcon.line("search").icon(24, dark ? .white(0.38) : Palette.charcoal500)
                 .onTapGesture { searchFocused = true }
             TextField("", text: $search, prompt: Text("Search things")
-                .font(.nunito(16, 500))
+                .font(.nunito(18, 500))
                 .foregroundStyle(dark ? Color.white(0.38) : Palette.charcoal500))
-                .font(.nunito(16, 500))
+                .font(.nunito(18, 500))
                 .foregroundStyle(dark ? .white : Palette.charcoal900)
                 .focused($searchFocused)
                 .submitLabel(.search)
