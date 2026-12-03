@@ -56,53 +56,19 @@ struct ClueTimelineProvider: AppIntentTimelineProvider {
   }
 
   private func previewEntry(in context: Context) -> ClueTimelineEntry {
-    let items = [
-      WidgetItem(
-        id: "1",
-        title: "Hotel Room Number",
-        content: "412",
-        icon: "bed",
-        isPinned: false,
-        hasTitle: true,
-        displayTitle: "Hotel Room Number"
-      ),
-      WidgetItem(
-        id: "2",
-        title: "Address",
-        content: "12 Pine Street",
-        icon: "pin",
-        isPinned: true,
-        hasTitle: true,
-        displayTitle: "Address"
-      ),
-      WidgetItem(
-        id: "3",
-        title: "ID Number",
-        content: "A18422",
-        icon: "person-square",
-        isPinned: false,
-        hasTitle: true,
-        displayTitle: "ID Number"
-      ),
-      WidgetItem(
-        id: "4",
-        title: "",
-        content: "040323624",
-        icon: "phone",
-        isPinned: false,
-        hasTitle: false,
-        displayTitle: "040323624"
-      ),
-    ]
-    let categories = items.map { WidgetCategory(icon: $0.icon, count: 1) }
+    let items = WidgetSamples.items
+    var counts: [String: Int] = [:]
+    for item in items { counts[item.icon, default: 0] += 1 }
+    let categories = items.map(\.icon).map { WidgetCategory(icon: $0, count: counts[$0] ?? 1) }
     let layout = WidgetLayout(family: context.family, size: context.displaySize)
     let chipRows = layout.chipRows(for: categories, keeping: nil)
+    let sorted = items.filter(\.isPinned) + items.filter { !$0.isPinned }
     return ClueTimelineEntry(
       date: Date(),
       totalCount: items.count,
       chipRows: chipRows,
       activeFilter: nil,
-      items: items.filter(\.isPinned) + items.filter { !$0.isPinned },
+      items: Array(sorted.prefix(layout.itemCapacity(chipRows: chipRows.count))),
       columns: layout.columns
     )
   }
@@ -110,22 +76,27 @@ struct ClueTimelineProvider: AppIntentTimelineProvider {
 
 /// Fixed metrics shared by the timeline (to decide what fits) and the view.
 struct WidgetLayout {
-  static let padding: CGFloat = 16
-  static let headerHeight: CGFloat = 32
   static let chipHeight: CGFloat = 28
   static let chipWidth: CGFloat = 48
   static let allChipWidth: CGFloat = 64
   static let chipSpacing: CGFloat = 6
-  static let sectionSpacing: CGFloat = 12
-  static let rowHeight: CGFloat = 36
-  static let rowSpacing: CGFloat = 6
 
   let family: WidgetFamily
   let size: CGSize
 
-  var columns: Int { family == .systemExtraLarge ? 2 : 1 }
+  private var medium: Bool { family == .systemMedium }
 
-  private var contentWidth: CGFloat { size.width - Self.padding * 2 }
+  var padding: CGFloat { medium ? 14 : 16 }
+  /// Medium has no header: the chips sit at the top.
+  var showsHeader: Bool { !medium }
+  var headerHeight: CGFloat { 28 }
+  var sectionSpacing: CGFloat { medium ? 10 : 12 }
+  var rowHeight: CGFloat { medium ? 36 : 40 }
+  var rowSpacing: CGFloat { medium ? 6 : 8 }
+  var columns: Int { family == .systemLarge ? 1 : 2 }
+  private var maxChipRows: Int { medium ? 1 : 2 }
+
+  private var contentWidth: CGFloat { size.width - padding * 2 }
 
   private var chipsBesideAll: Int {
     max(0, Int((contentWidth - Self.allChipWidth) / (Self.chipWidth + Self.chipSpacing)))
@@ -135,11 +106,11 @@ struct WidgetLayout {
     max(1, Int((contentWidth + Self.chipSpacing) / (Self.chipWidth + Self.chipSpacing)))
   }
 
-  /// One row when everything fits beside "All", otherwise two. `selected` replaces the
-  /// last visible chip when it would otherwise be cut off.
+  /// One row when everything fits beside "All", otherwise two (Medium keeps
+  /// one). `selected` replaces the last visible chip when it would otherwise be cut off.
   func chipRows(for categories: [WidgetCategory], keeping selected: WidgetCategory?) -> [[WidgetCategory]] {
     let firstRow = chipsBesideAll
-    let limit = categories.count <= firstRow ? firstRow : firstRow + chipsPerFullRow
+    let limit = categories.count <= firstRow || maxChipRows == 1 ? firstRow : firstRow + chipsPerFullRow
     var visible = Array(categories.prefix(limit))
     if let selected, !visible.contains(selected) {
       if visible.count < limit {
@@ -154,12 +125,9 @@ struct WidgetLayout {
 
   func itemCapacity(chipRows: Int) -> Int {
     let chipBlock = CGFloat(chipRows) * Self.chipHeight + CGFloat(max(0, chipRows - 1)) * Self.chipSpacing
-    let available = size.height
-      - Self.padding * 2
-      - Self.headerHeight
-      - chipBlock
-      - Self.sectionSpacing * 2
-    let rows = Int((available + Self.rowSpacing) / (Self.rowHeight + Self.rowSpacing))
+    let header = showsHeader ? headerHeight + sectionSpacing : 0
+    let available = size.height - padding * 2 - header - chipBlock - sectionSpacing
+    let rows = Int((available + rowSpacing) / (rowHeight + rowSpacing))
     return max(1, rows) * columns
   }
 }
@@ -174,32 +142,29 @@ struct ClueWidget: Widget {
       provider: ClueTimelineProvider()
     ) { entry in
       ClueWidgetView(entry: entry)
-        .modifier(WidgetCardBackground())
+        .modifier(WidgetBackground())
     }
     .configurationDisplayName("Clue")
     .description("Forgotten things — copy at a glance.")
-    .supportedFamilies([.systemLarge, .systemExtraLarge])
+    .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     .contentMarginsDisabled()
   }
 }
 
 struct ClueWidgetView: View {
   let entry: ClueTimelineEntry
-  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.widgetRenderingMode) private var mode
+  @Environment(\.widgetFamily) private var family
 
-  private var isDark: Bool { colorScheme == .dark }
-  private var accent: Color { Color(uiColor: WidgetPalette.ocean300) }
-  private var primaryText: Color { isDark ? .white : Color(uiColor: WidgetPalette.ocean900) }
+  private var theme: WidgetTheme { WidgetTheme(scheme, mode) }
+  private var layout: WidgetLayout { WidgetLayout(family: family, size: .zero) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: WidgetLayout.sectionSpacing) {
-      header
+    VStack(alignment: .leading, spacing: layout.sectionSpacing) {
+      if layout.showsHeader { header }
       if WidgetDataStore.notesArePrivate {
-        openClueLink {
-          Text("Open Clue to view notes")
-            .foregroundStyle(primaryText)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        Link(destination: openClueURL) { PrivateNotice(theme: theme, compact: !layout.showsHeader) }
       } else {
         if entry.totalCount > 0 {
           chipBlock.privacySensitive()
@@ -207,30 +172,42 @@ struct ClueWidgetView: View {
         itemList.privacySensitive()
       }
     }
-    .padding(WidgetLayout.padding)
+    .padding(layout.padding)
   }
 
   private var header: some View {
     HStack(spacing: 8) {
-      openClueLink {
-        Group {
-          if let logo = WidgetDataStore.logoImage() {
-            Image(uiImage: logo)
-              .resizable()
-              .scaledToFit()
-              .frame(height: WidgetLayout.headerHeight)
-          } else {
-            Text("Clue")
-              .font(.system(size: 22, weight: .bold, design: .rounded))
-              .foregroundStyle(accent)
-          }
+      Link(destination: openClueURL) {
+        if let logo = WidgetDataStore.logoImage() {
+          Image(uiImage: logo)
+            .resizable()
+            .scaledToFit()
+            .frame(height: 24)
+            .widgetAccentable()
+        } else {
+          Text("Clue").font(.nunito(22, 700)).foregroundStyle(theme.accent)
         }
       }
       .accessibilityLabel("Open Clue")
 
       Spacer(minLength: 0)
+
+      if !WidgetDataStore.notesArePrivate, entry.totalCount > 0 {
+        Text(entry.totalCount == 1 ? "1 note" : "\(entry.totalCount) notes")
+          .font(.nunito(13, 600))
+          .foregroundStyle(theme.secondaryText)
+      }
+      Link(destination: URL(string: "forgotten-things://create")!) {
+        Image(systemName: "plus")
+          .font(.system(size: 14, weight: .bold))
+          .foregroundStyle(.white)
+          .frame(width: 28, height: 28)
+          .background(Circle().fill(theme.plain ? Color.white.opacity(0.25) : theme.accent))
+          .widgetAccentable()
+      }
+      .accessibilityLabel("New note")
     }
-    .frame(height: WidgetLayout.headerHeight)
+    .frame(height: layout.headerHeight)
   }
 
   // MARK: Chips
@@ -254,18 +231,17 @@ struct ClueWidgetView: View {
 
   private func chip(icon: String?, count: Int) -> some View {
     let isSelected = entry.activeFilter == icon
-    let foreground = isSelected ? Color.white : primaryText
+    let foreground = isSelected ? Color.white : theme.primaryText
     return Button(intent: FilterCategoryIntent(icon: icon ?? "")) {
       HStack(spacing: 4) {
         if let icon {
-          categoryIcon(icon, size: 14)
-            .foregroundStyle(isSelected ? Color.white : accent)
+          NoteIcon(name: icon, size: 14)
+            .foregroundStyle(isSelected ? Color.white : theme.accent)
         } else {
-          Text("All")
-            .font(.system(size: 13, weight: .bold, design: .rounded))
+          Text("All").font(.nunito(13, 700))
         }
         Text("\(count)")
-          .font(.system(size: 13, weight: .semibold, design: .rounded))
+          .font(.nunito(13, 600))
           .monospacedDigit()
           .minimumScaleFactor(0.7)
       }
@@ -276,15 +252,13 @@ struct ClueWidgetView: View {
         width: icon == nil ? WidgetLayout.allChipWidth : WidgetLayout.chipWidth,
         height: WidgetLayout.chipHeight
       )
-      .background(
-        Capsule().fill(isSelected ? accent : Color.clear)
-      )
-      .overlay(
-        Capsule().stroke(
-          isSelected ? Color.clear : (isDark ? Color.white.opacity(0.16) : Color.black.opacity(0.12)),
-          lineWidth: 1
-        )
-      )
+      .background {
+        if isSelected {
+          Capsule().fill(theme.plain ? Color.white.opacity(0.3) : theme.accent).widgetAccentable()
+        } else {
+          Capsule().strokeBorder(theme.chipBorder, lineWidth: 1)
+        }
+      }
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)
@@ -301,16 +275,13 @@ struct ClueWidgetView: View {
   private var itemList: some View {
     if entry.items.isEmpty {
       Text("No forgotten things yet.")
-        .font(.system(size: 14, weight: .regular, design: .rounded))
-        .foregroundStyle(Color(uiColor: WidgetPalette.charcoal500))
+        .font(.nunito(14, 500))
+        .foregroundStyle(theme.secondaryText)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     } else {
       LazyVGrid(
-        columns: Array(
-          repeating: GridItem(.flexible(), spacing: 12),
-          count: entry.columns
-        ),
-        spacing: WidgetLayout.rowSpacing
+        columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: entry.columns),
+        spacing: layout.rowSpacing
       ) {
         ForEach(entry.items) { item in
           itemRow(item)
@@ -320,97 +291,32 @@ struct ClueWidgetView: View {
     }
   }
 
-  private func copyURL(for item: WidgetItem) -> URL {
-    var components = URLComponents()
-    components.scheme = "forgotten-things"
-    components.host = "copy"
-    components.queryItems = [URLQueryItem(name: "id", value: item.id)]
-    return components.url ?? URL(string: "forgotten-things://copy")!
-  }
-
   private func itemRow(_ item: WidgetItem) -> some View {
     // Widget extensions can't write the pasteboard, so the tap opens Clue to copy.
     Link(destination: copyURL(for: item)) {
       HStack(spacing: 10) {
-        categoryIcon(item.icon, size: 18)
-          .foregroundStyle(accent)
+        NoteIcon(name: item.icon, size: 18)
+          .foregroundStyle(theme.accent)
         Text(item.displayTitle)
-          .font(.system(size: 15, weight: item.hasTitle ? .bold : .regular, design: .rounded))
-          .foregroundStyle(primaryText)
+          .font(.nunito(15, item.hasTitle ? 700 : 500))
+          .foregroundStyle(theme.primaryText)
           .lineLimit(1)
           .frame(maxWidth: .infinity, alignment: .leading)
-        copyGlyph
+        CopyGlyph(theme: theme)
       }
       .padding(.horizontal, 12)
-      .frame(height: WidgetLayout.rowHeight)
-      .background(rowBackground)
-      .overlay(rowBorder)
-      .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .frame(height: layout.rowHeight)
+      .noteCard(theme, radius: 12)
+      .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
     .accessibilityLabel("Copy \(item.displayTitle)")
-  }
-
-  private func openClueLink<Label: View>(@ViewBuilder label: () -> Label) -> some View {
-    Link(destination: URL(string: "forgotten-things://open")!) {
-      label()
-    }
-  }
-
-  @ViewBuilder
-  private func categoryIcon(_ icon: String, size: CGFloat) -> some View {
-    if let image = WidgetDataStore.iconImage(named: icon) {
-      Image(uiImage: image)
-        .renderingMode(.template)
-        .resizable()
-        .scaledToFit()
-        .frame(width: size, height: size)
-    } else {
-      Image(systemName: "note.text")
-        .font(.system(size: size - 3, weight: .medium))
-        .frame(width: size, height: size)
-    }
-  }
-
-  private var copyGlyph: some View {
-    Group {
-      if let copy = WidgetDataStore.copyImage() {
-        Image(uiImage: copy)
-          .renderingMode(.template)
-          .resizable()
-          .scaledToFit()
-      } else {
-        Image(systemName: "square.on.square")
-          .font(.system(size: 14, weight: .regular))
-      }
-    }
-    .frame(width: 18, height: 18)
-    .foregroundStyle(isDark ? Color.white.opacity(0.55) : Color(uiColor: WidgetPalette.charcoal500))
-  }
-
-  private var rowBackground: some View {
-    RoundedRectangle(cornerRadius: 14, style: .continuous)
-      .fill(isDark ? Color.white.opacity(0.06) : Color(uiColor: WidgetPalette.charcoal50))
-  }
-
-  private var rowBorder: some View {
-    RoundedRectangle(cornerRadius: 14, style: .continuous)
-      .stroke(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.12), lineWidth: 1)
-  }
-}
-
-private struct WidgetCardBackground: ViewModifier {
-  @Environment(\.colorScheme) private var colorScheme
-
-  func body(content: Content) -> some View {
-    content.containerBackground(for: .widget) {
-      colorScheme == .dark ? Color(uiColor: WidgetPalette.charcoal900) : Color.white
-    }
   }
 }
 
 @main
 struct ClueWidgetBundle: WidgetBundle {
   var body: some Widget {
+    NoteWidget()
     ClueWidget()
   }
 }

@@ -30,7 +30,7 @@ enum WidgetBridge {
             defaults.set(true, forKey: privacyKey)
             if let snapshotURL { try? FileManager.default.removeItem(at: snapshotURL) }
         }
-        WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private static func write(_ notes: [Item]) {
