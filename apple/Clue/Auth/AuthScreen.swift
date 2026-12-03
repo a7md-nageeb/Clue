@@ -95,7 +95,11 @@ struct AuthScreen: View {
                 #if os(macOS)
                 Task { await signInInBrowser(.apple) }
                 #else
-                signInWithApple()
+                if Self.appleSignInEnabled {
+                    signInWithApple()
+                } else {
+                    model.toasts.show("Apple Sign-In is not available yet.", isSuccess: false)
+                }
                 #endif
             }
             SecondaryButton(action: { withAnimation(motion) { showingEmail = true } }) {
@@ -169,6 +173,12 @@ struct AuthScreen: View {
         }
         #endif
     }
+
+    /// Off until the app is signed by a paid developer team: personal teams
+    /// can't have the Sign in with Apple capability. Same as Flutter's
+    /// `_appleSignInEnabled`. Turning it on also needs
+    /// `com.apple.developer.applesignin` back in Config/Clue.entitlements.
+    static let appleSignInEnabled = false
 
     private func signInWithApple() {
         appleNonce = ClueAuth.makeNonce()
