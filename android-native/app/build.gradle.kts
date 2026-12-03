@@ -1,7 +1,37 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Release builds use the Flutter app's upload key from android/key.properties
+// (never committed), so the native app installs over the Flutter one.
+// A relative storeFile is resolved from android/, as in the Flutter build.
+val flutterAndroidDir = rootProject.file("../android")
+val releasePropertiesFile = File(flutterAndroidDir, "key.properties")
+val releaseProperties = Properties().apply {
+    if (releasePropertiesFile.isFile) releasePropertiesFile.inputStream().use { load(it) }
+}
+val requiredSigningProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val missingSigningProperties = requiredSigningProperties.filter { releaseProperties.getProperty(it).isNullOrBlank() }
+val releaseKeyStore = releaseProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }?.let {
+    File(it).takeIf(File::isAbsolute) ?: File(flutterAndroidDir, it)
+}
+
+val validateReleaseSigning = tasks.register("validateReleaseSigning") {
+    group = "verification"
+    description = "Checks that the release keystore is configured before building a release."
+    doLast {
+        check(releasePropertiesFile.isFile && missingSigningProperties.isEmpty()) {
+            "Release signing needs android/key.properties with ${requiredSigningProperties.joinToString()}."
+        }
+        check(releaseKeyStore?.isFile == true) { "The keystore in android/key.properties does not exist." }
+    }
+}
+tasks.configureEach {
+    if (name == "preReleaseBuild") dependsOn(validateReleaseSigning)
 }
 
 android {
@@ -18,7 +48,21 @@ android {
         versionName = "0.8.0"
     }
 
+    signingConfigs {
+        create("release") {
+            if (missingSigningProperties.isEmpty()) {
+                storeFile = releaseKeyStore
+                storePassword = releaseProperties.getProperty("storePassword")
+                keyAlias = releaseProperties.getProperty("keyAlias")
+                keyPassword = releaseProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
         debug {
             // Installs beside the Flutter app, so testing never touches its data.
             applicationIdSuffix = ".nativedebug"
