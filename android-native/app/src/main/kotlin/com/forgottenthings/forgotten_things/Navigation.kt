@@ -8,6 +8,7 @@ sealed interface Route {
     data object Home : Route
     data object Archive : Route
     data object Settings : Route
+    data object Backup : Route
     data class Note(val id: String) : Route
     data class Create(val content: String = "", val title: String = "", val icon: String? = null) : Route
 }

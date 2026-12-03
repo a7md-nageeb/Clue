@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import com.forgottenthings.forgotten_things.auth.AuthScreen
 import com.forgottenthings.forgotten_things.home.HomeActions
+import com.forgottenthings.forgotten_things.settings.BackupScreen
 import com.forgottenthings.forgotten_things.settings.SettingsScreen
 import com.forgottenthings.forgotten_things.items.ArchiveScreen
 import com.forgottenthings.forgotten_things.items.NoteActions
@@ -193,6 +194,7 @@ private fun ClueRoot(app: ClueApp, incoming: MutableState<Route?>) {
                     is Route.Note -> NoteRoute(notes, route.id)
                     is Route.Create -> NoteScreen(notes, null, route.title, route.content, route.icon)
                     Route.Settings -> SettingsScreen(app, ui)
+                    Route.Backup -> BackupScreen(app, ui)
                 }
             }
         }

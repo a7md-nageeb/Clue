@@ -3,6 +3,8 @@
 // and sign out.
 package com.forgottenthings.forgotten_things.settings
 
+import com.forgottenthings.forgotten_things.Route
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -156,7 +158,19 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
                 )
             }
 
-            Section("Export and Recover") { BackupActions(app, ui) }
+            Section("Backup") {
+                SettingsCard(height = 72) {
+                    Row(Modifier.fillMaxWidth().tap { ui.navigator.push(Route.Backup) }, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(ClueIcons.item("history"), 24.dp, c.muted)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            BasicText("Backup & Restore", style = nunito(16f, 600, c.text))
+                            BasicText("Export or recover your notes", style = nunito(16f, 400, c.secondary))
+                        }
+                        Icon(R.drawable.ic_line_arrow_right_alt2, 24.dp, c.muted)
+                    }
+                }
+            }
 
             val account = userId
             if (account != null) {
@@ -218,32 +232,7 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
             )
         }
 
-        // PageHeaderGlass, Android.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    drawRect(
-                        if (dark) Brush.verticalGradient(listOf(Palette.darkSurface, Palette.darkSurface))
-                        else Brush.verticalGradient(0f to Color.White, 0.62f to Palette.charcoal50, 1f to Palette.charcoal50)
-                    )
-                    drawRect(
-                        Palette.charcoal200.copy(alpha = (if (dark) 0.2f else 1f) * borderOpacity),
-                        Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()),
-                    )
-                }
-                .padding(start = 20.dp, top = top + 8.dp, end = 20.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SecondaryButton({ ui.navigator.pop() }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                Icon(R.drawable.ic_line_arrow_left_alt2, 24.dp, if (dark) Color.White else Palette.black)
-            }
-            BasicText(
-                "Settings", Modifier.weight(1f),
-                style = nunito(24f, 700, if (dark) Color.White else Palette.ocean900, letterSpacing = (-0.06).sp).copy(textAlign = TextAlign.Center),
-            )
-            Spacer(Modifier.width(48.dp))
-        }
+        PageHeader("Settings", top, borderOpacity) { ui.navigator.pop() }
     }
 }
 
@@ -421,29 +410,67 @@ private fun AccountCard(app: ClueApp, ui: ClueUi, userId: String?) {
 
 // Backup (note_backup_actions.dart)
 
+/** PageHeaderGlass, Android: back button, centred title, a divider that fades in on scroll. */
 @Composable
-private fun BackupActions(app: ClueApp, ui: ClueUi) {
+private fun PageHeader(title: String, top: androidx.compose.ui.unit.Dp, borderOpacity: Float, onBack: () -> Unit) {
+    val dark = Clue.dark
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                drawRect(
+                    if (dark) Brush.verticalGradient(listOf(Palette.darkSurface, Palette.darkSurface))
+                    else Brush.verticalGradient(0f to Color.White, 0.62f to Palette.charcoal50, 1f to Palette.charcoal50)
+                )
+                drawRect(
+                    Palette.charcoal200.copy(alpha = (if (dark) 0.2f else 1f) * borderOpacity),
+                    Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()),
+                )
+            }
+            .padding(start = 20.dp, top = top + 8.dp, end = 20.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SecondaryButton(onBack, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
+            Icon(R.drawable.ic_line_arrow_left_alt2, 24.dp, if (dark) Color.White else Palette.black)
+        }
+        BasicText(
+            title, Modifier.weight(1f),
+            style = nunito(24f, 700, if (dark) Color.White else Palette.ocean900, letterSpacing = (-0.06).sp).copy(textAlign = TextAlign.Center),
+        )
+        Spacer(Modifier.width(48.dp))
+    }
+}
+
+private data class BackupStatus(val text: String, val failed: Boolean)
+
+/** Backup & Restore, opened from Settings: export the notes to a file, or add the notes from one. */
+@Composable
+fun BackupScreen(app: ClueApp, ui: ClueUi) {
     val dark = Clue.dark
     val c = Colors(dark)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val userId by app.userId.collectAsState()
+    val notes by remember(userId) { app.store.observe { it.backup(userId) } }.collectAsState(initial = null)
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<BackupStatus?>(null) }
+    val destination = if (userId == null) "Guest on this device" else app.auth.email ?: "Your account"
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         busy = true
-        message = null
+        status = null
         scope.launch {
-            message = try {
-                val notes = app.store.database.read { it.backup(app.userId.value) }
-                val text = NoteBackup.encode(notes)
+            status = try {
+                val backup = app.store.database.read { it.backup(app.userId.value) }
+                val text = NoteBackup.encode(backup)
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
                 }
-                "Backup saved. Keep the file somewhere you can recover it."
+                BackupStatus("Backup saved. Keep the file somewhere you can find it later.", false)
             } catch (error: Exception) {
-                "Couldn’t export your notes. Check available storage and try again."
+                BackupStatus("Couldn’t export your notes. Check available storage and try again.", true)
             }
             busy = false
         }
@@ -455,60 +482,146 @@ private fun BackupActions(app: ClueApp, ui: ClueUi) {
                 val text = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
                 }
-                val notes = NoteBackup.decode(text, app.userId.value)
-                message = null
-                confirmRestore(app, ui, notes) { restored ->
+                val restored = NoteBackup.decode(text, app.userId.value)
+                status = null
+                confirmRestore(app, ui, restored) { picked ->
                     busy = true
                     scope.launch {
-                        message = try {
-                            app.restoreBackup(restored)
-                            "${restored.size} notes restored on this device."
+                        status = try {
+                            app.restoreBackup(picked)
+                            BackupStatus(if (picked.size == 1) "1 note restored." else "${picked.size} notes restored.", false)
                         } catch (error: Exception) {
-                            "Couldn’t restore the backup. Check the file and available storage, then try again."
+                            BackupStatus("Couldn’t restore the backup. Check the file and available storage, then try again.", true)
                         }
                         busy = false
                     }
                 }
             } catch (error: NoteBackup.Failure) {
-                message = "This file isn’t a supported Clue backup."
+                status = BackupStatus("This file isn’t a supported Clue backup.", true)
             } catch (error: Exception) {
-                message = "Couldn’t restore the backup. Check the file and available storage, then try again."
+                status = BackupStatus("Couldn’t read the backup. Check the file and try again.", true)
             }
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BackupRow("arrow-down", "Export backup", "Save a copy of your notes", busy) {
-            exporter.launch("clue-backup-${System.currentTimeMillis()}.json")
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val scroll = rememberScrollState()
+    val borderOpacity by remember { derivedStateOf { (scroll.value / with(density) { 40.dp.toPx() }).coerceIn(0f, 1f) } }
+
+    Box(Modifier.fillMaxSize().background(if (dark) Palette.darkSurface else Palette.charcoal50)) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll)
+                .padding(start = 20.dp, top = top + 84.dp, end = 20.dp, bottom = 32.dp + bottom)
+                .animateContentSize(tween(200)),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Summary
+            Row(
+                Modifier.fillMaxWidth().glassCard(dark, radius = 20.dp).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(52.dp).background(Palette.ocean300.copy(alpha = if (dark) 0.16f else 0.12f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(ClueIcons.item("history"), 26.dp, Palette.primaryOcean) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    val list = notes
+                    val label = if (list == null) "Your notes" else {
+                        val count = if (list.size == 1) "1 note" else "${list.size} notes"
+                        val archived = list.count { it.archivedAt != null }
+                        if (archived > 0) "$count · $archived archived" else count
+                    }
+                    BasicText(label, style = nunito(18f, 700, c.text))
+                    BasicText(destination, style = nunito(14f, 500, c.secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Palette.ocean300, strokeWidth = 2.5.dp)
+            }
+
+            status?.let { BackupBanner(it) }
+
+            BackupCard(
+                "arrow-down", Palette.ocean300, "Export backup",
+                "Save every active and archived note to a file you can keep in Drive, Files or anywhere else.",
+            ) {
+                PrimaryButton(
+                    { if (!busy) exporter.launch("clue-backup-${System.currentTimeMillis()}.json") },
+                    Modifier.fillMaxWidth().height(48.dp), radius = 14.dp, padding = PaddingValues(horizontal = 16.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(ClueIcons.item("arrow-down"), 20.dp, Palette.ocean50)
+                        Spacer(Modifier.width(8.dp))
+                        BasicText("Export notes", style = nunito(16f, 700, Palette.ocean50))
+                    }
+                }
+            }
+            BackupCard(
+                "history", Palette.teal, "Restore backup",
+                "Add the notes from a Clue backup file. Restored notes are added as new copies, so nothing here is replaced.",
+            ) {
+                SecondaryButton(
+                    { if (!busy) importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    Modifier.fillMaxWidth().height(48.dp), radius = 14.dp, padding = PaddingValues(horizontal = 16.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(ClueIcons.item("history"), 20.dp, c.text)
+                        Spacer(Modifier.width(8.dp))
+                        BasicText("Choose backup file", style = nunito(16f, 700, c.text))
+                    }
+                }
+            }
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.Top) {
+                Icon(R.drawable.ic_line_lock_locked, 18.dp, c.secondary)
+                Spacer(Modifier.width(10.dp))
+                BasicText(
+                    "Backup files hold your note text as plain, readable text. Keep them somewhere private.",
+                    style = nunito(13f, 400, c.secondary),
+                )
+            }
         }
-        BackupRow("history", "Restore backup", "Recover notes from a backup file", busy) {
-            importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
-        }
-        BasicText(
-            "Backups include active and archived notes for the current account or guest. The file contains readable note text. Save it somewhere private.",
-            style = nunito(14f, 400, c.secondary),
-        )
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Palette.ocean300, trackColor = Palette.ocean300.copy(alpha = 0.2f))
-        message?.let { BasicText(it, style = nunito(14f, 400, c.secondary)) }
+        PageHeader("Backup & Restore", top, borderOpacity) { ui.navigator.pop() }
     }
 }
 
 @Composable
-private fun BackupRow(icon: String, title: String, subtitle: String, busy: Boolean, onTap: () -> Unit) {
-    val c = Colors(Clue.dark)
-    SettingsCard {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).graphicsLayer { alpha = if (busy) 0.5f else 1f }.tap(enabled = !busy, onTap = onTap),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(ClueIcons.item(icon), 24.dp, c.muted)
+private fun BackupCard(icon: String, tint: Color, title: String, detail: String, button: @Composable () -> Unit) {
+    val dark = Clue.dark
+    val c = Colors(dark)
+    Column(
+        Modifier.fillMaxWidth().glassCard(dark, radius = 20.dp).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.size(40.dp).background(tint.copy(alpha = if (dark) 0.16f else 0.12f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(ClueIcons.item(icon), 22.dp, tint) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                BasicText(title, style = nunito(16f, 600, c.text))
-                BasicText(subtitle, style = nunito(16f, 400, c.secondary))
+                BasicText(title, style = nunito(17f, 700, c.text))
+                BasicText(detail, style = nunito(14f, 400, c.secondary))
             }
-            Icon(R.drawable.ic_line_arrow_right_alt2, 24.dp, c.muted)
         }
+        button()
+    }
+}
+
+@Composable
+private fun BackupBanner(status: BackupStatus) {
+    val dark = Clue.dark
+    val color = if (status.failed) Palette.coral else Palette.green
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth()
+            .background(color.copy(alpha = if (dark) 0.14f else 0.1f), shape)
+            .border(1.dp, color.copy(alpha = 0.25f), shape)
+            .padding(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(if (status.failed) R.drawable.ic_line_info_circle else R.drawable.ic_line_checkmark_circle, 18.dp, color)
+        Spacer(Modifier.width(10.dp))
+        BasicText(status.text, style = nunito(14f, 600, Colors(dark).text))
     }
 }
 

@@ -38,7 +38,19 @@ struct SettingsScreen: View {
                         .padding(.horizontal, 12)
                 }
 
-                section("Export and Recover") { BackupActions() }.padding(.top, 20)
+                section("Backup") {
+                    SettingsCard(height: 72) {
+                        Button { model.path.append(.backup) } label: {
+                            settingsRow(icon: "history", title: "Backup & Restore", subtitle: "Export or recover your notes") {
+                                ClueIcon.line("arrow-right-alt2").icon(24, muted)
+                                    .frame(maxHeight: .infinity)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressStyle())
+                    }
+                }
+                .padding(.top, 20)
 
                 if let userId = model.userId {
                     section("Cloud sync") {
@@ -445,121 +457,6 @@ struct ThemeModeControl: View {
                         .overlay(track.strokeBorder(dark ? Color.white(0.08) : Color.black.opacity(0.05), lineWidth: 1))
                 }
             }
-        }
-    }
-}
-
-// MARK: Backup (note_backup_actions.dart)
-
-struct BackupActions: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
-    @State private var busy = false
-    @State private var message: String?
-    @State private var importing = false
-    @State private var pendingRestore: [Item]?
-
-    var body: some View {
-        let dark = scheme == .dark
-        let secondary = dark ? Color.white(0.58) : Palette.charcoal500
-        VStack(alignment: .leading, spacing: 12) {
-            action(dark: dark, icon: "arrow-down", title: "Export backup", subtitle: "Save a copy of your notes") {
-                Task { await export() }
-            }
-            action(dark: dark, icon: "history", title: "Restore backup", subtitle: "Recover notes from a backup file") {
-                importing = true
-            }
-            Text("Backups include active and archived notes for the current account or guest. The file contains readable note text. Save it somewhere private.")
-                .font(.nunito(14))
-                .foregroundStyle(secondary)
-            if busy {
-                ProgressView().progressViewStyle(.linear).tint(Palette.ocean300)
-                    .accessibilityLabel("Processing backup")
-            }
-            if let message {
-                Text(message).font(.nunito(14)).foregroundStyle(secondary)
-            }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .data]) { result in
-            Task { await read(result) }
-        }
-        .alert("Restore backup", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } })) {
-            Button("Cancel", role: .cancel) { pendingRestore = nil }
-            Button("Restore") {
-                let notes = pendingRestore ?? []
-                pendingRestore = nil
-                Task { await restore(notes) }
-            }
-        } message: {
-            let destination = model.userId == nil ? "Guest on this device" : model.accountEmail ?? "your signed-in account"
-            Text("Add \(pendingRestore?.count ?? 0) notes to \(destination) as new copies? Archived notes keep their archive status. Restoring the same backup again creates additional copies.")
-        }
-    }
-
-    private func action(dark: Bool, icon: String, title: String, subtitle: String, perform: @escaping () -> Void) -> some View {
-        let iconColor = dark ? Color.white(0.5) : Palette.charcoal400
-        return SettingsCard {
-            Button(action: perform) {
-                HStack(alignment: .top, spacing: 12) {
-                    ClueIcon.item(icon).icon(24, iconColor)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(title).font(.nunito(16, 600)).foregroundStyle(dark ? .white : Palette.charcoal900)
-                        Text(subtitle).font(.nunito(16)).foregroundStyle(dark ? .white(0.58) : Palette.charcoal500)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    ClueIcon.line("arrow-right-alt2").icon(24, iconColor)
-                }
-                .frame(minHeight: 48)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle())
-            .disabled(busy)
-            .opacity(busy ? 0.5 : 1)
-        }
-    }
-
-    private func export() async {
-        guard !busy else { return }
-        busy = true
-        message = nil
-        defer { busy = false }
-        let userId = model.userId
-        do {
-            let notes = try await model.store.writer.read { db in try Item.backup(userId: userId).fetchAll(db) }
-            let data = try NoteBackup.encode(notes)
-            let url = FileManager.default.temporaryDirectory
-                .appending(path: "clue-backup-\(Int64(Date().timeIntervalSince1970 * 1_000_000)).json")
-            try data.write(to: url, options: .atomic)
-            presentShareSheet(url)
-            message = "Backup prepared. Save the file somewhere you can recover it."
-        } catch {
-            message = "Couldn’t export your notes. Check available storage and try again."
-        }
-    }
-
-    private func read(_ result: Result<URL, any Error>) async {
-        guard case let .success(url) = result else { return }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do {
-            let data = try Data(contentsOf: url)
-            pendingRestore = try NoteBackup.decode(data, userId: model.userId)
-            message = nil
-        } catch is NoteBackup.Failure {
-            message = "This file isn’t a supported Clue backup."
-        } catch {
-            message = "Couldn’t restore the backup. Check the file and available storage, then try again."
-        }
-    }
-
-    private func restore(_ notes: [Item]) async {
-        busy = true
-        defer { busy = false }
-        do {
-            try await model.restoreBackup(notes)
-            message = "\(notes.count) notes restored on this device."
-        } catch {
-            message = "Couldn’t restore the backup. Check the file and available storage, then try again."
         }
     }
 }
