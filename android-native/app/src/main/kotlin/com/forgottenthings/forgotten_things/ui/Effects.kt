@@ -196,27 +196,23 @@ fun Modifier.boxDecoration(
 }
 
 /**
- * Note cards, raised off the page the same way in light and dark: a soft
- * drop shadow, a fill that darkens slightly towards the bottom, a bright
- * top edge and a faint shade along the bottom edge. Put [noteCardShadow]
+ * Note cards, styled like the note screen's icon and title cards: a
+ * near-white fill (the dark card colour in dark mode), a soft rim, a faint
+ * top highlight in dark mode, and the same light lift. Put [noteCardShadow]
  * before any clip so the shadow isn't cut off. Uses Compose's shadow
  * modifiers, which the GPU renders and caches, so long lists scroll smoothly.
  */
 fun Modifier.noteCardShadow(dark: Boolean, radius: Dp = 16.dp): Modifier {
     val shape = RoundedCornerShape(radius)
     return this
-        .dropShadow(shape, Shadow(12.dp, Color(if (dark) 0x66000000 else 0x14000000), offset = DpOffset(0.dp, 6.dp)))
-        .dropShadow(shape, Shadow(2.dp, Color(if (dark) 0x59000000 else 0x0F000000), offset = DpOffset(0.dp, 1.dp)))
+        .dropShadow(shape, Shadow(4.dp, Color(if (dark) 0x1F000000 else 0x0A000000), spread = 2.dp, offset = DpOffset(0.dp, 4.dp)))
+        .dropShadow(shape, Shadow(2.dp, Color(if (dark) 0x1F000000 else 0x0A000000), spread = 1.dp))
 }
 
 fun Modifier.noteCard(dark: Boolean, radius: Dp = 16.dp): Modifier {
     val shape = RoundedCornerShape(radius)
     return this
-        .background(
-            Brush.verticalGradient(if (dark) listOf(Color(0xFF333336), Color(0xFF29292C)) else listOf(Color.White, Color(0xFFF9F9FB))),
-            shape,
-        )
-        .innerShadow(shape, Shadow(1.dp, if (dark) white(0.14f) else Color.White, offset = DpOffset(0.dp, 1.5.dp)))
-        .innerShadow(shape, Shadow(2.dp, Color(if (dark) 0x40000000 else 0x0A000000), offset = DpOffset(0.dp, (-1.5).dp)))
-        .border(1.dp, if (dark) white(0.07f) else Color(0x0D000000), shape)
+        .background(if (dark) Palette.darkCard else white(0.8f), shape)
+        .then(if (dark) Modifier.innerShadow(shape, Shadow(4.dp, white(0.08f), offset = DpOffset(0.dp, 2.dp))) else Modifier)
+        .border(1.dp, if (dark) white(0.08f) else white(0.96f), shape)
 }
