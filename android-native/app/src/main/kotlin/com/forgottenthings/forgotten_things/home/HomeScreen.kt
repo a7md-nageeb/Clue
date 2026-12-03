@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -114,6 +113,7 @@ import com.forgottenthings.forgotten_things.ui.glassCard
 import com.forgottenthings.forgotten_things.ui.nunito
 import com.forgottenthings.forgotten_things.ui.tap
 import com.forgottenthings.forgotten_things.ui.white
+import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
@@ -185,8 +185,16 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
     }
 
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottomInset = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    // Like the iOS dock: 20dp from the screen edge over the gesture bar,
+    // above the keyboard or the 3-button bar when either is showing.
+    val barBottom = when {
+        imeBottom > 0.dp -> imeBottom + BAR_INSET
+        navBottom > 32.dp -> navBottom + 12.dp
+        else -> BAR_INSET
+    }
+    val listBottom = barBottom.coerceAtLeast(BAR_INSET) + 64.dp + 32.dp
     val maxExtent = top + 104.dp + if (hasTags) 52.dp else 0.dp
     val minExtent = if (hasTags) top + 68.dp else 0.dp
     val maxExtentPx = with(density) { maxExtent.toPx() }
@@ -246,7 +254,7 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
                             Box(Modifier.fillMaxWidth().height(remaining), contentAlignment = Alignment.Center) {
                                 EmptyState(
                                     isSearching = term.isNotEmpty(),
-                                    offsetY = -((top + 104.dp) + (navBottom + 120.dp)) / 2,
+                                    offsetY = -((top + 104.dp) + listBottom) / 2,
                                 )
                             }
                         }
@@ -275,7 +283,7 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
                                 BasicText("Load more", Modifier.tap { limit += PAGE_SIZE }, style = nunito(14f, 500, Palette.primaryOcean))
                             }
                         }
-                        item(key = "bottom-gap") { Spacer(Modifier.height(navBottom + 120.dp)) }
+                        item(key = "bottom-gap") { Spacer(Modifier.height(listBottom)) }
                     }
                 }
             }
@@ -308,7 +316,8 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
         )
 
         BottomBar(
-            bottomInset = bottomInset,
+            bottomPadding = barBottom,
+            haze = listHaze,
             search = search,
             onSearch = { search = it },
             focused = searchFocused,
@@ -517,7 +526,8 @@ private fun EmptyState(isSearching: Boolean, offsetY: Dp) {
 
 @Composable
 private fun BottomBar(
-    bottomInset: Dp,
+    bottomPadding: Dp,
+    haze: HazeState,
     search: String,
     onSearch: (String) -> Unit,
     focused: Boolean,
@@ -529,18 +539,23 @@ private fun BottomBar(
 ) {
     val dark = Clue.dark
     val showCancel = focused || search.isNotBlank()
+    val background = Palette.background(dark)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Row(
             Modifier
                 .fillMaxWidth()
-                // A solid fade: a live blur here is redrawn on every scroll frame.
+                // Notes blur and fade into the background as they pass under the bar.
+                .hazeEffect(haze) {
+                    blurRadius = 20.dp
+                    noiseFactor = 0f
+                    progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
+                }
                 .background(Brush.verticalGradient(
-                    0f to if (dark) Palette.darkSurface.copy(alpha = 0.18f) else white(0.18f),
-                    0.28f to if (dark) Palette.darkSurface.copy(alpha = 0.82f) else Color(0xFFF5F5F7).copy(alpha = 0.86f),
-                    0.72f to if (dark) Palette.darkSurface.copy(alpha = 0.96f) else white(0.96f),
-                    1f to if (dark) Palette.darkSurface else Color.White,
+                    0f to background.copy(alpha = 0f),
+                    0.5f to background.copy(alpha = 0.7f),
+                    1f to background.copy(alpha = 0.95f),
                 ))
-                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = bottomInset + 20.dp),
+                .padding(start = BAR_INSET, end = BAR_INSET, top = 40.dp, bottom = bottomPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val pill = RoundedCornerShape(200.dp)
@@ -563,7 +578,7 @@ private fun BottomBar(
                 Icon(R.drawable.ic_line_search, 24.dp, if (dark) Palette.white38 else Palette.charcoal500,
                     Modifier.tap { focusRequester.requestFocus() })
                 Spacer(Modifier.width(8.dp))
-                val style = nunito(16f, 500, if (dark) Color.White else Palette.charcoal900)
+                val style = nunito(18f, 500, if (dark) Color.White else Palette.charcoal900)
                 BasicTextField(
                     value = search,
                     onValueChange = onSearch,
@@ -594,3 +609,5 @@ private fun BottomBar(
     }
 }
 
+/** The gap between the bottom bar and the screen's sides and bottom edge, like the iOS dock. */
+private val BAR_INSET = 20.dp
