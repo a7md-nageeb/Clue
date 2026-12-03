@@ -4,7 +4,9 @@ package com.forgottenthings.forgotten_things.items
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -27,7 +29,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import kotlin.math.abs
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -107,20 +112,38 @@ fun SwipeToDelete(
                 .graphicsLayer { translationX = -progress.value * extent }
                 .pointerInput(extent) {
                     val tracker = VelocityTracker()
-                    detectHorizontalDragGestures(
-                        onDragStart = { tracker.resetTracking(); buzzed = progress.value >= 0.92f },
-                        onDragEnd = {
+                    // Like iOS's HorizontalPan: the swipe starts only once a drag
+                    // is clearly sideways (twice as far across as down), so a
+                    // light or slightly slanted scroll moves the list, not the card.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var total = Offset.Zero
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                            if (!change.pressed || change.isConsumed) return@awaitEachGesture
+                            total += change.positionChange()
+                            if (total.getDistance() < viewConfiguration.touchSlop) continue
+                            if (abs(total.x) < abs(total.y) * 2f) return@awaitEachGesture
+                            change.consume()
+                            break
+                        }
+                        tracker.resetTracking()
+                        buzzed = progress.value >= 0.92f
+                        val finished = horizontalDrag(down.id) { change ->
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            val dx = change.positionChange().x
+                            change.consume()
+                            val next = (progress.value - dx / extent).coerceIn(0f, 1.22f)
+                            if (next >= 0.92f && !buzzed) { buzzed = true; Haptics.medium(view) }
+                            if (next < 0.92f) buzzed = false
+                            scope.launch { progress.snapTo(next) }
+                        }
+                        if (finished) {
                             val velocity = -tracker.calculateVelocity().x / extent
                             settle(progress.value > 0.38f || velocity > 1.6f)
-                        },
-                        onDragCancel = { settle(progress.value > 0.38f) },
-                    ) { change, dx ->
-                        tracker.addPosition(change.uptimeMillis, change.position)
-                        change.consume()
-                        val next = (progress.value - dx / extent).coerceIn(0f, 1.22f)
-                        if (next >= 0.92f && !buzzed) { buzzed = true; Haptics.medium(view) }
-                        if (next < 0.92f) buzzed = false
-                        scope.launch { progress.snapTo(next) }
+                        } else {
+                            settle(progress.value > 0.38f)
+                        }
                     }
                 },
         ) {
