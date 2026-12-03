@@ -20,6 +20,8 @@ struct ClueApp: App {
                 .frame(minWidth: 380, minHeight: 400)
                 .modifier(MainWindowOpener())
         }
+        // Content runs under the title bar; the window buttons stay.
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 380, height: 680)
         .windowResizability(.contentMinSize)
         #else
@@ -32,6 +34,8 @@ struct ClueApp: App {
             .overlay { MoreMenuOverlay() }
             .overlay { DeleteSheetOverlay() }
             .overlay { ToastOverlay(fromBottom: model.toastFromBottom) }
+            // Every field draws its own background; the Mac's default style adds a box.
+            .textFieldStyle(.plain)
             .environment(model)
             .environment(model.toasts)
             .preferredColorScheme(model.themeMode == 1 ? .light : model.themeMode == 2 ? .dark : nil)

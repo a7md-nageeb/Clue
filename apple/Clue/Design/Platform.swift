@@ -47,7 +47,9 @@ extension View {
         #if os(iOS)
         toolbar(.hidden, for: .navigationBar)
         #else
-        toolbar(.hidden, for: .windowToolbar)
+        // The window's title bar is already hidden (ClueApp); hiding the
+        // window toolbar too would remove the close and minimise buttons.
+        self
         #endif
     }
 
