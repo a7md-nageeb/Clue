@@ -1,8 +1,8 @@
 package com.forgottenthings.forgotten_things
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.content.Intent
+import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -20,91 +20,50 @@ data class WidgetItem(
     val isPinned: Boolean,
     val hasTitle: Boolean,
     val displayTitle: String,
-)
+) {
+    /** What a tap copies: the note's text, or its title when it has none. */
+    val copyText: String get() = content.ifBlank { displayTitle }
+}
 
 data class WidgetSnapshot(
     val totalCount: Int,
     val categories: List<WidgetCategory>,
     val items: List<WidgetItem>,
-)
+) {
+    /** Pinned notes first, as the app lists them. */
+    val sorted: List<WidgetItem> get() = items.filter { it.isPinned } + items.filterNot { it.isPinned }
+}
 
+/** The snapshot WidgetBridge writes and the widgets read, plus their links. */
 object WidgetDataStore {
-    const val PREFS_NAME = "clue_widget_prefs"
-    const val KEY_FILTER = "widget_filter_icon"
+    const val ACTION_COPY = "com.forgottenthings.forgotten_things.action.COPY"
+    const val EXTRA_ITEM_ID = "com.forgottenthings.forgotten_things.EXTRA_ITEM_ID"
 
     fun dataDirectory(context: Context): File = File(context.filesDir, "widget_data")
 
     fun snapshotFile(context: Context): File = File(dataDirectory(context), "snapshot.json")
 
-    fun logoFile(context: Context): File = File(dataDirectory(context), "logo.png")
+    fun copyUri(itemId: String): Uri =
+        Uri.Builder().scheme("clue-widget").authority("copy").appendPath(itemId).build()
 
-    fun copyFile(context: Context): File = File(dataDirectory(context), "copy.png")
-
-    fun iconFile(context: Context, icon: String): File {
-        val safe = icon.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-        return File(File(dataDirectory(context), "icons"), "$safe.png")
-    }
-
-    fun selectedFilter(context: Context): String? {
-        val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_FILTER, null)
-        return value?.takeIf { it.isNotBlank() }
-    }
-
-    fun setSelectedFilter(context: Context, icon: String?) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_FILTER, icon)
-            .apply()
-    }
-
-    /** Tapping the selected chip, or "All", clears the filter. */
-    fun toggleFilter(context: Context, icon: String) {
-        val next = if (icon.isEmpty() || selectedFilter(context) == icon) null else icon
-        setSelectedFilter(context, next)
-    }
-
-    /** The saved filter, or null when its category no longer has any items. */
-    fun activeFilter(context: Context, snapshot: WidgetSnapshot): String? {
-        val filter = selectedFilter(context) ?: return null
-        return filter.takeIf { snapshot.categories.any { it.icon == filter } }
-    }
-
-    fun matchingItems(context: Context, snapshot: WidgetSnapshot): List<WidgetItem> {
-        val filter = activeFilter(context, snapshot)
-        val items = if (filter == null) snapshot.items else snapshot.items.filter { it.icon == filter }
-        return items.filter { it.isPinned } + items.filterNot { it.isPinned }
-    }
-
-    /** The categories picked for this widget that still exist, otherwise most-used first. */
-    fun chipCategories(snapshot: WidgetSnapshot, preferred: List<String>): List<WidgetCategory> {
-        val picked = preferred.distinct().mapNotNull { icon ->
-            snapshot.categories.firstOrNull { it.icon == icon }
+    /** Opens the invisible copy activity, which copies the note and shows a toast. */
+    fun copyIntent(context: Context, itemId: String): Intent =
+        Intent(context, WidgetCopyActivity::class.java).apply {
+            action = ACTION_COPY
+            data = copyUri(itemId)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
         }
-        return picked.ifEmpty { snapshot.categories }
-    }
 
-    fun preferredChips(context: Context, appWidgetId: Int): List<String> {
-        val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(chipsKey(appWidgetId), null)
-        return value?.split(',')?.filter { it.isNotBlank() }.orEmpty()
-    }
+    fun openIntent(context: Context): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+        }
 
-    fun setPreferredChips(context: Context, appWidgetId: Int, icons: List<String>) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(chipsKey(appWidgetId), icons.joinToString(","))
-            .apply()
-    }
-
-    fun clearPreferredChips(context: Context, appWidgetId: Int) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(chipsKey(appWidgetId))
-            .apply()
-    }
-
-    private fun chipsKey(appWidgetId: Int) = "widget_chips_$appWidgetId"
+    fun createIntent(context: Context): Intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse("forgotten-things://create"), context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+        }
 
     /** "person-square" -> "Person square", "stickyNote" -> "Sticky note". */
     fun displayName(icon: String): String {
@@ -123,19 +82,6 @@ object WidgetDataStore {
         return words.joinToString(" ") { it.lowercase() }.replaceFirstChar { it.uppercase() }
     }
 
-    fun decodeBitmap(file: File, maxPx: Int = 128): Bitmap? {
-        if (!file.exists()) return null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (bounds.outWidth / sample > maxPx || bounds.outHeight / sample > maxPx) {
-            sample *= 2
-        }
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        return BitmapFactory.decodeFile(file.absolutePath, opts)
-    }
-
     /** App lock hides notes from the widget. The app's own settings, see AppSettings. */
     fun notesArePrivate(context: Context): Boolean =
         context.getSharedPreferences("clue", Context.MODE_PRIVATE)
@@ -147,44 +93,28 @@ object WidgetDataStore {
         if (!file.exists()) return null
         return try {
             val root = JSONObject(file.readText())
-            val categories = mutableListOf<WidgetCategory>()
             val categoryArray = root.optJSONArray("categories") ?: JSONArray()
-            for (i in 0 until categoryArray.length()) {
+            val categories = (0 until categoryArray.length()).map { i ->
                 val obj = categoryArray.getJSONObject(i)
-                categories.add(
-                    WidgetCategory(
-                        icon = obj.optString("icon", "note"),
-                        count = obj.optInt("count", 0),
-                    )
-                )
+                WidgetCategory(obj.optString("icon", "note"), obj.optInt("count", 0))
             }
-            val items = mutableListOf<WidgetItem>()
             val itemArray = root.optJSONArray("items") ?: JSONArray()
-            for (i in 0 until itemArray.length()) {
+            val items = (0 until itemArray.length()).map { i ->
                 val obj = itemArray.getJSONObject(i)
                 val title = obj.optString("title", "")
                 val content = obj.optString("content", "")
                 val hasTitle = obj.optBoolean("hasTitle", title.isNotBlank())
-                items.add(
-                    WidgetItem(
-                        id = obj.optString("id"),
-                        title = title,
-                        content = content,
-                        icon = obj.optString("icon", "note"),
-                        isPinned = obj.optBoolean("isPinned", false),
-                        hasTitle = hasTitle,
-                        displayTitle = obj.optString(
-                            "displayTitle",
-                            if (hasTitle) title else content,
-                        ),
-                    )
+                WidgetItem(
+                    id = obj.optString("id"),
+                    title = title,
+                    content = content,
+                    icon = obj.optString("icon", "note"),
+                    isPinned = obj.optBoolean("isPinned", false),
+                    hasTitle = hasTitle,
+                    displayTitle = obj.optString("displayTitle", if (hasTitle) title else content),
                 )
             }
-            WidgetSnapshot(
-                totalCount = root.optInt("totalCount", items.size),
-                categories = categories,
-                items = items,
-            )
+            WidgetSnapshot(root.optInt("totalCount", items.size), categories, items)
         } catch (_: Exception) {
             null
         }

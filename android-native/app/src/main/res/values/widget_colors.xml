@@ -13,4 +13,5 @@
     <color name="widget_chip_stroke">#1F1A1A1A</color>
     <color name="widget_chip_stroke_active">#331A1A1A</color>
     <color name="widget_divider">#1F1A1A1A</color>
+    <color name="widget_icon_tile">#EAF1FD</color>
 </resources>

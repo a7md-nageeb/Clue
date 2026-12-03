@@ -116,8 +116,8 @@ import com.forgottenthings.forgotten_things.ui.nunito
 import com.forgottenthings.forgotten_things.ui.tap
 import com.forgottenthings.forgotten_things.ui.white
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import com.forgottenthings.forgotten_things.ui.glassBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
@@ -235,7 +235,9 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
                 scope.launch { app.engine.sync(); refreshing = false }
             },
             state = refreshState,
-            modifier = Modifier.fillMaxSize().hazeSource(listHaze),
+            // The page colour is drawn inside the source so the blurred copy is opaque;
+            // without it the sharp notes show through the header and bar.
+            modifier = Modifier.fillMaxSize().hazeSource(listHaze).background(Palette.background(dark)),
             indicator = {
                 PullToRefreshDefaults.Indicator(
                     state = refreshState,
@@ -361,10 +363,10 @@ private fun TopNav(
                 Modifier
                     .fillMaxSize()
                     // Like iOS's ultraThinMaterial: a strong blur tinted with the page colour.
-                    .then(if (progress > 0f) Modifier.hazeEffect(haze) {
-                        blurRadius = 32.dp
-                        noiseFactor = 0f
-                        tints = listOf(HazeTint(Palette.background(dark).copy(alpha = 0.6f)))
+                    .then(if (progress > 0f) Modifier.glassBlur(haze) {
+                        blurRadius(32.dp)
+                        noiseFactor(0f)
+                        colorEffects(listOf(HazeColorEffect.tint(Palette.background(dark).copy(alpha = 0.6f))))
                     } else Modifier)
                     .background(Brush.verticalGradient(listOf(
                         (if (dark) Color.Black else Color.White).copy(alpha = 0.8f * progress),
@@ -565,11 +567,11 @@ private fun BottomBar(
         Box(
             Modifier
                 .matchParentSize()
-                .hazeEffect(haze) {
-                    blurRadius = 32.dp
-                    noiseFactor = 0f
-                    tints = listOf(HazeTint(background.copy(alpha = 0.5f)))
-                    mask = Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Black)
+                .glassBlur(haze) {
+                    blurRadius(32.dp)
+                    noiseFactor(0f)
+                    colorEffects(listOf(HazeColorEffect.tint(background.copy(alpha = 0.5f))))
+                    mask(Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Black))
                 }
                 .background(Brush.verticalGradient(
                     0f to background.copy(alpha = 0f),

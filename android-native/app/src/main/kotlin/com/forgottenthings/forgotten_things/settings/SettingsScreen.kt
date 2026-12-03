@@ -151,7 +151,10 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
 
     Box(Modifier.fillMaxSize().background(if (dark) Palette.darkSurface else Palette.charcoal50)) {
         Column(
-            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(scroll)
+            Modifier.fillMaxSize().hazeSource(haze)
+                // Page colour inside the source keeps the header's blurred copy opaque.
+                .background(if (dark) Palette.darkSurface else Palette.charcoal50)
+                .verticalScroll(scroll)
                 .padding(start = 20.dp, top = top + 84.dp, end = 20.dp, bottom = 32.dp + bottom),
         ) {
             AccountCard(app, ui, userId)
@@ -508,7 +511,10 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
 
     Box(Modifier.fillMaxSize().background(if (dark) Palette.darkSurface else Palette.charcoal50)) {
         Column(
-            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(scroll)
+            Modifier.fillMaxSize().hazeSource(haze)
+                // Page colour inside the source keeps the header's blurred copy opaque.
+                .background(if (dark) Palette.darkSurface else Palette.charcoal50)
+                .verticalScroll(scroll)
                 .padding(start = 20.dp, top = top + 84.dp, end = 20.dp, bottom = 32.dp + bottom)
                 .animateContentSize(tween(200)),
             verticalArrangement = Arrangement.spacedBy(16.dp),

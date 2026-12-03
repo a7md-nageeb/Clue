@@ -65,7 +65,7 @@ class WidgetCopyActivity : Activity() {
     }
 
     private fun itemId(): String? {
-        intent.getStringExtra(ForgottenThingsWidgetProvider.EXTRA_ITEM_ID)
+        intent.getStringExtra(WidgetDataStore.EXTRA_ITEM_ID)
             ?.takeIf { it.isNotEmpty() }
             ?.let { return it }
         val data = intent.data ?: return null

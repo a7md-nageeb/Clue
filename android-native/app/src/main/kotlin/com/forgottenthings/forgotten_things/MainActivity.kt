@@ -169,10 +169,7 @@ private fun ClueRoot(app: ClueApp, incoming: MutableState<Route?>) {
     }
 
     Box(Modifier.fillMaxSize().background(Palette.background(dark))) {
-        // zIndex 1: a blur inside this source (the home header and bar, page
-        // headers) only shows sources with a lower zIndex, and the screens'
-        // own sources use the default 0. At 0 here they'd show only their tint.
-        Box(Modifier.fillMaxSize().hazeSource(haze, zIndex = 1f)) {
+        Box(Modifier.fillMaxSize().hazeSource(haze)) {
             AnimatedContent(
                 targetState = navigator.current,
                 transitionSpec = {

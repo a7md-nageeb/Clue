@@ -95,6 +95,8 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     implementation(libs.haze)
+    implementation(libs.haze.blur)
+    implementation(libs.glance.appwidget)
     implementation(libs.credentials)
     implementation(libs.credentials.play)
     implementation(libs.googleid)

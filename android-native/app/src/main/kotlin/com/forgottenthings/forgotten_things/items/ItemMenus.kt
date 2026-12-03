@@ -1,9 +1,9 @@
 // lib/features/items/widgets/item_more_menu.dart and delete_item_sheet.dart.
 package com.forgottenthings.forgotten_things.items
 
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.HazeEffectScope
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyleScope
+import com.forgottenthings.forgotten_things.ui.glassBlur
 import com.forgottenthings.forgotten_things.ui.LocalRootHaze
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.draw.clip
@@ -83,7 +83,7 @@ fun MoreMenu(item: Item, placement: MenuPlacement, dismiss: () -> Unit, notes: N
                 .width(MENU_WIDTH.dp)
                 .boxShadows(12.dp, *MenuShadows)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                .then(LocalRootHaze.current?.let { Modifier.hazeEffect(it) { overlayGlass(dark) } } ?: Modifier)
+                .then(LocalRootHaze.current?.let { Modifier.glassBlur(it) { overlayGlass(dark) } } ?: Modifier)
                 .glassCard(dark, radius = 12.dp, color = if (dark) white(0.06f) else Palette.charcoal50.copy(alpha = 0.5f))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(horizontal = 10.dp),
@@ -147,16 +147,16 @@ fun Modifier.sheetSurface(): Modifier {
     val haze = LocalRootHaze.current
     return this
         .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-        .then(if (haze != null) Modifier.hazeEffect(haze) { overlayGlass(dark) } else Modifier)
+        .then(if (haze != null) Modifier.glassBlur(haze) { overlayGlass(dark) } else Modifier)
         .glassCard(dark, radius = 0.dp, color = if (dark) white(0.04f) else white(0.3f))
 }
 
 /** Blurred, tinted glass for sheets and menus. */
-fun HazeEffectScope.overlayGlass(dark: Boolean) {
-    blurRadius = 32.dp
-    noiseFactor = 0f
-    backgroundColor = if (dark) Palette.darkSurface else Palette.lightBackground
-    tints = listOf(HazeTint(if (dark) Palette.darkSurface.copy(alpha = 0.72f) else Palette.charcoal50.copy(alpha = 0.72f)))
+fun HazeBlurStyleScope.overlayGlass(dark: Boolean) {
+    blurRadius(32.dp)
+    noiseFactor(0f)
+    backgroundColor(if (dark) Palette.darkSurface else Palette.lightBackground)
+    colorEffects(listOf(HazeColorEffect.tint(if (dark) Palette.darkSurface.copy(alpha = 0.72f) else Palette.charcoal50.copy(alpha = 0.72f))))
 }
 
 @Composable

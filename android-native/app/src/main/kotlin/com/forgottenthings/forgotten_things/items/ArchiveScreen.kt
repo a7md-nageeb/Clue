@@ -103,7 +103,9 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
         } else {
             LazyColumn(
                 state = list,
-                modifier = Modifier.fillMaxSize().hazeSource(haze),
+                // Page colour inside the source keeps the header's blurred copy opaque.
+                modifier = Modifier.fillMaxSize().hazeSource(haze)
+                    .background(if (dark) Palette.darkSurface else Palette.charcoal50),
                 contentPadding = PaddingValues(start = 20.dp, top = top + 96.dp, end = 20.dp, bottom = 32.dp + bottom),
             ) {
                 items(current.orEmpty(), key = { it.id }) { item ->

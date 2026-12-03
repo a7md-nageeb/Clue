@@ -2,8 +2,11 @@
 // BoxShadow, drawn on the Compose canvas.
 package com.forgottenthings.forgotten_things.ui
 
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeBlurStyleScope
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.HazeState
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.Modifier
@@ -229,11 +232,11 @@ fun Modifier.noteCard(dark: Boolean, radius: Dp = 16.dp): Modifier {
  */
 fun Modifier.pageHeaderGlass(haze: HazeState, dark: Boolean, progress: Float): Modifier {
     val page = if (dark) Palette.darkSurface else Palette.charcoal50
-    val glass = if (progress > 0f) hazeEffect(haze) {
-        blurRadius = 32.dp * progress
-        noiseFactor = 0f
-        backgroundColor = page
-        tints = listOf(HazeTint(page.copy(alpha = 0.6f * progress)))
+    val glass = if (progress > 0f) glassBlur(haze) {
+        blurRadius(32.dp * progress)
+        noiseFactor(0f)
+        backgroundColor(page)
+        colorEffects(listOf(HazeColorEffect.tint(page.copy(alpha = 0.6f * progress))))
     } else this
     val line = if (progress < 0.08f) 0f else progress
     return glass.drawWithContent {
@@ -245,3 +248,7 @@ fun Modifier.pageHeaderGlass(haze: HazeState, dark: Boolean, progress: Float): M
         )
     }
 }
+
+/** Blurs what the sources of [state] draw behind this element (Haze 2's blur). */
+fun Modifier.glassBlur(state: HazeState, style: HazeBlurStyleScope.() -> Unit): Modifier =
+    hazeBlur(HazeInput.Sources(state), HazeBlurStyle(style))

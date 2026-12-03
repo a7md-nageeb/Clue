@@ -13,4 +13,5 @@
     <color name="widget_chip_stroke">@android:color/system_neutral2_200</color>
     <color name="widget_chip_stroke_active">@android:color/system_accent1_600</color>
     <color name="widget_divider">@android:color/system_neutral2_200</color>
+    <color name="widget_icon_tile">@android:color/system_accent1_50</color>
 </resources>

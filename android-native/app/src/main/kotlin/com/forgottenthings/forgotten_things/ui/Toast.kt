@@ -39,8 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.forgottenthings.forgotten_things.R
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeColorEffect
 import kotlinx.coroutines.delay
 
 @Stable
@@ -104,11 +103,11 @@ fun ToastHost(center: ToastCenter, fromBottom: Boolean, haze: HazeState) {
                 .then(if (Build.VERSION.SDK_INT >= 31 && p < 0.97f) Modifier.blur((2f * (1 - p)).dp, BlurredEdgeTreatment.Unbounded) else Modifier)
                 .boxShadows(200.dp, BoxShadow(black(0.04f), 2f, 1f), BoxShadow(black(0.04f), 4f, 2f, dy = 4f))
                 .clip(shape)
-                .hazeEffect(haze) {
-                    blurRadius = 16.dp
-                    noiseFactor = 0f
-                    backgroundColor = if (dark) Palette.darkSurface else Palette.lightBackground
-                    tints = listOf(HazeTint(if (dark) Palette.darkCard.copy(alpha = 0.78f) else white(0.4f)))
+                .glassBlur(haze) {
+                    blurRadius(16.dp)
+                    noiseFactor(0f)
+                    backgroundColor(if (dark) Palette.darkSurface else Palette.lightBackground)
+                    colorEffects(listOf(HazeColorEffect.tint(if (dark) Palette.darkCard.copy(alpha = 0.78f) else white(0.4f))))
                 }
                 .drawOver {
                     val h = size.height

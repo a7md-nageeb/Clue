@@ -1,307 +1,237 @@
+// The Notes widget: the logo and a + button, filter chips, and the notes,
+// each a tap away from copying. Built with Glance, which keeps one session
+// per widget and redraws only when the snapshot or the filter changes.
+// The receiver keeps the Flutter app's class name so placed widgets survive.
 package com.forgottenthings.forgotten_things
 
-import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import android.util.Log
-import android.view.View
-import android.widget.RemoteViews
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.background
+import androidx.glance.currentState
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.state.GlanceStateDefinition
+import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
 
-class ForgottenThingsWidgetProvider : AppWidgetProvider() {
+class ForgottenThingsWidgetProvider : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = NotesWidget()
 
     companion object {
-        const val EXTRA_ITEM_ID = "com.forgottenthings.forgotten_things.EXTRA_ITEM_ID"
-        const val ACTION_COPY = "com.forgottenthings.forgotten_things.action.COPY"
-        private const val ACTION_FILTER = "com.forgottenthings.forgotten_things.action.FILTER"
-        private const val EXTRA_FILTER_ICON = "com.forgottenthings.forgotten_things.EXTRA_FILTER_ICON"
-        private const val TAG = "ClueWidget"
-
-        // Chip fitting, in dp. The chip width matches @dimen/widget_chip_width.
-        private const val WIDGET_PADDING_DP = 16
-        private const val CHIP_WIDTH_DP = 56
-        private const val ALL_CHIP_WIDTH_DP = 72
-        private const val CHIP_GAP_DP = 6
-        private const val DEFAULT_WIDTH_DP = 250
-
-        fun copyUri(itemId: String): Uri =
-            Uri.Builder()
-                .scheme("clue-widget")
-                .authority("copy")
-                .appendPath(itemId)
-                .build()
-
-        fun refreshAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(context, ForgottenThingsWidgetProvider::class.java)
-            )
-            if (ids.isEmpty()) return
-            @Suppress("DEPRECATION")
-            manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list_view)
-            val intent = Intent(context, ForgottenThingsWidgetProvider::class.java).apply {
-                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+        /** Redraws every placed Clue widget with the latest snapshot. */
+        suspend fun refreshAll(context: Context) {
+            val manager = GlanceAppWidgetManager(context)
+            val version = System.nanoTime()
+            for ((widget, type) in listOf(NotesWidget() to NotesWidget::class.java, NoteWidget() to NoteWidget::class.java)) {
+                for (id in manager.getGlanceIds(type)) {
+                    updateAppWidgetState(context, id) { it[WidgetKeys.version] = version }
+                    widget.update(context, id)
+                }
             }
-            context.sendBroadcast(intent)
         }
     }
+}
 
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_FILTER) {
-            WidgetDataStore.toggleFilter(context, intent.getStringExtra(EXTRA_FILTER_ICON).orEmpty())
-            refreshAll(context)
-            return
-        }
-        super.onReceive(context, intent)
-    }
+object WidgetKeys {
+    /** Bumped on every snapshot write, so each widget recomposes and rereads it. */
+    val version = longPreferencesKey("snapshot_version")
+    /** The Notes widget's chip: a category icon, or absent for All. */
+    val filter = stringPreferencesKey("filter")
+    /** The one-note widget's picked note. */
+    val noteId = stringPreferencesKey("note_id")
+}
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (appWidgetId in appWidgetIds) {
-            render(context, appWidgetManager, appWidgetId)
-        }
-        super.onUpdate(context, appWidgetManager, appWidgetIds)
-    }
+class NotesWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+    override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: Bundle,
-    ) {
-        render(context, appWidgetManager, appWidgetId)
-        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-    }
-
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { WidgetDataStore.clearPreferredChips(context, it) }
-        super.onDeleted(context, appWidgetIds)
-    }
-
-    private fun render(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-        val views = try {
-            buildViews(context, appWidgetManager, appWidgetId)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to build widget (${e.javaClass.simpleName})")
-            RemoteViews(context.packageName, R.layout.widget_fallback)
-        }
-        try {
-            appWidgetManager.updateAppWidget(appWidgetId, views)
-            @Suppress("DEPRECATION")
-            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_list_view)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to apply widget (${e.javaClass.simpleName})")
-            appWidgetManager.updateAppWidget(
-                appWidgetId,
-                RemoteViews(context.packageName, R.layout.widget_fallback),
-            )
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        provideContent {
+            val state = currentState<Preferences>()
+            state[WidgetKeys.version]
+            NotesContent(WidgetDataStore.loadSnapshot(context), state[WidgetKeys.filter])
         }
     }
+}
 
-    private fun buildViews(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_list)
-
-        val openApp = PendingIntent.getActivity(
-            context,
-            appWidgetId,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
-            },
-            immutableFlags(),
-        )
-        views.setOnClickPendingIntent(R.id.widget_logo, openApp)
-        views.setOnClickPendingIntent(R.id.widget_title, openApp)
-
-        WidgetDataStore.decodeBitmap(WidgetDataStore.logoFile(context), maxPx = 270)?.let { logo ->
-            views.setImageViewBitmap(R.id.widget_logo, logo)
-            views.setViewVisibility(R.id.widget_logo, View.VISIBLE)
-            views.setViewVisibility(R.id.widget_title, View.GONE)
-        } ?: run {
-            views.setViewVisibility(R.id.widget_logo, View.GONE)
-            views.setViewVisibility(R.id.widget_title, View.VISIBLE)
+class FilterAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val icon = parameters[filterParam]
+        updateAppWidgetState(context, glanceId) { prefs ->
+            if (icon.isNullOrEmpty()) prefs.remove(WidgetKeys.filter) else prefs[WidgetKeys.filter] = icon
         }
+        NotesWidget().update(context, glanceId)
+    }
 
+    companion object {
+        val filterParam = ActionParameters.Key<String>("icon")
+    }
+}
+
+@Composable
+private fun NotesContent(snapshot: WidgetSnapshot?, filter: String?) {
+    val context = LocalContext.current
+    val size = LocalSize.current
+    WidgetSurface(padding = 12) {
         if (WidgetDataStore.notesArePrivate(context)) {
-            views.setViewVisibility(R.id.widget_chip_row_1, View.GONE)
-            views.setViewVisibility(R.id.widget_chip_row_2, View.GONE)
-            views.setViewVisibility(R.id.widget_list_view, View.GONE)
-            views.setViewVisibility(R.id.widget_empty_view, View.VISIBLE)
-            views.setTextViewText(R.id.widget_empty_view, context.getString(R.string.widget_notes_private))
-            views.setOnClickPendingIntent(R.id.widget_empty_view, openApp)
-            return views
+            PrivateNotice()
+            return@WidgetSurface
         }
-        views.setTextViewText(R.id.widget_empty_view, context.getString(R.string.widget_empty))
-        views.setViewVisibility(R.id.widget_list_view, View.VISIBLE)
-        views.setViewVisibility(R.id.widget_empty_view, View.GONE)
-        views.setOnClickPendingIntent(R.id.widget_empty_view, openApp)
-
-        val snapshot = WidgetDataStore.loadSnapshot(context)
-        if (snapshot != null && snapshot.items.isNotEmpty()) {
-            val widthDp = appWidgetManager.getAppWidgetOptions(appWidgetId)
-                .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, DEFAULT_WIDTH_DP)
-                .takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
-            bindChips(context, views, appWidgetId, snapshot, widthDp)
-        } else {
-            views.setViewVisibility(R.id.widget_chip_row_1, View.GONE)
-            views.setViewVisibility(R.id.widget_chip_row_2, View.GONE)
+        Column(GlanceModifier.fillMaxSize()) {
+            if (size.height >= 200.dp) {
+                Header(snapshot?.totalCount ?: 0)
+                Spacer(GlanceModifier.height(10.dp))
+            }
+            if (snapshot == null || snapshot.items.isEmpty()) {
+                EmptyNotice()
+                return@Column
+            }
+            // A stale filter (its notes were deleted) falls back to All.
+            val active = filter?.takeIf { icon -> snapshot.categories.any { it.icon == icon } }
+            if (snapshot.categories.size > 1 && size.height >= 150.dp) {
+                Chips(snapshot, active, size)
+                Spacer(GlanceModifier.height(8.dp))
+            }
+            val notes = snapshot.sorted.filter { active == null || it.icon == active }
+            LazyColumn(GlanceModifier.fillMaxSize()) {
+                items(notes, itemId = { it.id.hashCode().toLong() }) { item ->
+                    Column(GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                        NoteRow(item)
+                    }
+                }
+            }
         }
-
-        views.setEmptyView(R.id.widget_list_view, R.id.widget_empty_view)
-        views.setPendingIntentTemplate(R.id.widget_list_view, copyTemplate(context, appWidgetId))
-        bindItems(context, views, appWidgetId)
-        return views
     }
+}
 
-    private fun bindChips(
-        context: Context,
-        views: RemoteViews,
-        appWidgetId: Int,
-        snapshot: WidgetSnapshot,
-        widthDp: Int,
+@Composable
+private fun Header(count: Int) {
+    val context = LocalContext.current
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            ImageProvider(R.drawable.clue_logo),
+            contentDescription = context.getString(R.string.widget_open),
+            modifier = GlanceModifier.height(26.dp).width(72.dp)
+                .clickable(actionStartActivity(WidgetDataStore.openIntent(context))),
+        )
+        Spacer(GlanceModifier.width(8.dp))
+        Text(
+            if (count == 1) "1 note" else "$count notes",
+            style = TextStyle(color = WidgetColors.secondary, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+            modifier = GlanceModifier.defaultWeight(),
+            maxLines = 1,
+        )
+        Box(
+            GlanceModifier.size(36.dp)
+                .background(ImageProvider(R.drawable.widget_plus_bg))
+                .clickable(actionStartActivity(WidgetDataStore.createIntent(context))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(ImageProvider(R.drawable.widget_ic_plus), contentDescription = "New note", modifier = GlanceModifier.size(20.dp))
+        }
+    }
+}
+
+/** "All" first, then the most used categories that fit on one line. */
+@Composable
+private fun Chips(snapshot: WidgetSnapshot, active: String?, size: DpSize) {
+    val available = size.width.value - 24f - ALL_CHIP_WIDTH
+    val fitting = (available / (CHIP_WIDTH + CHIP_GAP)).toInt().coerceAtLeast(0)
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Chip(label = "All ${snapshot.totalCount}", icon = null, selected = active == null, value = "")
+        for (category in snapshot.categories.take(fitting)) {
+            Spacer(GlanceModifier.width(CHIP_GAP.dp))
+            Chip(label = category.count.toString(), icon = category.icon, selected = active == category.icon, value = category.icon)
+        }
+    }
+}
+
+private const val ALL_CHIP_WIDTH = 62f
+private const val CHIP_WIDTH = 54f
+private const val CHIP_GAP = 6f
+
+@Composable
+private fun Chip(label: String, icon: String?, selected: Boolean, value: String) {
+    val color = if (selected) WidgetColors.onAccent else WidgetColors.chipText
+    Row(
+        GlanceModifier.height(32.dp)
+            .background(ImageProvider(if (selected) R.drawable.widget_chip_selected else R.drawable.widget_chip_idle))
+            .padding(horizontal = 11.dp)
+            .clickable(actionRunCallback<FilterAction>(actionParametersOf(FilterAction.filterParam to value))),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val activeFilter = WidgetDataStore.activeFilter(context, snapshot)
-        val (firstRow, secondRow) = chipRows(
-            categories = WidgetDataStore.chipCategories(
-                snapshot,
-                WidgetDataStore.preferredChips(context, appWidgetId),
-            ),
-            selected = snapshot.categories.firstOrNull { it.icon == activeFilter },
-            contentWidthDp = widthDp - WIDGET_PADDING_DP * 2,
-        )
-
-        views.removeAllViews(R.id.widget_chip_row_1)
-        views.addView(
-            R.id.widget_chip_row_1,
-            chipView(context, appWidgetId, icon = null, count = snapshot.items.size, activeFilter),
-        )
-        firstRow.forEach {
-            views.addView(R.id.widget_chip_row_1, chipView(context, appWidgetId, it.icon, it.count, activeFilter))
+        if (icon != null) {
+            TintedIcon(com.forgottenthings.forgotten_things.ui.ClueIcons.item(icon), 16, color, WidgetDataStore.displayName(icon))
+            Spacer(GlanceModifier.width(5.dp))
         }
-        views.setViewVisibility(R.id.widget_chip_row_1, View.VISIBLE)
-
-        views.removeAllViews(R.id.widget_chip_row_2)
-        secondRow.forEach {
-            views.addView(R.id.widget_chip_row_2, chipView(context, appWidgetId, it.icon, it.count, activeFilter))
-        }
-        views.setViewVisibility(
-            R.id.widget_chip_row_2,
-            if (secondRow.isEmpty()) View.GONE else View.VISIBLE,
-        )
+        Text(label, style = TextStyle(color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
     }
+}
 
-    /**
-     * One row when everything fits beside "All", otherwise two. [selected] replaces the
-     * last visible chip when it would otherwise be cut off.
-     */
-    private fun chipRows(
-        categories: List<WidgetCategory>,
-        selected: WidgetCategory?,
-        contentWidthDp: Int,
-    ): Pair<List<WidgetCategory>, List<WidgetCategory>> {
-        val slot = CHIP_WIDTH_DP + CHIP_GAP_DP
-        val besideAll = maxOf(0, (contentWidthDp - ALL_CHIP_WIDTH_DP - CHIP_GAP_DP) / slot)
-        val fullRow = maxOf(1, contentWidthDp / slot)
-        val limit = if (categories.size <= besideAll) besideAll else besideAll + fullRow
-
-        val visible = categories.take(limit).toMutableList()
-        if (selected != null && selected !in visible) {
-            if (visible.size < limit) {
-                visible.add(selected)
-            } else if (visible.isNotEmpty()) {
-                visible[visible.lastIndex] = selected
+@Composable
+private fun NoteRow(item: WidgetItem) {
+    val context = LocalContext.current
+    Row(
+        GlanceModifier.fillMaxWidth()
+            .background(ImageProvider(R.drawable.widget_item_bg))
+            .padding(start = 10.dp, end = 12.dp, top = 9.dp, bottom = 9.dp)
+            .clickable(actionStartActivity(WidgetDataStore.copyIntent(context, item.id))),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(item.icon, 34)
+        Spacer(GlanceModifier.width(10.dp))
+        Column(GlanceModifier.defaultWeight()) {
+            if (item.hasTitle) {
+                Text(
+                    item.displayTitle,
+                    style = TextStyle(color = WidgetColors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                )
             }
-        }
-        return visible.take(besideAll) to visible.drop(besideAll)
-    }
-
-    private fun chipView(
-        context: Context,
-        appWidgetId: Int,
-        icon: String?,
-        count: Int,
-        activeFilter: String?,
-    ): RemoteViews {
-        val isSelected = activeFilter == icon
-        val chip = RemoteViews(
-            context.packageName,
-            if (isSelected) R.layout.widget_chip_selected else R.layout.widget_chip,
-        )
-        if (icon == null) {
-            chip.setTextViewText(R.id.chip_label, context.getString(R.string.widget_chip_all, count))
-            chip.setContentDescription(
-                R.id.chip_root,
-                context.getString(R.string.widget_chip_all_description, count),
-            )
-        } else {
-            chip.setTextViewText(R.id.chip_label, count.toString())
-            WidgetDataStore.decodeBitmap(WidgetDataStore.iconFile(context, icon), maxPx = 48)?.let {
-                chip.setImageViewBitmap(R.id.chip_icon, it)
-                chip.setViewVisibility(R.id.chip_icon, View.VISIBLE)
-            }
-            chip.setContentDescription(
-                R.id.chip_root,
-                context.getString(
-                    R.string.widget_chip_description,
-                    count,
-                    WidgetDataStore.displayName(icon),
-                ),
+            Text(
+                item.copyText,
+                style = TextStyle(color = WidgetColors.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
             )
         }
-
-        val filterIntent = Intent(context, ForgottenThingsWidgetProvider::class.java).apply {
-            action = ACTION_FILTER
-            data = Uri.parse("clue-widget://filter/$appWidgetId/${Uri.encode(icon.orEmpty())}")
-            putExtra(EXTRA_FILTER_ICON, icon.orEmpty())
-        }
-        chip.setOnClickPendingIntent(
-            R.id.chip_root,
-            PendingIntent.getBroadcast(context, 0, filterIntent, immutableFlags()),
-        )
-        return chip
-    }
-
-    private fun bindItems(context: Context, views: RemoteViews, appWidgetId: Int) {
-        val serviceIntent = Intent(context, ForgottenThingsWidgetService::class.java).apply {
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            data = Uri.parse("clue-widget://list/$appWidgetId")
-        }
-        @Suppress("DEPRECATION")
-        views.setRemoteAdapter(R.id.widget_list_view, serviceIntent)
-    }
-
-    private fun copyTemplate(context: Context, appWidgetId: Int): PendingIntent {
-        // Leave data unset so each row's fill-in URI can supply the item id.
-        val intent = Intent(context, WidgetCopyActivity::class.java).apply {
-            action = ACTION_COPY
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_NO_ANIMATION or
-                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-        }
-        return PendingIntent.getActivity(context, 10_000 + appWidgetId, intent, mutableFlags())
-    }
-
-    private fun immutableFlags(): Int {
-        var flags = PendingIntent.FLAG_UPDATE_CURRENT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            flags = flags or PendingIntent.FLAG_IMMUTABLE
-        }
-        return flags
-    }
-
-    private fun mutableFlags(): Int {
-        var flags = PendingIntent.FLAG_UPDATE_CURRENT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            flags = flags or PendingIntent.FLAG_MUTABLE
-        }
-        return flags
+        Spacer(GlanceModifier.width(8.dp))
+        TintedIcon(R.drawable.ic_line_copy, 18, WidgetColors.secondary, context.getString(R.string.widget_copy))
     }
 }
