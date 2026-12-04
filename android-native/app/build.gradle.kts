@@ -44,8 +44,8 @@ android {
         applicationId = "com.forgottenthings.forgotten_things"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
-        versionName = "0.8.1"
+        versionCode = 20
+        versionName = "0.8.2"
     }
 
     signingConfigs {
