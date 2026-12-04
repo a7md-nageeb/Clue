@@ -92,6 +92,10 @@ import com.forgottenthings.clue.core.CategoryCount
 import com.forgottenthings.clue.core.Item
 import com.forgottenthings.clue.core.categoryCounts
 import com.forgottenthings.clue.core.notePage
+import com.forgottenthings.clue.core.FuzzySearch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import com.forgottenthings.forgotten_things.ClueApp
 import com.forgottenthings.forgotten_things.R
 import com.forgottenthings.forgotten_things.items.SwipeAction
@@ -161,8 +165,10 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
         .collectAsState(initial = emptyList<CategoryCount>())
     val totalCount = counts.sumOf { it.count }
     val hasTags = totalCount > 0
-    val category = selectedCategory?.takeIf { c -> counts.any { it.category == c } }
     val term = search.trim()
+    // A search always looks through every note, so the chips show All while
+    // there is text in the search bar.
+    val category = selectedCategory?.takeIf { c -> term.isEmpty() && counts.any { it.category == c } }
     val pageKey = Triple(userId, term, category)
     LaunchedEffect(pageKey) { limit = PAGE_SIZE }
 
@@ -170,11 +176,17 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
     // carry notes across an account change.
     var shown by remember(userId) { mutableStateOf<List<Item>?>(null) }
     var shownKey by remember(userId) { mutableStateOf(pageKey) }
-    LaunchedEffect(pageKey, limit) {
-        app.store.observe { it.notePage(userId, term, category, limit + 1) }.collect {
-            shown = it
-            shownKey = pageKey
-        }
+    // Searching reads every active note and ranks them with FuzzySearch;
+    // the list still shows them a page at a time.
+    val fetch = if (term.isEmpty()) limit + 1 else Int.MAX_VALUE
+    LaunchedEffect(pageKey, fetch) {
+        app.store.observe { it.notePage(userId, category = category, limit = fetch) }
+            .map { FuzzySearch.filter(it, term) }
+            .flowOn(Dispatchers.Default)
+            .collect {
+                shown = it
+                shownKey = pageKey
+            }
     }
     val page = shown
     val hasMore = (page?.size ?: 0) > limit
@@ -315,7 +327,14 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
                 }
             },
             tagsRow = {
-                TagsRow(counts, totalCount, category, onSelect = { selectedCategory = it })
+                TagsRow(counts, totalCount, category, onSelect = {
+                    // Picking a chip while searching ends the search, so the chip shows its notes.
+                    if (term.isNotEmpty()) {
+                        search = ""
+                        focusManager.clearFocus()
+                    }
+                    selectedCategory = it
+                })
             },
         )
 

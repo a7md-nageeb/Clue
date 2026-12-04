@@ -18,8 +18,12 @@ struct HomeView: View {
     private var dark: Bool { scheme == .dark }
     private var totalCount: Int { counts.reduce(0) { $0 + $1.count } }
     private var hasTags: Bool { totalCount > 0 }
+    private var searchTerm: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// The chip filter. A search always looks through every note, so the
+    /// chips show All while there is text in the search bar.
     private var activeCategory: String? {
-        counts.contains { $0.category == selectedCategory } ? selectedCategory : nil
+        guard searchTerm.isEmpty else { return nil }
+        return counts.contains { $0.category == selectedCategory } ? selectedCategory : nil
     }
 
     var body: some View {
@@ -102,7 +106,7 @@ struct HomeView: View {
                     .ignoresSafeArea(.container, edges: .bottom)
             }
         }
-        .task(id: QueryKey(userId: model.userId, search: search.trimmingCharacters(in: .whitespacesAndNewlines), category: activeCategory)) {
+        .task(id: QueryKey(userId: model.userId, search: searchTerm, category: activeCategory)) {
             openSwipeId = nil
             pageKey += 1
             await observeNotes()
@@ -181,6 +185,7 @@ struct HomeView: View {
     private var tagsRow: some View {
         HStack(spacing: 0) {
             TagChip(isActive: activeCategory == nil, dark: dark) {
+                clearSearchForChip()
                 selectedCategory = nil
             } label: { active in
                 HStack(spacing: 4) {
@@ -200,6 +205,7 @@ struct HomeView: View {
                 .padding(.horizontal, 12)
 
             TagScroller(counts: counts, selected: activeCategory, dark: dark) { category in
+                clearSearchForChip()
                 selectedCategory = activeCategory == category ? nil : category
             }
         }
@@ -302,13 +308,14 @@ struct HomeView: View {
 
     private func observeNotes() async {
         let userId = model.userId
-        let term = search
+        let term = searchTerm
         let category = activeCategory
         do {
             for try await page in model.store.observe({ db in
-                try Item.notePage(userId: userId, search: term, category: category, limit: 500).fetchAll(db)
+                // Searching reads every active note and ranks them with FuzzySearch.
+                try Item.notePage(userId: userId, category: category, limit: term.isEmpty ? 500 : 100_000).fetchAll(db)
             }) {
-                notes = page
+                notes = FuzzySearch.filter(page, query: term)
             }
         } catch {}
     }
@@ -320,6 +327,13 @@ struct HomeView: View {
                 counts = value
             }
         } catch {}
+    }
+
+    /// Picking a chip while searching ends the search, so the chip shows its notes.
+    private func clearSearchForChip() {
+        guard !searchTerm.isEmpty else { return }
+        search = ""
+        searchFocused = false
     }
 
     private func copy(_ note: Item) {
