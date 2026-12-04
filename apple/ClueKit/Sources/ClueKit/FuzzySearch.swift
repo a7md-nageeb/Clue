@@ -6,7 +6,7 @@ import Foundation
 ///
 /// Every word of the query has to match somewhere. A word matches, best
 /// first, as the start of a word, anywhere inside the text, the start of a
-/// word with a typo (one for 4–7 letters, two from 8), or its letters in
+/// word with a typo after its first letter (one for 4–7 letters, two from 8), or its letters in
 /// order close together ("wfpss" finds "wifi pass"). Case and accents are
 /// ignored. Better matches come first; equal ones keep the list's order.
 public enum FuzzySearch {
@@ -56,8 +56,9 @@ public enum FuzzySearch {
         let allowed = word.count >= 8 ? 2 : word.count >= 4 ? 1 : 0
         if allowed > 0 {
             var best = Int.max
-            // Against the start of each word, a little shorter or longer than the query.
-            for start in text.indices where isWordStart(text, start) {
+            // Against the start of each word with the same first letter, a little
+            // shorter or longer than the query.
+            for start in text.indices where text[start] == word[0] && isWordStart(text, start) {
                 for length in max(1, word.count - allowed)...(word.count + allowed) where start + length <= text.count {
                     best = min(best, editDistance(word, Array(text[start..<(start + length)])))
                 }

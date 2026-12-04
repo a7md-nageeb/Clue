@@ -66,7 +66,7 @@ struct NoteScreen: View {
         .background((dark ? Palette.darkSurface : Palette.lightBackground).ignoresSafeArea())
         .hiddenNavigationBar()
         .sheet(isPresented: $showingIconPicker) {
-            IconPickerSheet { icon = $0 }
+            IconPickerSheet(noteTitle: title, noteContent: content) { icon = $0 }
         }
         .sheet(isPresented: $showingTextSize) {
             TextSizeSheet(index: Binding(get: { sizeIndex }, set: { textSizeIndex = $0 }))
@@ -331,6 +331,9 @@ struct NoteScreen: View {
 // MARK: Icon picker (IconPickerSheet in edit_item_screen.dart)
 
 struct IconPickerSheet: View {
+    /// The note being edited, for the Suggested tab.
+    var noteTitle = ""
+    var noteContent = ""
     var onSelect: (String) -> Void
 
     @Environment(AppModel.self) private var model
@@ -339,12 +342,17 @@ struct IconPickerSheet: View {
     @State private var search = ""
     @State private var selectedTab: String?
     @State private var recent: [String] = []
+    @State private var suggested: [String] = []
 
+    private static let suggestedTab = "Suggested"
     private static let recentTab = "Recently Used"
     private var dark: Bool { scheme == .dark }
 
+    /// Suggested (icons matching the note's words) opens first when there are any.
     private var tabs: [String] {
-        (recent.isEmpty ? [] : [Self.recentTab]) + IconCatalog.categories.map(\.name)
+        (suggested.isEmpty ? [] : [Self.suggestedTab])
+            + (recent.isEmpty ? [] : [Self.recentTab])
+            + IconCatalog.categories.map(\.name)
     }
 
     private var activeTab: String {
@@ -353,7 +361,11 @@ struct IconPickerSheet: View {
     }
 
     private func icons(for tab: String) -> [String] {
-        tab == Self.recentTab ? recent : IconCatalog.categories.first { $0.name == tab }?.icons ?? []
+        switch tab {
+        case Self.suggestedTab: suggested
+        case Self.recentTab: recent
+        default: IconCatalog.categories.first { $0.name == tab }?.icons ?? []
+        }
     }
 
     var body: some View {
@@ -389,7 +401,8 @@ struct IconPickerSheet: View {
                 grid(icons(for: activeTab)).padding(.top, 16)
                 #endif
             } else {
-                let results = IconCatalog.all.filter { $0.lowercased().contains(query) }
+                // Names, tags and typos, best match first (IconSearch).
+                let results = IconSearch.search(query).filter(IconCatalog.allSet.contains)
                 Group {
                     if results.isEmpty {
                         Text("No icons match your search").frame(maxHeight: .infinity)
@@ -410,7 +423,11 @@ struct IconPickerSheet: View {
         .presentationDetents([.fraction(0.8)])
         .presentationCornerRadius(28)
         .presentationDragIndicator(.hidden)
-        .task { await loadRecent() }
+        .task {
+            suggested = IconSearch.suggestions(title: noteTitle, content: noteContent)
+                .filter(IconCatalog.allSet.contains)
+            await loadRecent()
+        }
     }
 
     private var searchField: some View {

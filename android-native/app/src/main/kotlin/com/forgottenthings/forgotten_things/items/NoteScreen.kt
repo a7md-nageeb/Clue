@@ -57,6 +57,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.forgottenthings.clue.core.IconSearch
 import com.forgottenthings.clue.core.Item
 import com.forgottenthings.forgotten_things.R
 import com.forgottenthings.forgotten_things.ui.BoxShadow
@@ -135,6 +136,8 @@ fun NoteScreen(
 
     fun pickIcon() {
         val recent = mutableListOf<String>()
+        // Read when the picker opens: the Suggested tab matches the note as written so far.
+        val suggested = IconSearch.suggestions(if (showTitle) title else "", content)
         notes.ui.showSheet(SheetRequest(scrim = IconPickerScrim) { dismiss ->
             val icons by remember {
                 notes.app.store.observe { db ->
@@ -145,7 +148,7 @@ fun NoteScreen(
                     ) { it.string("icon") }
                 }
             }.collectAsState(initial = recent)
-            IconPicker(icons, onPick = { icon = it; dismiss() }, onClose = dismiss)
+            IconPicker(icons, suggested, onPick = { icon = it; dismiss() }, onClose = dismiss)
         })
     }
 

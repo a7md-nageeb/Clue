@@ -62,26 +62,37 @@ import com.forgottenthings.forgotten_things.ui.glassCard
 import com.forgottenthings.forgotten_things.ui.nunito
 import com.forgottenthings.forgotten_things.ui.tap
 import com.forgottenthings.forgotten_things.ui.white
+import com.forgottenthings.clue.core.IconSearch
 import kotlinx.coroutines.launch
 
+private const val SUGGESTED = "Suggested"
 private const val RECENT = "Recently Used"
 val IconPickerScrim = Color(0x1F1A1A1A)
 
 @Composable
-fun IconPicker(recent: List<String>, onPick: (String) -> Unit, onClose: () -> Unit) {
+fun IconPicker(recent: List<String>, suggested: List<String>, onPick: (String) -> Unit, onClose: () -> Unit) {
     val dark = Clue.dark
     val scope = rememberCoroutineScope()
     val height = LocalConfiguration.current.screenHeightDp.dp * 0.8f
     val bottom = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
     var query by remember { mutableStateOf("") }
     val recentIcons = remember(recent) { recent.filter { it in IconCatalog.allSet }.distinct() }
-    val tabs = remember(recentIcons) { (if (recentIcons.isNotEmpty()) listOf(RECENT) else emptyList()) + IconCatalog.categories.map { it.first } }
-    val pages = remember(recentIcons) { (if (recentIcons.isNotEmpty()) listOf(recentIcons) else emptyList()) + IconCatalog.categories.map { it.second } }
+    val suggestedIcons = remember(suggested) { suggested.filter { it in IconCatalog.allSet } }
+    // Suggested (icons matching the note's words) opens first when there are any.
+    val tabs = remember(recentIcons, suggestedIcons) {
+        (if (suggestedIcons.isNotEmpty()) listOf(SUGGESTED) else emptyList()) +
+            (if (recentIcons.isNotEmpty()) listOf(RECENT) else emptyList()) + IconCatalog.categories.map { it.first }
+    }
+    val pages = remember(recentIcons, suggestedIcons) {
+        (if (suggestedIcons.isNotEmpty()) listOf(suggestedIcons) else emptyList()) +
+            (if (recentIcons.isNotEmpty()) listOf(recentIcons) else emptyList()) + IconCatalog.categories.map { it.second }
+    }
     val pager = rememberPagerState { tabs.size }
     val tabList = rememberLazyListState()
     LaunchedEffect(pager.currentPage) { tabList.animateScrollToItem(maxOf(0, pager.currentPage - 1)) }
     val term = query.trim().lowercase()
-    val results = remember(term) { if (term.isEmpty()) emptyList() else IconCatalog.all.filter { it.lowercase().contains(term) } }
+    // Names, tags and typos, best match first (IconSearch).
+    val results = remember(term) { if (term.isEmpty()) emptyList() else IconSearch.search(term).filter { it in IconCatalog.allSet } }
 
     Column(
         Modifier

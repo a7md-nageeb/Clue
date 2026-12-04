@@ -9,7 +9,7 @@ import java.text.Normalizer
  *
  * Every word of the query has to match somewhere. A word matches, best
  * first, as the start of a word, anywhere inside the text, the start of a
- * word with a typo (one for 4–7 letters, two from 8), or its letters in
+ * word with a typo after its first letter (one for 4–7 letters, two from 8), or its letters in
  * order close together ("wfpss" finds "wifi pass"). Case and accents are
  * ignored. Better matches come first; equal ones keep the list's order.
  */
@@ -54,9 +54,10 @@ object FuzzySearch {
         val allowed = if (word.length >= 8) 2 else if (word.length >= 4) 1 else 0
         if (allowed > 0) {
             var best = Int.MAX_VALUE
-            // Against the start of each word, a little shorter or longer than the query.
+            // Against the start of each word with the same first letter, a little
+            // shorter or longer than the query.
             for (start in text.indices) {
-                if (!isWordStart(text, start)) continue
+                if (text[start] != word[0] || !isWordStart(text, start)) continue
                 for (length in maxOf(1, word.length - allowed)..(word.length + allowed)) {
                     if (start + length > text.length) break
                     best = minOf(best, editDistance(word, text.substring(start, start + length)))
