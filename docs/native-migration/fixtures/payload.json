@@ -1,5 +1,5 @@
 {
-  "description": "What the client sends to sync_item(p_item, p_expected_revision) for a pending local note. A note is a deletion when sync_status is pending_delete or deleted_at is set. Compare timestamps as instants; the exact ISO-8601 spelling may differ by platform as long as it carries an offset.",
+  "description": "What the client sends to sync_item(p_item, p_expected_revision) for a pending local note. A note is a deletion when sync_status is pending_delete or deleted_at is set. Compare timestamps as instants; the exact ISO-8601 spelling may differ by platform as long as it carries an offset. Live saves from a client that stores icon colors include icon_color (null for grey). The Flutter app has no color column and omits the key, so a Flutter save does not clear a color already on the server.",
   "defaults": "local defaults from download.json",
   "cases": [
     {

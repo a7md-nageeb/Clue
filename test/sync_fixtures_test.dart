@@ -229,7 +229,20 @@ void main() {
         final sent = isItemDeletion(item)
             ? itemDeletionPayload(item)
             : itemSyncPayload(item);
-        expect(_normalizePayload(sent), _normalizePayload(c['p_item'] as Map));
+        final expected = Map<String, dynamic>.from(c['p_item'] as Map);
+        // Native clients send icon_color on every live save. Flutter has no
+        // color column, so a live save omits the key and sync_item keeps a
+        // color a native client already stored. Sending null would clear it.
+        if (expected.containsKey('icon_color')) {
+          expect(
+            expected['icon_color'],
+            isNull,
+            reason: 'Flutter cannot send a stored icon color',
+          );
+          expected.remove('icon_color');
+          expect(sent.containsKey('icon_color'), isFalse);
+        }
+        expect(_normalizePayload(sent), _normalizePayload(expected));
         expect(item.serverRevision, c['p_expected_revision']);
       });
     }
