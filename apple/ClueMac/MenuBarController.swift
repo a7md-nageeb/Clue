@@ -18,12 +18,6 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     /// What's typed in the search field, cleared each time the menu closes.
     private var query = ""
-    /// Quit Clue. Its ⌘Q is drawn in the title, lined up with the group
-    /// counts, because a real key equivalent adds a column to every row and
-    /// pushes the counts away from the submenu arrows.
-    private var quitItem: NSMenuItem?
-    /// Where the group counts (and ⌘Q) right-align, from the title's start.
-    private var countColumn: CGFloat = 175
     private let searchField = NSSearchField()
     private lazy var searchItem: NSMenuItem = makeSearchItem()
     /// How many clues Recent shows.
@@ -97,7 +91,6 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         } else {
             searchItem.menu?.removeItem(searchItem)
             menu.addItem(searchItem)
-            menu.addItem(.separator())
             refreshNotes(in: menu)
         }
 
@@ -111,17 +104,21 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         let open = NSMenuItem(title: "Open Clue", action: #selector(openMainWindow), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
+        // Drawn by us so ⌘Q lines up with the group rows' chevrons; AppKit
+        // would put it in a column of its own, far from them.
         let quit = NSMenuItem(title: "Quit Clue", action: #selector(quitApp), keyEquivalent: "")
         quit.target = self
+        let quitRow = MenuBarLabelRowView(icon: nil, title: "Quit Clue", detail: "⌘Q", hasChevron: false)
+        quitRow.onClick = { NSApp.terminate(nil) }
+        quit.view = quitRow
         menu.addItem(quit)
-        quitItem = quit
-        updateQuitTitle()
         // The real ⌘Q, hidden so it takes no width.
         let quitKey = NSMenuItem(title: "Quit Clue", action: #selector(quitApp), keyEquivalent: "q")
         quitKey.target = self
         quitKey.isHidden = true
         quitKey.allowsKeyEquivalentWhenHidden = true
         menu.addItem(quitKey)
+        updateRowWidths(in: menu)
 
         statusItem?.menu?.cancelTracking()
         statusItem?.menu = menu
@@ -175,8 +172,8 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     private func refreshNotes(in menu: NSMenu) {
         guard menu.items.contains(searchItem) else { return }
         for item in menu.items where item.tag == Self.noteTag { menu.removeItem(item) }
-        let firstSeparator = menu.items.firstIndex { $0.isSeparatorItem } ?? menu.numberOfItems
-        var index = firstSeparator + 1
+        // The clue rows start right under the search field.
+        var index = menu.index(of: searchItem) + 1
 
         func add(_ item: NSMenuItem) {
             item.tag = Self.noteTag
@@ -224,15 +221,18 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
             groups[note.category, default: []].append(note)
         }
         add(.sectionHeader(title: "All clues"))
-        // Every group's count lines up on the right, just past the longest name.
-        let names = order.map { IconSearch.name(ofId: $0) }
-        countColumn = (names.map { ($0 as NSString).size(withAttributes: [.font: Self.groupFont]).width }.max() ?? 0)
-            + Self.groupIconWidth + 40
-        updateQuitTitle()
-        for (category, name) in zip(order, names) {
+        // Each group is drawn by us: its icon, the names of the clues in it
+        // (the icon's own name, like "Retro TV", means little to the user),
+        // then its count 6 pt from the chevron. Hovering opens its clues to
+        // the side, as usual.
+        for category in order {
             let notes = groups[category] ?? []
-            let group = NSMenuItem(title: name, action: nil, keyEquivalent: "")
-            group.attributedTitle = groupTitle(name, icon: category, count: notes.count, countColumn: countColumn)
+            let names = notes.map { displayTitle(for: $0.title, content: $0.content) }.joined(separator: ", ")
+            let group = NSMenuItem(title: names, action: nil, keyEquivalent: "")
+            group.view = MenuBarLabelRowView(
+                icon: icon(for: category), title: names, titleColor: .secondaryLabelColor,
+                detail: "\(notes.count)", hasChevron: true
+            )
             let submenu = NSMenu()
             for note in notes {
                 let item = row(for: note)
@@ -246,60 +246,6 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     }
 
     private static let submenuWidth: CGFloat = 260
-    private static let groupFont = NSFont.menuFont(ofSize: 0)
-    /// The icon and the gap after it.
-    private static let groupIconWidth: CGFloat = 16 + 8
-
-    /// A group row: its icon in the text color, the name lighter so the icon
-    /// leads, and the count as a plain light grey number on the right.
-    private func groupTitle(_ name: String, icon category: String, count: Int, countColumn: CGFloat) -> NSAttributedString {
-        let title = NSMutableAttributedString()
-        if let icon = icon(for: category) {
-            // The gap after the icon is part of the image: kern on an
-            // attachment is ignored.
-            let attachment = NSTextAttachment()
-            attachment.image = Self.tinted(icon, .labelColor, trailing: Self.groupIconWidth - 16)
-            attachment.bounds = CGRect(x: 0, y: -3, width: Self.groupIconWidth, height: 16)
-            title.append(NSAttributedString(attachment: attachment))
-        }
-        title.append(NSAttributedString(string: name, attributes: [
-            .font: Self.groupFont, .foregroundColor: NSColor.secondaryLabelColor,
-        ]))
-        title.append(NSAttributedString(string: "\t\(count)", attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: Self.groupFont.pointSize - 1, weight: .regular),
-            .foregroundColor: NSColor.tertiaryLabelColor,
-        ]))
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.tabStops = [NSTextTab(textAlignment: .right, location: countColumn)]
-        title.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: title.length))
-        return title
-    }
-
-    /// `image` drawn in `color`, following light and dark mode as it draws.
-    /// `trailing` adds clear space after the image.
-    private static func tinted(_ image: NSImage, _ color: NSColor, trailing: CGFloat = 0) -> NSImage {
-        let size = NSSize(width: 16 + trailing, height: 16)
-        return NSImage(size: size, flipped: false) { _ in
-            let rect = NSRect(x: 0, y: 0, width: 16, height: 16)
-            image.draw(in: rect)
-            color.set()
-            rect.fill(using: .sourceAtop)
-            return true
-        }
-    }
-
-    private func updateQuitTitle() {
-        guard let quitItem else { return }
-        let title = NSMutableAttributedString(string: "Quit Clue", attributes: [.font: Self.groupFont])
-        title.append(NSAttributedString(string: "\t⌘Q", attributes: [
-            .font: Self.groupFont, .foregroundColor: NSColor.tertiaryLabelColor,
-        ]))
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.tabStops = [NSTextTab(textAlignment: .right, location: countColumn)]
-        title.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: title.length))
-        quitItem.attributedTitle = title
-    }
-
     /// When a clue was last copied from the menu or edited, whichever is later.
     private func lastUsed(_ note: Item) -> Date {
         max(lastCopied[note.id] ?? .distantPast, note.updatedAt)
@@ -307,7 +253,10 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     private func updateRowWidths(in menu: NSMenu) {
         let width = max(menu.size.width, 240)
-        for case let row as MenuBarItemRowView in menu.items.compactMap(\.view) { row.updateWidth(width) }
+        for view in menu.items.compactMap(\.view) {
+            (view as? MenuBarItemRowView)?.updateWidth(width)
+            (view as? MenuBarLabelRowView)?.updateWidth(width)
+        }
     }
 
     private func row(for note: Item) -> NSMenuItem {

@@ -9,7 +9,27 @@ private final class NonInteractiveLabel: NSTextField {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
+/// The native menu row's measurements, so our rows match "Open Clue".
+enum MenuRowMetrics {
+  static let height: CGFloat = 24
+  /// Where AppKit starts a title, and where the right-hand items end.
+  static let inset: CGFloat = 16
+  /// The highlight: a rounded bar 5 pt in from the menu's sides.
+  static let highlightInset: CGFloat = 5
+  static let highlightRadius: CGFloat = 6
+
+  static func drawHighlight(in bounds: NSRect) {
+    NSColor.controlAccentColor.setFill()
+    NSBezierPath(
+      roundedRect: bounds.insetBy(dx: highlightInset, dy: 0),
+      xRadius: highlightRadius, yRadius: highlightRadius
+    ).fill()
+  }
+}
+
 final class MenuBarItemRowView: NSView {
+  static let titleInset = MenuRowMetrics.inset
+
   var onActivate: (() -> Void)?
 
   private let content: String
@@ -24,8 +44,9 @@ final class MenuBarItemRowView: NSView {
   init(icon: NSImage?, tint: NSColor = .labelColor, title: String, content: String) {
     self.content = content
     self.tint = tint
-    super.init(frame: NSRect(x: 0, y: 0, width: 240, height: 22))
-    wantsLayer = true
+    super.init(frame: NSRect(x: 0, y: 0, width: 240, height: MenuRowMetrics.height))
+    // AppKit widens the row to the menu, so every row's right edge matches.
+    autoresizingMask = [.width]
     setupViews(icon: icon, title: title)
     updateAppearance(highlighted: false)
   }
@@ -58,16 +79,19 @@ final class MenuBarItemRowView: NSView {
     addSubview(copyIconView)
 
     NSLayoutConstraint.activate([
-      iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+      // The same grid as the menu's own rows (the "All clues" groups and
+      // the section labels): icon at the title inset, 8 pt gap, then text.
+      iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.titleInset),
       iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
       iconView.widthAnchor.constraint(equalToConstant: 16),
       iconView.heightAnchor.constraint(equalToConstant: 16),
 
-      titleField.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 6),
+      titleField.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 8),
       titleField.centerYAnchor.constraint(equalTo: centerYAnchor),
       titleField.trailingAnchor.constraint(lessThanOrEqualTo: copyIconView.leadingAnchor, constant: -8),
 
-      copyIconView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+      // Ends where the chevrons and ⌘Q end.
+      copyIconView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -MenuRowMetrics.inset),
       copyIconView.centerYAnchor.constraint(equalTo: centerYAnchor),
       copyIconView.widthAnchor.constraint(equalToConstant: 14),
       copyIconView.heightAnchor.constraint(equalToConstant: 14),
@@ -127,7 +151,7 @@ final class MenuBarItemRowView: NSView {
   func updateWidth(_ width: CGFloat) {
     let targetWidth = max(width, 200)
     if abs(frame.width - targetWidth) > 0.5 {
-      setFrameSize(NSSize(width: targetWidth, height: 22))
+      setFrameSize(NSSize(width: targetWidth, height: MenuRowMetrics.height))
     }
   }
 
@@ -137,14 +161,20 @@ final class MenuBarItemRowView: NSView {
     enclosingMenuItem?.menu?.cancelTracking()
   }
 
+  private var isHighlightedRow = false
+
+  override func draw(_ dirtyRect: NSRect) {
+    if isHighlightedRow { MenuRowMetrics.drawHighlight(in: bounds) }
+  }
+
   private func updateAppearance(highlighted: Bool) {
+    isHighlightedRow = highlighted
+    needsDisplay = true
     if highlighted {
-      layer?.backgroundColor = NSColor.controlAccentColor.cgColor
       titleField.textColor = .white
       iconView.contentTintColor = .white
       copyIconView.contentTintColor = NSColor.white.withAlphaComponent(0.85)
     } else {
-      layer?.backgroundColor = NSColor.clear.cgColor
       titleField.textColor = .labelColor
       iconView.contentTintColor = tint
       copyIconView.contentTintColor = .tertiaryLabelColor
