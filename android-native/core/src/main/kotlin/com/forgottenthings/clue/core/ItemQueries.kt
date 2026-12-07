@@ -6,9 +6,9 @@ package com.forgottenthings.clue.core
 
 private const val COLUMNS = "id, user_id, title, content, search_title, search_content, icon, is_pinned, " +
     "show_in_menu_bar, show_archived_in_menu_bar, created_at, updated_at, deleted_at, archived_at, " +
-    "server_revision, sync_status"
+    "server_revision, sync_status, icon_color"
 
-private const val PLACEHOLDERS = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
+private const val PLACEHOLDERS = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
 
 fun Row.toItem(): Item {
     val raw = string("sync_status")
@@ -18,6 +18,7 @@ fun Row.toItem(): Item {
         title = string("title"),
         content = string("content"),
         icon = stringOrNull("icon"),
+        iconColor = stringOrNull("icon_color"),
         isPinned = bool("is_pinned"),
         showInMenuBar = bool("show_in_menu_bar"),
         showArchivedInMenuBar = bool("show_archived_in_menu_bar"),
@@ -34,7 +35,7 @@ fun Row.toItem(): Item {
 private fun Item.values(): Array<Any?> = arrayOf(
     id, userId, title, content, title.lowercase(), content.lowercase(), icon, isPinned,
     showInMenuBar, showArchivedInMenuBar, createdAt, updatedAt, deletedAt, archivedAt,
-    serverRevision, syncStatus.raw,
+    serverRevision, syncStatus.raw, iconColor,
 )
 
 /** Inserts or fully replaces a note, nulls included. */
@@ -55,23 +56,37 @@ fun Db.allItems(): List<Item> = query("SELECT * FROM items") { it.toItem() }
 
 fun Db.deleteItem(id: String) = execute("DELETE FROM items WHERE id = ?", id)
 
-/** Home list: pinned first, then newest. `search` matches title or content, ignoring case. `category` matches [Item.category]. */
-fun Db.notePage(userId: String?, search: String = "", category: String? = null, limit: Int): List<Item> {
+/**
+ * Home list: pinned first, then in [sort] order (newest by default). `search`
+ * matches title or content, ignoring case. `category` matches [Item.category],
+ * `color` the icon color.
+ */
+fun Db.notePage(
+    userId: String?,
+    search: String = "",
+    category: String? = null,
+    color: IconColor? = null,
+    sort: NoteSort = NoteSort.Newest,
+    limit: Int,
+): List<Item> {
     val term = search.trim().lowercase()
+    // Notes saved under a name the icon pack has since renamed count too.
+    val categoryNames = category?.let(IconRenames::names).orEmpty()
     val filters = buildList {
         add("user_id IS ?"); add("deleted_at IS NULL AND archived_at IS NULL")
         if (term.isNotEmpty()) add("(instr(search_title, ?) > 0 OR instr(search_content, ?) > 0)")
-        if (category != null) add("coalesce(icon, 'note') = ?")
+        if (category != null) add("coalesce(icon, 'note') IN (${categoryNames.joinToString(", ") { "?" }})")
+        if (color != null) add(color.sqlFilter)
     }
     val args = buildList<Any?> {
         add(userId)
         if (term.isNotEmpty()) { add(term); add(term) }
-        if (category != null) add(category)
+        addAll(categoryNames)
         add(limit)
     }
     return query(
         "SELECT * FROM items WHERE ${filters.joinToString(" AND ")} " +
-            "ORDER BY is_pinned DESC, created_at DESC, id ASC LIMIT ?",
+            "ORDER BY is_pinned DESC, ${sort.orderSql}, id ASC LIMIT ?",
         *args.toTypedArray(),
     ) { it.toItem() }
 }
@@ -110,14 +125,35 @@ fun Db.pendingCount(userId: String): Int =
         it.long("n").toInt()
     } ?: 0
 
-data class CategoryCount(val category: String, val count: Int)
+data class CategoryCount(
+    val category: String,
+    val count: Int,
+    val color: IconColor = IconColor.Grey,
+    /** Notes of each color in the category. */
+    val colorCounts: Map<IconColor, Int> = emptyMap(),
+) {
+    /** The pill's count: all its notes, or only those in `color`. */
+    fun count(color: IconColor?): Int = if (color == null) count else colorCounts[color] ?: 0
+}
 
-/** Active note count per category, ordered by category name. */
-fun Db.categoryCounts(userId: String?): List<CategoryCount> = query(
-    "SELECT coalesce(icon, 'note') AS category, count(*) AS n FROM items " +
-        "WHERE deleted_at IS NULL AND archived_at IS NULL AND user_id IS ? GROUP BY category ORDER BY category",
-    userId,
-) { CategoryCount(it.string("category"), it.long("n").toInt()) }
+/**
+ * Active note count per category, ordered by category name, with the count
+ * per color. `color` is the color of the category's most recently edited note.
+ */
+fun Db.categoryCounts(userId: String?): List<CategoryCount> {
+    data class Group(val category: String, val color: IconColor, val n: Int, val latest: Long)
+    val groups = query(
+        "SELECT coalesce(icon, 'note') AS category, icon_color, count(*) AS n, max(updated_at) AS latest FROM items " +
+            "WHERE deleted_at IS NULL AND archived_at IS NULL AND user_id IS ? " +
+            "GROUP BY category, icon_color ORDER BY category",
+        userId,
+    ) { Group(it.string("category"), IconColor.fromStored(it.stringOrNull("icon_color")), it.long("n").toInt(), it.long("latest")) }
+    // A name the icon pack has since renamed joins the icon's pill.
+    return groups.groupBy { IconRenames.current(it.category) }.map { (category, rows) ->
+        val byColor = rows.groupBy { it.color }.mapValues { (_, r) -> r.sumOf { it.n } }
+        CategoryCount(category, rows.sumOf { it.n }, rows.maxBy { it.latest }.color, byColor)
+    }.sortedBy { it.category }
+}
 
 fun Db.cursor(userId: String): Long =
     queryOne("SELECT cursor FROM item_sync_checkpoints WHERE user_id = ?", userId) { it.long("cursor") } ?: 0
@@ -127,3 +163,19 @@ fun Db.setCursor(cursor: Long, userId: String) = execute(
         "ON CONFLICT (user_id) DO UPDATE SET cursor = excluded.cursor",
     userId, cursor,
 )
+
+/** How the home list is ordered. Pinned notes always come first. */
+enum class NoteSort(val key: String, val title: String, internal val orderSql: String) {
+    Newest("newest", "Newest first", "created_at DESC"),
+    Oldest("oldest", "Oldest first", "created_at ASC"),
+    LastEdited("lastEdited", "Last edited", "updated_at DESC, created_at DESC"),
+    // A–Z goes by the title, or the text when there's no title.
+    Alphabetical(
+        "alphabetical", "A–Z",
+        "CASE WHEN trim(search_title) <> '' THEN search_title ELSE search_content END COLLATE NOCASE ASC, created_at DESC",
+    );
+
+    companion object {
+        fun fromKey(key: String?): NoteSort = entries.firstOrNull { it.key == key } ?: Newest
+    }
+}

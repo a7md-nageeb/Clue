@@ -1,0 +1,6 @@
+# Copy to key.properties and fill in your existing release/upload key details.
+# A relative storeFile path is resolved from the android directory.
+storeFile=/absolute/path/to/clue-upload.jks
+storePassword=
+keyAlias=
+keyPassword=

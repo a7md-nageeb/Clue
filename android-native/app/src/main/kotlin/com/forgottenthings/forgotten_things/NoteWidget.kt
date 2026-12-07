@@ -71,7 +71,7 @@ private fun Note(item: WidgetItem) {
         GlanceModifier.fillMaxSize().clickable(actionStartActivity(WidgetDataStore.copyIntent(context, item.id))),
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            IconTile(item.icon, 40)
+            IconTile(item.icon, 40, item.color)
             Spacer(GlanceModifier.defaultWeight())
             if (item.isPinned) TintedIcon(R.drawable.ic_item_pin, 14, WidgetColors.secondary, "Pinned")
         }

@@ -2,6 +2,9 @@
 // with NoteScreen.swift's behaviour. `item == null` creates a note.
 package com.forgottenthings.forgotten_things.items
 
+import com.forgottenthings.forgotten_things.ui.cardSurface
+import com.forgottenthings.forgotten_things.ui.iconColor
+import com.forgottenthings.clue.core.IconColor
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -48,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -103,6 +108,7 @@ fun NoteScreen(
     initialTitle: String = "",
     initialContent: String = "",
     initialIcon: String? = null,
+    initialColor: IconColor = IconColor.Grey,
 ) {
     val dark = Clue.dark
     val isCreate = item == null
@@ -110,16 +116,32 @@ fun NoteScreen(
     var title by rememberSaveable { mutableStateOf(item?.title ?: initialTitle) }
     var content by rememberSaveable { mutableStateOf(item?.content ?: initialContent) }
     var icon by rememberSaveable { mutableStateOf(item?.icon ?: initialIcon) }
+    var color by rememberSaveable { mutableStateOf(item?.color ?: initialColor) }
+    // The color already saved on the device. Colors save as soon as they're
+    // picked, so a color change alone never needs Save.
+    var savedColor by rememberSaveable { mutableStateOf(item?.color ?: initialColor) }
+    // Shows the color at once and, for a saved clue, saves it straight away
+    // like the long-press menu does. A new clue keeps it until it's saved.
+    val applyColor: (IconColor) -> Unit = { new ->
+        color = new
+        if (item != null && new != savedColor) {
+            val previous = savedColor
+            savedColor = new
+            notes.setIconColor(item.withColor(previous), new) { savedColor = previous; color = previous }
+        }
+    }
+    val iconTint = Palette.iconColor(color, dark)
     var showTitle by rememberSaveable { mutableStateOf(!isCreate || initialTitle.isNotBlank()) }
     var textSizeIndex by rememberSaveable { mutableIntStateOf(savedIndex) }
     var titleFocused by remember { mutableStateOf(false) }
     var contentFocused by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var moreTop by remember { mutableFloatStateOf(0f) }
+    var moreBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val titleFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
 
-    val changed = item != null && (title != item.title || content != item.content || icon != item.icon)
+    val changed = item != null && (title != item.title || content != item.content || icon != item.icon || color != savedColor)
     val editing = isCreate || titleFocused || contentFocused || changed
     val textColor = if (dark) Color.White else Palette.ocean900
 
@@ -129,12 +151,18 @@ fun NoteScreen(
             contentFocus.requestFocus()
         }
     }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var focusTitle by remember { mutableStateOf(false) }
     LaunchedEffect(focusTitle) { if (focusTitle) { titleFocus.requestFocus(); focusTitle = false } }
 
-    fun save() = notes.save(item, if (showTitle) title.trim() else "", content, icon)
+    fun save() = notes.save(item, if (showTitle) title.trim() else "", content, icon, color)
 
     fun pickIcon() {
+        // The sheet sits in our own layer, not a window, so the keyboard
+        // would stay up over it: close it first, as iOS does.
+        focusManager.clearFocus()
+        keyboard?.hide()
         val recent = mutableListOf<String>()
         // Read when the picker opens: the Suggested tab matches the note as written so far.
         val suggested = IconSearch.suggestions(if (showTitle) title else "", content)
@@ -148,7 +176,12 @@ fun NoteScreen(
                     ) { it.string("icon") }
                 }
             }.collectAsState(initial = recent)
-            IconPicker(icons, suggested, onPick = { icon = it; dismiss() }, onClose = dismiss)
+            IconPicker(
+                icons, suggested, color,
+                onColor = applyColor,
+                onPick = { name, picked -> icon = name; applyColor(picked); dismiss() },
+                onClose = dismiss,
+            )
         })
     }
 
@@ -171,34 +204,40 @@ fun NoteScreen(
         // Header
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             SecondaryButton({ notes.ui.navigator.pop() }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                Icon(R.drawable.ic_line_arrow_left_alt2, 24.dp, if (dark) Color.White else Palette.black)
+                Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.black)
             }
             Spacer(Modifier.weight(1f))
             if (item != null) {
                 SecondaryButton({
+                    focusManager.clearFocus()
+                    keyboard?.hide()
                     notes.ui.showSheet(SheetRequest(scrim = TextSizeScrim) { _ ->
                         TextSizeSheet(textSizeIndex) { textSizeIndex = it }
                     })
                 }, Modifier.height(48.dp), padding = PaddingValues(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(R.drawable.ic_line_text, 24.dp, textColor)
-                        Icon(R.drawable.ic_line_arrows_up_down_alt2, 24.dp, textColor)
+                        Icon(R.drawable.ic_line_text_t, 24.dp, textColor)
+                        Icon(R.drawable.ic_line_chevrons_up_down, 24.dp, textColor)
                     }
                 }
                 Spacer(Modifier.width(12.dp))
                 MoreButton(
                     open = menuOpen,
-                    modifier = Modifier.onGloballyPositioned { moreTop = it.boundsInRoot().top },
+                    modifier = Modifier.onGloballyPositioned { moreBounds = it.boundsInRoot(); moreTop = moreBounds.top },
                 ) {
                     menuOpen = true
-                    notes.showMenu(item, MenuPlacement.Below(moreTop)) { menuOpen = false }
+                    notes.showMenu(
+                        item.withColor(color), MenuPlacement.Below(moreTop),
+                        onColorChanged = { color = it; savedColor = it },
+                        focus = moreBounds, focusRadius = 24.dp,
+                    ) { menuOpen = false }
                 }
             }
             if (editing) {
                 if (item != null) Spacer(Modifier.width(12.dp))
                 PrimaryButton(::save, Modifier.size(96.dp, 48.dp), padding = PaddingValues(0.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(R.drawable.ic_line_checkmark, 24.dp, Palette.ocean50)
+                        Icon(R.drawable.ic_line_check, 24.dp, Palette.ocean50)
                         Spacer(Modifier.width(6.dp))
                         BasicText("Save", style = nunito(16f, 700, Palette.charcoal50))
                     }
@@ -211,16 +250,17 @@ fun NoteScreen(
         AnimatedContent(showTitle, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(240)) }, label = "title") { expanded ->
             if (!expanded) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // A picked icon shows in the text colour, so it stays visible in dark mode.
+                    // A picked icon shows in the text color, so it stays visible in dark mode.
                     val picked = if (dark) Color.White else Palette.ocean900
                     TitleChip(filled = icon != null, onTap = ::pickIcon, modifier = Modifier.weight(1f)) {
-                        ItemIcon(icon ?: "star", 24.dp, if (icon != null) picked else Palette.primaryOcean)
+                        // The icon itself takes the note's color.
+                        ItemIcon(icon ?: "star", 24.dp, if (icon != null) iconTint else Palette.primaryOcean)
                         Spacer(Modifier.width(8.dp))
                         BasicText(icon?.replaceFirstChar { it.uppercase() } ?: "Add Icon",
                             style = nunito(16f, 700, if (icon != null) picked else Palette.primaryOcean), maxLines = 1)
                     }
                     TitleChip(filled = false, onTap = { showTitle = true; focusTitle = true }, modifier = Modifier.weight(1f)) {
-                        Icon(R.drawable.ic_line_text, 24.dp, Palette.primaryOcean)
+                        Icon(R.drawable.ic_line_text_t, 24.dp, Palette.primaryOcean)
                         Spacer(Modifier.width(8.dp))
                         BasicText("Add Title", style = nunito(16f, 700, Palette.primaryOcean))
                     }
@@ -231,7 +271,7 @@ fun NoteScreen(
                         Modifier.size(48.dp).fieldSurface(dark, 12.dp, focused = false).tap(onTap = ::pickIcon),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (icon != null) ItemIcon(icon, 24.dp, Palette.primaryOcean)
+                        if (icon != null) ItemIcon(icon, 24.dp, iconTint)
                         else Icon(R.drawable.ic_line_star, 24.dp, Palette.primaryOcean)
                     }
                     Spacer(Modifier.width(12.dp))
@@ -252,7 +292,7 @@ fun NoteScreen(
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
         // Text
         Column(
@@ -304,12 +344,14 @@ fun NoteScreen(
 
 /** The title and text fields' surface. */
 @Composable
-private fun Modifier.fieldSurface(dark: Boolean, radius: androidx.compose.ui.unit.Dp, focused: Boolean) = boxDecoration(
-    radius = radius,
-    color = white(if (dark) 0.04f else 0.8f),
-    border = white(if (dark) 0.08f else 0.96f),
-    shadows = if (focused) focusShadows else listOf(Shadows.hairline),
-)
+private fun Modifier.fieldSurface(dark: Boolean, radius: androidx.compose.ui.unit.Dp, focused: Boolean) = cardSurface(dark, radius) {
+    boxDecoration(
+        radius = radius,
+        color = white(0.8f),
+        border = white(0.96f),
+        shadows = if (focused) focusShadows else listOf(Shadows.hairline),
+    )
+}
 
 @Composable
 private fun TitleChip(filled: Boolean, onTap: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
@@ -337,7 +379,7 @@ private fun MoreButton(open: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val dark = Clue.dark
     if (!open) {
         SecondaryButton(onTap, modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-            Icon(R.drawable.ic_line_more_horizontal, 24.dp, if (dark) Color.White else Palette.ocean900)
+            Icon(R.drawable.ic_line_dots_three_horizontal, 24.dp, if (dark) Color.White else Palette.ocean900)
         }
     } else {
         Box(
@@ -347,6 +389,6 @@ private fun MoreButton(open: Boolean, modifier: Modifier, onTap: () -> Unit) {
                 innerShadows = listOf(BoxShadow(Color(if (dark) 0x40000000 else 0x14000000), 4f, dy = 2f), BoxShadow(white(if (dark) 0.08f else 0.75f), 2f, dy = -1f)),
             ),
             contentAlignment = Alignment.Center,
-        ) { Icon(R.drawable.ic_line_more_horizontal, 24.dp, if (dark) Color.White else Palette.ocean900) }
+        ) { Icon(R.drawable.ic_line_dots_three_horizontal, 24.dp, if (dark) Color.White else Palette.ocean900) }
     }
 }

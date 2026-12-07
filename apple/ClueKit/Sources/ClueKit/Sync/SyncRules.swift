@@ -4,10 +4,13 @@ import Foundation
 public struct ItemChange: Sendable {
     public var cursor: Int64
     public var item: Item
+    /// The row had no `icon_color` (a server without colors): keep the local color.
+    public var keepsLocalColor: Bool
 
-    public init(cursor: Int64, item: Item) {
+    public init(cursor: Int64, item: Item, keepsLocalColor: Bool = false) {
         self.cursor = cursor
         self.item = item
+        self.keepsLocalColor = keepsLocalColor
     }
 }
 
@@ -30,17 +33,20 @@ public func makeConflictCopy(of item: Item, now: Date = Date(), id: String = UUI
 }
 
 /// Pulls every change after the stored checkpoint, a page at a time, until a
-/// page comes back empty or the account changes.
+/// page comes back empty or the account changes. Returns true when colored
+/// notes were queued to upload again (see `ItemStore.requeueColorsOnce`).
+@discardableResult
 public func downloadItemChanges(
     store: ItemStore,
     userId: String,
     fetchPage: @Sendable (_ after: Int64) async throws -> [ItemChange],
     isCurrentAccount: @Sendable () async -> Bool
-) async throws {
+) async throws -> Bool {
     var cursor = try await store.syncCursor(userId: userId)
+    var requeued = false
     while await isCurrentAccount() {
         let page = try await fetchPage(cursor)
-        guard !page.isEmpty, await isCurrentAccount() else { return }
+        guard !page.isEmpty, await isCurrentAccount() else { return requeued }
 
         var next = cursor
         for change in page {
@@ -49,9 +55,14 @@ public func downloadItemChanges(
             }
             next = change.cursor
         }
-        try await store.applySyncPage(userId: userId, cursor: next, remoteItems: page.map(\.item))
+        try await store.applySyncPage(userId: userId, cursor: next, remoteItems: page.map(\.item),
+            keepingLocalColor: Set(page.filter(\.keepsLocalColor).map(\.item.id)))
         cursor = next
+        if page.contains(where: { !$0.keepsLocalColor }), try await store.requeueColorsOnce(userId: userId) {
+            requeued = true
+        }
     }
+    return requeued
 }
 
 /// Applies the `sync_item` response for one uploaded note. Returns true when
@@ -63,7 +74,7 @@ public func applyUploadResponse(
     response: UploadResponse,
     now: Date = Date()
 ) async throws -> Bool {
-    let remote = response.item?.item
+    let remote = response.item?.item(keepingColorOf: sent)
     if let remote, remote.id != sent.id || remote.userId != userId {
         throw SyncError.format("Sync returned an unexpected note")
     }
@@ -71,6 +82,10 @@ public func applyUploadResponse(
     switch (response.outcome, remote) {
     case ("saved", let remote?):
         try await store.acknowledgeUpload(sent: sent, remote: remote)
+        // The first save the server answers with a color: upload the rest.
+        if response.item?.hasIconColor == true, try await store.requeueColorsOnce(userId: userId) {
+            return true
+        }
         return false
     case ("conflict", .some), ("missing", _):
         let needsCopy = !(sent.isDeletion && (remote == nil || remote?.deletedAt != nil))

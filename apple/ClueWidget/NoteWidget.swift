@@ -39,7 +39,7 @@ struct NoteWidget: Widget {
       NoteWidgetView(entry: entry).modifier(WidgetBackground())
     }
     .configurationDisplayName("Clue Note")
-    .description("One forgotten thing, a tap away from copying.")
+    .description("One clue, a tap away from copying.")
     .supportedFamilies([.systemSmall])
     .contentMarginsDisabled()
   }
@@ -60,7 +60,7 @@ struct NoteWidgetView: View {
         note(item, theme)
           .widgetURL(copyURL(for: item))
       } else {
-        Text("No forgotten things yet.")
+        Text("No clues yet.")
           .font(.nunito(14, 500))
           .foregroundStyle(theme.secondaryText)
           .multilineTextAlignment(.center)
@@ -75,7 +75,7 @@ struct NoteWidgetView: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .top) {
         NoteIcon(name: item.icon, size: 22)
-          .foregroundStyle(theme.accent)
+          .foregroundStyle(theme.icon(item.color))
           .frame(width: 40, height: 40)
           .noteCard(theme, radius: 12)
         Spacer(minLength: 0)

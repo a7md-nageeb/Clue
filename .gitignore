@@ -49,3 +49,12 @@ app.*.map.json
 /android/build/
 /android/app/build/
 
+# Native build products. Installers and DerivedData stay on disk only.
+/apple/build/
+/android-native/**/build/
+/android-native/.gradle/
+
+# Supabase CLI local state
+/supabase/.temp/
+/supabase/.branches/
+

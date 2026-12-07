@@ -1,6 +1,7 @@
 // lib/features/items/views/archive_screen.dart, with PageHeaderGlass's Android look.
 package com.forgottenthings.forgotten_things.items
 
+import com.forgottenthings.forgotten_things.ui.iconColor
 import com.forgottenthings.forgotten_things.ui.pageHeaderGlass
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
@@ -103,7 +104,7 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
         } else {
             LazyColumn(
                 state = list,
-                // Page colour inside the source keeps the header's blurred copy opaque.
+                // Page color inside the source keeps the header's blurred copy opaque.
                 modifier = Modifier.fillMaxSize().hazeSource(haze)
                     .background(if (dark) Palette.darkSurface else Palette.charcoal50),
                 contentPadding = PaddingValues(start = 20.dp, top = top + 96.dp, end = 20.dp, bottom = 32.dp + bottom),
@@ -116,7 +117,7 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
                         secondary = SwipeAction(R.drawable.ic_line_inbox) { notes.toggleArchived(item) },
                         modifier = Modifier.padding(bottom = 12.dp),
                     ) {
-                        ArchiveCard(item, onOpen = { onOpen(item) }, onLongPress = { x, y -> notes.longPressMenu(item, x, y) })
+                        ArchiveCard(item, onOpen = { onOpen(item) }, onLongPress = { x, y, card -> notes.longPressMenu(item, x, y, card) })
                     }
                 }
             }
@@ -131,7 +132,7 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SecondaryButton({ notes.ui.navigator.pop() }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                Icon(R.drawable.ic_line_arrow_left_alt2, 24.dp, if (dark) Color.White else Palette.black)
+                Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.black)
             }
             BasicText(
                 "Archive",
@@ -145,7 +146,7 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ArchiveCard(item: Item, onOpen: () -> Unit, onLongPress: (Float, Float) -> Unit) {
+private fun ArchiveCard(item: Item, onOpen: () -> Unit, onLongPress: (Float, Float, androidx.compose.ui.geometry.Rect) -> Unit) {
     val dark = Clue.dark
     val hasTitle = item.title.isNotBlank()
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -163,13 +164,13 @@ private fun ArchiveCard(item: Item, onOpen: () -> Unit, onLongPress: (Float, Flo
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(),
-                onLongClick = { onLongPress(bounds.left + down.x, bounds.top + down.y) },
+                onLongClick = { onLongPress(bounds.left + down.x, bounds.top + down.y, bounds) },
                 onClick = onOpen,
             )
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ItemIcon(item.icon, 20.dp, if (dark) Palette.white70 else Palette.primaryOcean)
+        ItemIcon(item.icon, 20.dp, Palette.iconColor(item.color, dark))
         Spacer(Modifier.width(12.dp))
         BasicText(
             if (hasTitle) item.title.trim() else item.content.trim(),

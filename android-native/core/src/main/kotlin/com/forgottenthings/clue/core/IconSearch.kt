@@ -2,11 +2,13 @@ package com.forgottenthings.clue.core
 
 /** One icon's search data, from docs/native-migration/icon-tags.json. */
 data class IconEntry(
-    /** The icon's code name, as notes store it ("shoppingCart"). */
+    /** The icon's code name, as notes store it ("shopping-cart"). */
     val id: String,
     /** Readable name ("Shopping cart"). */
     val name: String,
     val tags: List<String>,
+    /** The icon pack's own keywords (its Figma descriptions): weaker than [tags]. */
+    val keywords: List<String> = emptyList(),
 )
 
 /**
@@ -56,7 +58,7 @@ object IconSearch {
             if (entry.isVariant) continue
             var total = 0.0
             for ((word, weight) in words) {
-                val best = entry.score(word)
+                val best = entry.score(word, keywords = false)
                 // A clear match only: the start of a word, or a typo in a longer word.
                 if (best >= 50) total += best * weight
             }
@@ -67,9 +69,14 @@ object IconSearch {
             .map { prepared[it.first].id }
     }
 
-    /** "shoppingCart" → "shopping cart", "battery-25%" → "battery 25%", "fish-alt2" → "fish". */
+    /** The icon's readable name ("Shopping cart"), for labels and tooltips. */
+    fun nameOf(id: String): String = names[id] ?: wordsOfId(id).replaceFirstChar { it.uppercase() }
+
+    private val names: Map<String, String> by lazy { IconTags.entries.associate { it.id to it.name } }
+
+    /** "shopping-cart" → "shopping cart", "battery-25%" → "battery 25%", "gift-alt1" → "gift". */
     fun wordsOfId(id: String): String {
-        val base = id.removeSuffix("-alt2")
+        val base = id.removeSuffix("-alt1").removeSuffix("-alt2")
         val out = StringBuilder()
         var previous: Char? = null
         for (character in base) {
@@ -104,6 +111,7 @@ object IconSearch {
         val name: String,
         val idWords: String,
         val tags: String,
+        val keywords: String,
         val isVariant: Boolean,
         /** Whole words of the name and code name, then of the tags: a whole-word
          *  hit beats a prefix ("car" ranks Car above Credit card). */
@@ -112,11 +120,17 @@ object IconSearch {
         /** The name's letters and digits only, words split by single spaces. */
         val plainName: String,
     ) {
-        fun score(word: String): Double {
+        /**
+         * `keywords = false` leaves out the icon pack's keywords: they're broad
+         * ("insurance" on a hospital), fine for a search but too loose for
+         * suggesting an icon, and they'd double its cost.
+         */
+        fun score(word: String, keywords: Boolean = true): Double {
             val best = maxOf(
                 FuzzySearch.wordScore(word, name),
                 FuzzySearch.wordScore(word, idWords),
                 FuzzySearch.wordScore(word, tags) * 0.85,
+                if (keywords) FuzzySearch.wordScore(word, this.keywords) * 0.7 else 0.0,
             )
             if (best <= 0) return 0.0
             return best + if (word in nameWords) 20 else if (word in tagWords) 10 else 0
@@ -139,7 +153,8 @@ object IconSearch {
                 name = name,
                 idWords = idWords,
                 tags = tags,
-                isVariant = entry.id.endsWith("alt2") || entry.name.endsWith("(alt)"),
+                keywords = FuzzySearch.normalize(entry.keywords.joinToString(", ")),
+                isVariant = entry.id.endsWith("-alt1") || entry.id.endsWith("-alt2") || entry.name.endsWith("(alt)"),
                 nameWords = wordSet(name) + wordSet(idWords),
                 tagWords = wordSet(tags),
                 plainName = name.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.joinToString(" "),

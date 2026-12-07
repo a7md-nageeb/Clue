@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_description">Your forgotten things, one tap to copy.</string>
-    <string name="widget_empty">No forgotten things yet.</string>
+    <string name="widget_description">Your clues, one tap to copy.</string>
+    <string name="widget_empty">No clues yet.</string>
     <string name="widget_open">Open Clue</string>
     <string name="widget_copy">Copy</string>
     <string name="widget_notes_private">Open Clue to view notes</string>
-    <string name="note_widget_description">One forgotten thing, a tap away from copying.</string>
+    <string name="note_widget_description">One clue, a tap away from copying.</string>
 </resources>

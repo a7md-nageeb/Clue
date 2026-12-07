@@ -1,4 +1,4 @@
-// Pieces both Glance widgets share. Colours come from the widget_* colour
+// Pieces both Glance widgets share. Colors come from the widget_* color
 // resources, which follow day and night and, on Android 12+, the
 // wallpaper's Material You palette (values-v31).
 package com.forgottenthings.forgotten_things
@@ -31,9 +31,21 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.forgottenthings.clue.core.IconColor
 import com.forgottenthings.forgotten_things.ui.ClueIcons
+import com.forgottenthings.forgotten_things.ui.Palette
+import com.forgottenthings.forgotten_things.ui.iconColor
 
 object WidgetColors {
+    /** A note's icon color, the same Hewar steps as the app, light and dark. */
+    fun icon(stored: String?): ColorProvider = when (val color = IconColor.fromStored(stored)) {
+        IconColor.Blue -> accent
+        else -> androidx.glance.color.ColorProvider(
+            day = Palette.iconColor(color, dark = false),
+            night = Palette.iconColor(color, dark = true),
+        )
+    }
+
     val primary = ColorProvider(R.color.widget_text_primary)
     val secondary = ColorProvider(R.color.widget_text_secondary)
     val chipText = ColorProvider(R.color.widget_text_chip)
@@ -67,12 +79,12 @@ fun TintedIcon(@DrawableRes res: Int, size: Int, color: ColorProvider, descripti
 
 /** A note's icon on a soft card, like the app's icon tiles. */
 @Composable
-fun IconTile(icon: String, size: Int) {
+fun IconTile(icon: String, size: Int, color: String? = null) {
     Box(
         GlanceModifier.size(size.dp).background(ImageProvider(R.drawable.widget_icon_tile)),
         contentAlignment = Alignment.Center,
     ) {
-        TintedIcon(ClueIcons.item(icon), (size * 0.56f).toInt(), WidgetColors.accent, WidgetDataStore.displayName(icon))
+        TintedIcon(ClueIcons.item(icon), (size * 0.56f).toInt(), WidgetColors.icon(color), WidgetDataStore.displayName(icon))
     }
 }
 

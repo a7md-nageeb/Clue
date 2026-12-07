@@ -51,6 +51,8 @@ class ClueApp : Application() {
     override fun onCreate() {
         super.onCreate()
         settings = AppSettings(this)
+        com.forgottenthings.forgotten_things.ui.FluidMotion.load(this)
+        com.forgottenthings.forgotten_things.ui.MenuMotion.load(this)
         val client = createSupabaseClient(AppConfig.SUPABASE_URL, AppConfig.SUPABASE_KEY) {
             install(Auth) {
                 scheme = AppConfig.AUTH_SCHEME

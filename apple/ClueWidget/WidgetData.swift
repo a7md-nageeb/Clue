@@ -21,6 +21,8 @@ struct WidgetItem: Codable, Hashable, Identifiable {
   let title: String
   let content: String
   let icon: String
+  /// The icon color's stored name; nil is the default grey.
+  var color: String?
   let isPinned: Bool
   let hasTitle: Bool
   let displayTitle: String
@@ -30,6 +32,11 @@ struct WidgetSnapshot: Codable {
   let totalCount: Int
   let categories: [WidgetCategory]
   let items: [WidgetItem]
+  /// Icon names an earlier icon pack used, and the icon each became.
+  var renames: [String: String]?
+
+  /// The current name for an icon the widget saved earlier.
+  func current(_ icon: String) -> String { renames?[icon] ?? icon }
 }
 
 enum WidgetDataStore {
@@ -83,7 +90,7 @@ enum WidgetDataStore {
 
   /// The saved filter, or nil when its category no longer has any items.
   static func activeFilter(in snapshot: WidgetSnapshot) -> String? {
-    guard let filter = selectedFilter,
+    guard let filter = selectedFilter.map(snapshot.current),
           snapshot.categories.contains(where: { $0.icon == filter })
     else { return nil }
     return filter
@@ -99,14 +106,14 @@ enum WidgetDataStore {
   /// Chip order: the categories picked in Edit Widget that still exist, otherwise most-used first.
   static func chipCategories(from snapshot: WidgetSnapshot, preferred: [String]) -> [WidgetCategory] {
     var seen = Set<String>()
-    let picked = preferred.compactMap { icon -> WidgetCategory? in
+    let picked = preferred.map(snapshot.current).compactMap { icon -> WidgetCategory? in
       guard seen.insert(icon).inserted else { return nil }
       return snapshot.categories.first(where: { $0.icon == icon })
     }
     return picked.isEmpty ? snapshot.categories : picked
   }
 
-  /// "person-square" -> "Person square", "stickyNote" -> "Sticky note".
+  /// "person-square" -> "Person square", "sticky-note" -> "Sticky note".
   static func displayName(for icon: String) -> String {
     var words: [String] = []
     var current = ""
@@ -153,16 +160,16 @@ enum WidgetDataStore {
   private static let aliases: [String: [String]] = [
     "hotel": ["hotel", "bed"],
     "parking": ["parking", "car"],
-    "wifi": ["wifi", "radioWaves"],
+    "wifi": ["wifi", "radio-waves"],
     "lock": ["lock", "lock-locked"],
     "seat": ["seat", "ticket"],
     "code": ["code", "qr-code"],
-    "note": ["note", "stickyNote"],
+    "note": ["note", "sticky-note"],
   ]
 
   /// A note icon with the app's aliases and its fallback to "note".
   static func iconImage(named icon: String) -> UIImage? {
-    for name in (aliases[icon] ?? [icon]) + ["note", "stickyNote"] {
+    for name in (aliases[icon] ?? [icon]) + ["note"] {
       if let image = UIImage(named: "item/\(name)") { return image }
     }
     return nil

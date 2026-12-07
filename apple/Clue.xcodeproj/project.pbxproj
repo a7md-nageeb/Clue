@@ -7,13 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C1E000000000000000000106 /* ClueKit in Frameworks */ = {isa = PBXBuildFile; productRef = C1E000000000000000000204 /* ClueKit */; };
-		C1E000000000000000000107 /* ClueSupabase in Frameworks */ = {isa = PBXBuildFile; productRef = C1E000000000000000000205 /* ClueSupabase */; };
 		C1E000000000000000000101 /* ClueKit in Frameworks */ = {isa = PBXBuildFile; productRef = C1E000000000000000000201 /* ClueKit */; };
 		C1E000000000000000000102 /* ClueSupabase in Frameworks */ = {isa = PBXBuildFile; productRef = C1E000000000000000000202 /* ClueSupabase */; };
 		C1E000000000000000000103 /* Icons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C1E000000000000000000304 /* Icons.xcassets */; };
 		C1E000000000000000000104 /* ClueWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C1E000000000000000000303 /* ClueWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C1E000000000000000000105 /* ClueShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C1E000000000000000000305 /* ClueShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C1E000000000000000000106 /* ClueKit in Frameworks */ = {isa = PBXBuildFile; productRef = C1E000000000000000000204 /* ClueKit */; };
+		C1E000000000000000000107 /* ClueSupabase in Frameworks */ = {isa = PBXBuildFile; productRef = C1E000000000000000000205 /* ClueSupabase */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,20 +49,15 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		C1E000000000000000000306 /* Clue.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Clue.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C1E000000000000000000301 /* Clue.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Clue.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C1E000000000000000000302 /* Clue.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Clue.entitlements; sourceTree = "<group>"; };
 		C1E000000000000000000303 /* ClueWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ClueWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C1E000000000000000000304 /* Icons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Icons.xcassets; path = Clue/Icons.xcassets; sourceTree = "<group>"; };
 		C1E000000000000000000305 /* ClueShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ClueShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C1E000000000000000000306 /* Clue.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Clue.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		C1E000000000000000000404 /* ClueMac */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = ClueMac;
-			sourceTree = "<group>";
-		};
 		C1E000000000000000000401 /* Clue */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Clue;
@@ -78,18 +73,14 @@
 			path = ClueShare;
 			sourceTree = "<group>";
 		};
+		C1E000000000000000000404 /* ClueMac */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ClueMac;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		C1E000000000000000000505 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				C1E000000000000000000106 /* ClueKit in Frameworks */,
-				C1E000000000000000000107 /* ClueSupabase in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		C1E000000000000000000501 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -110,6 +101,15 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1E000000000000000000505 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C1E000000000000000000106 /* ClueKit in Frameworks */,
+				C1E000000000000000000107 /* ClueSupabase in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -159,31 +159,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		C1E000000000000000000704 /* ClueMac */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = C1E000000000000000000905 /* Build configuration list for PBXNativeTarget "ClueMac" */;
-			buildPhases = (
-				C1E000000000000000000808 /* Sources */,
-				C1E000000000000000000505 /* Frameworks */,
-				C1E000000000000000000809 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				C1E000000000000000000401 /* Clue */,
-				C1E000000000000000000404 /* ClueMac */,
-			);
-			name = ClueMac;
-			packageProductDependencies = (
-				C1E000000000000000000204 /* ClueKit */,
-				C1E000000000000000000205 /* ClueSupabase */,
-			);
-			productName = Clue;
-			productReference = C1E000000000000000000306 /* Clue.app */;
-			productType = "com.apple.product-type.application";
-		};
 		C1E000000000000000000701 /* Clue */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C1E000000000000000000902 /* Build configuration list for PBXNativeTarget "Clue" */;
@@ -251,6 +226,31 @@
 			productReference = C1E000000000000000000305 /* ClueShare.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		C1E000000000000000000704 /* ClueMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C1E000000000000000000905 /* Build configuration list for PBXNativeTarget "ClueMac" */;
+			buildPhases = (
+				C1E000000000000000000808 /* Sources */,
+				C1E000000000000000000505 /* Frameworks */,
+				C1E000000000000000000809 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C1E000000000000000000401 /* Clue */,
+				C1E000000000000000000404 /* ClueMac */,
+			);
+			name = ClueMac;
+			packageProductDependencies = (
+				C1E000000000000000000204 /* ClueKit */,
+				C1E000000000000000000205 /* ClueSupabase */,
+			);
+			productName = Clue;
+			productReference = C1E000000000000000000306 /* Clue.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -301,13 +301,6 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		C1E000000000000000000809 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		C1E000000000000000000802 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -330,16 +323,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-/* End PBXResourcesBuildPhase section */
-
-/* Begin PBXSourcesBuildPhase section */
-		C1E000000000000000000808 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
+		C1E000000000000000000809 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
 		C1E000000000000000000801 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -355,6 +348,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		C1E000000000000000000805 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1E000000000000000000808 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -377,78 +377,6 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		C1E000000000000000000A09 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = Clue;
-				CODE_SIGN_ENTITLEMENTS = Config/ClueMac.entitlements;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 26;
-				DEVELOPMENT_TEAM = "";
-				ENABLE_APP_SANDBOX = NO;
-				ENABLE_HARDENED_RUNTIME = YES;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/ClueMac-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Clue;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 com.forgottenthings. All rights reserved.";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.8.8;
-				PRODUCT_BUNDLE_IDENTIFIER = com.forgottenthings.flutterMacos;
-				PRODUCT_MODULE_NAME = Clue;
-				PRODUCT_NAME = Clue;
-				SDKROOT = macosx;
-				SUPPORTED_PLATFORMS = macosx;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 6.0;
-			};
-			name = Debug;
-		};
-		C1E000000000000000000A0A /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = Clue;
-				CODE_SIGN_ENTITLEMENTS = Config/ClueMac.entitlements;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 26;
-				DEVELOPMENT_TEAM = "";
-				ENABLE_APP_SANDBOX = NO;
-				ENABLE_HARDENED_RUNTIME = YES;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/ClueMac-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Clue;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 com.forgottenthings. All rights reserved.";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.8.8;
-				PRODUCT_BUNDLE_IDENTIFIER = com.forgottenthings.flutterMacos;
-				PRODUCT_MODULE_NAME = Clue;
-				PRODUCT_NAME = Clue;
-				SDKROOT = macosx;
-				SUPPORTED_PLATFORMS = macosx;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 6.0;
-			};
-			name = Release;
-		};
 		C1E000000000000000000A01 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -685,18 +613,83 @@
 			};
 			name = Release;
 		};
+		C1E000000000000000000A09 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = Clue;
+				CODE_SIGN_ENTITLEMENTS = Config/ClueMac.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 4TGP79Q638;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/ClueMac-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Clue;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 com.forgottenthings. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.8.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.forgottenthings.flutterMacos;
+				PRODUCT_MODULE_NAME = Clue;
+				PRODUCT_NAME = Clue;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		C1E000000000000000000A0A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = Clue;
+				CODE_SIGN_ENTITLEMENTS = Config/ClueMac.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 4TGP79Q638;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/ClueMac-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Clue;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 com.forgottenthings. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.8.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.forgottenthings.flutterMacos;
+				PRODUCT_MODULE_NAME = Clue;
+				PRODUCT_NAME = Clue;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		C1E000000000000000000905 /* Build configuration list for PBXNativeTarget "ClueMac" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				C1E000000000000000000A09 /* Debug */,
-				C1E000000000000000000A0A /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		C1E000000000000000000901 /* Build configuration list for PBXProject "Clue" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -733,6 +726,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		C1E000000000000000000905 /* Build configuration list for PBXNativeTarget "ClueMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1E000000000000000000A09 /* Debug */,
+				C1E000000000000000000A0A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -743,19 +745,19 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		C1E000000000000000000204 /* ClueKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = ClueKit;
-		};
-		C1E000000000000000000205 /* ClueSupabase */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = ClueSupabase;
-		};
 		C1E000000000000000000201 /* ClueKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ClueKit;
 		};
 		C1E000000000000000000202 /* ClueSupabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ClueSupabase;
+		};
+		C1E000000000000000000204 /* ClueKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ClueKit;
+		};
+		C1E000000000000000000205 /* ClueSupabase */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ClueSupabase;
 		};

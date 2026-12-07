@@ -42,6 +42,10 @@ class ItemStore(val database: ClueDatabase) {
             )
         }
 
+    /** Recolors a note's icon. It's an edit like any other, so it syncs. */
+    suspend fun setIconColor(id: String, userId: String?, color: IconColor, now: Long = System.currentTimeMillis()) =
+        edit(id, userId, now) { it.withColor(color) }
+
     /** Soft delete: the content stays on the device until the server acknowledges, so undo can bring it back. */
     suspend fun softDelete(id: String, now: Long = System.currentTimeMillis()) = database.write { db ->
         db.execute(
@@ -111,10 +115,35 @@ class ItemStore(val database: ClueDatabase) {
 
     suspend fun syncCursor(userId: String): Long = database.read { it.cursor(userId) }
 
+    /**
+     * Once per account, the first time the server is seen storing colors:
+     * colored notes that synced while it ignored them are queued to upload
+     * again, so other devices get their colors. Returns whether any were queued.
+     * Same as ItemStore.swift.
+     */
+    suspend fun requeueColorsOnce(userId: String): Boolean = database.write { db ->
+        val key = "icon_colors_uploaded.$userId"
+        if (db.queryOne("SELECT value FROM app_meta WHERE key = ?", key) { it.string("value") } != null) {
+            return@write false
+        }
+        db.execute("INSERT INTO app_meta (key, value) VALUES (?, '1')", key)
+        db.execute(
+            "UPDATE items SET sync_status = 'pending_update' " +
+                "WHERE user_id = ? AND sync_status = 'synced' AND deleted_at IS NULL AND icon_color IS NOT NULL",
+            userId,
+        )
+        db.changes() > 0
+    }
+
     suspend fun setCursor(cursor: Long, userId: String) = database.write { it.setCursor(cursor, userId) }
 
     /** Applies one pulled page and moves the checkpoint to `cursor`. Does nothing if the checkpoint is already at or past `cursor`. */
-    suspend fun applySyncPage(userId: String, cursor: Long, remoteItems: List<Item>) = database.write { db ->
+    suspend fun applySyncPage(
+        userId: String,
+        cursor: Long,
+        remoteItems: List<Item>,
+        keepingLocalColor: Set<String> = emptySet(),
+    ) = database.write { db ->
         if (cursor <= db.cursor(userId)) return@write
         for (remote in remoteItems) {
             val local = db.item(remote.id)
@@ -122,7 +151,9 @@ class ItemStore(val database: ClueDatabase) {
                 // Pending notes keep their original revision. The next upload
                 // checks it against the server, deletions included.
                 val isNewer = local.serverRevision?.let { (remote.serverRevision ?: 0) > it } ?: true
-                if (local.userId == userId && local.syncStatus == ItemSyncStatus.Synced && isNewer) db.upsert(remote)
+                if (local.userId == userId && local.syncStatus == ItemSyncStatus.Synced && isNewer) {
+                    db.upsert(if (remote.id in keepingLocalColor) remote.copy(iconColor = local.iconColor) else remote)
+                }
             } else if (remote.deletedAt == null) {
                 db.upsert(remote)
             }

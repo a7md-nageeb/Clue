@@ -2,16 +2,19 @@ import Foundation
 
 /// One icon's search data, from docs/native-migration/icon-tags.json.
 public struct IconEntry: Sendable {
-    /// The icon's code name, as notes store it ("shoppingCart").
+    /// The icon's code name, as notes store it ("shopping-cart").
     public let id: String
     /// Readable name ("Shopping cart").
     public let name: String
     public let tags: [String]
+    /// The icon pack's own keywords (its Figma descriptions): weaker than `tags`.
+    public let keywords: [String]
 
-    public init(id: String, name: String, tags: [String]) {
+    public init(id: String, name: String, tags: [String], keywords: [String] = []) {
         self.id = id
         self.name = name
         self.tags = tags
+        self.keywords = keywords
     }
 }
 
@@ -59,7 +62,7 @@ public enum IconSearch {
         for (index, entry) in prepared.enumerated() where !entry.isVariant {
             var total = 0.0
             for (word, weight) in words {
-                let best = entry.score(word)
+                let best = entry.score(word, keywords: false)
                 // A clear match only: the start of a word, or a typo in a longer word.
                 if best >= 50 { total += best * weight }
             }
@@ -71,9 +74,17 @@ public enum IconSearch {
             .map { prepared[$0.0].id }
     }
 
-    /// "shoppingCart" → "shopping cart", "battery-25%" → "battery 25%", "fish-alt2" → "fish".
+    /// The icon's readable name ("Shopping cart"), for labels and tooltips.
+    public static func name(ofId id: String) -> String {
+        names[id] ?? words(ofId: id).capitalizedFirst
+    }
+
+    private static let names: [String: String] = Dictionary(
+        IconTags.entries.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+
+    /// "shopping-cart" → "shopping cart", "battery-25%" → "battery 25%", "gift-alt1" → "gift".
     public static func words(ofId id: String) -> String {
-        let base = id.hasSuffix("-alt2") ? String(id.dropLast(5)) : id
+        let base = id.hasSuffix("-alt1") || id.hasSuffix("-alt2") ? String(id.dropLast(5)) : id
         var out = ""
         var previous: Character?
         for character in base {
@@ -114,6 +125,7 @@ public enum IconSearch {
         let name: [Character]
         let idWords: [Character]
         let tags: [Character]
+        let keywords: [Character]
         let isVariant: Bool
         /// Whole words of the name and code name, then of the tags: a whole-word
         /// hit beats a prefix ("car" ranks Car above Credit card).
@@ -122,11 +134,15 @@ public enum IconSearch {
         /// The name's letters and digits only, words split by single spaces ("wi fi" → "wifi").
         let plainName: String
 
-        func score(_ word: [Character]) -> Double {
+        /// `keywords: false` leaves out the icon pack's keywords: they're broad
+        /// ("insurance" on a hospital), fine for a search but too loose for
+        /// suggesting an icon, and they'd double its cost.
+        func score(_ word: [Character], keywords useKeywords: Bool = true) -> Double {
             let best = max(
                 FuzzySearch.wordScore(word, in: name),
                 FuzzySearch.wordScore(word, in: idWords),
-                FuzzySearch.wordScore(word, in: tags) * 0.85
+                FuzzySearch.wordScore(word, in: tags) * 0.85,
+                useKeywords ? FuzzySearch.wordScore(word, in: keywords) * 0.7 : 0
             )
             guard best > 0 else { return 0 }
             let key = String(word)
@@ -148,12 +164,14 @@ public enum IconSearch {
                 let name = FuzzySearch.normalize(entry.name)
                 let idWords = FuzzySearch.normalize(words(ofId: entry.id))
                 let tags = FuzzySearch.normalize(entry.tags.joined(separator: ", "))
+                let keywords = FuzzySearch.normalize(entry.keywords.joined(separator: ", "))
                 return Prepared(
                     id: entry.id,
                     name: name,
                     idWords: idWords,
                     tags: tags,
-                    isVariant: entry.id.hasSuffix("alt2") || entry.name.hasSuffix("(alt)"),
+                    keywords: keywords,
+                    isVariant: entry.id.hasSuffix("-alt1") || entry.id.hasSuffix("-alt2") || entry.name.hasSuffix("(alt)"),
                     nameWords: wordSet(name).union(wordSet(idWords)),
                     tagWords: wordSet(tags),
                     plainName: String(name).split { !($0.isLetter || $0.isNumber) }.joined(separator: " ")
@@ -163,4 +181,8 @@ public enum IconSearch {
             return items
         }
     }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

@@ -4,6 +4,7 @@ package com.forgottenthings.forgotten_things
 
 import android.content.Context
 import android.util.Log
+import com.forgottenthings.clue.core.IconRenames
 import com.forgottenthings.clue.core.Item
 import com.forgottenthings.clue.core.notePage
 import kotlinx.coroutines.CoroutineScope
@@ -59,7 +60,8 @@ class WidgetBridge(private val app: ClueApp) {
             snapshot.delete()
             return
         }
-        val categories = items.groupingBy { it.icon?.trim()?.takeIf(String::isNotEmpty) ?: "note" }.eachCount()
+        fun category(item: Item) = item.icon?.trim()?.takeIf(String::isNotEmpty)?.let(IconRenames::current) ?: "note"
+        val categories = items.groupingBy(::category).eachCount()
             .entries.sortedByDescending { it.value }
 
         val payload = JSONObject()
@@ -71,7 +73,8 @@ class WidgetBridge(private val app: ClueApp) {
                     .put("id", item.id)
                     .put("title", item.title)
                     .put("content", item.content)
-                    .put("icon", item.icon ?: "note")
+                    .put("icon", category(item))
+                    .apply { item.color.stored?.let { put("color", it) } }
                     .put("isPinned", item.isPinned)
                     .put("hasTitle", hasTitle)
                     .put("displayTitle", if (hasTitle) item.title.trim() else item.content.trim())

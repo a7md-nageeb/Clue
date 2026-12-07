@@ -577,7 +577,7 @@ class _AuthSignInSheetContent extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SvgPicture(
-                IconAssets.loader(IconAssets.getPath('email-alt2')),
+                IconAssets.loader(IconAssets.getPath('envelope-simple')),
                 width: 24,
                 height: 24,
                 colorFilter: const ColorFilter.mode(
@@ -721,7 +721,7 @@ class _EmailAuthSheetContent extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 onTap: onBack,
                 child: SvgPicture.asset(
-                  IconAssets.getLinePath('arrow-left-alt2'),
+                  IconAssets.getLinePath('arrow-left'),
                   width: 24,
                   height: 24,
                   colorFilter: const ColorFilter.mode(
@@ -753,7 +753,7 @@ class _EmailAuthSheetContent extends StatelessWidget {
           const SizedBox(height: 32),
           _AuthGlassTextField(
             controller: emailController,
-            iconName: 'email-alt2',
+            iconName: 'envelope-simple',
             hintText: 'Email',
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,

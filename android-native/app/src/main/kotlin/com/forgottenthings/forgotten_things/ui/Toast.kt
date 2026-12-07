@@ -89,7 +89,8 @@ fun ToastHost(center: ToastCenter, fromBottom: Boolean, haze: HazeState) {
     val shape = RoundedCornerShape(200.dp)
 
     Box(
-        Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = if (fromBottom) 0.dp else top + 16.dp, bottom = if (fromBottom) bottom else 0.dp),
+        // No wider than the home search bar and + button: the bar's 28dp inset on each side.
+        Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = if (fromBottom) 0.dp else top + 16.dp, bottom = if (fromBottom) bottom else 0.dp),
         contentAlignment = if (fromBottom) Alignment.BottomCenter else Alignment.TopCenter,
     ) {
         Row(

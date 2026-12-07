@@ -203,26 +203,38 @@ final class AppModel {
     // MARK: Notes
 
     /// Saves a new note. Returns false, with an error toast, if it failed.
-    func createNote(title: String, content: String, icon: String?) async -> Bool {
+    func createNote(title: String, content: String, icon: String?, color: IconColor = .grey) async -> Bool {
         let now = Date()
         let note = Item(
-            userId: userId, title: title, content: content, icon: icon,
+            userId: userId, title: title, content: content, icon: icon, iconColor: color.stored,
             createdAt: now, updatedAt: now,
             syncStatus: userId == nil ? .synced : .pendingInsert
         )
         return await save { try await self.store.save(note) }
     }
 
-    func updateNote(_ original: Item, title: String, content: String, icon: String?) async -> Bool {
-        if original.title == title, original.content == content, original.icon == icon { return true }
+    func updateNote(_ original: Item, title: String, content: String, icon: String?, color: IconColor) async -> Bool {
+        if original.title == title, original.content == content, original.icon == icon, original.color == color {
+            return true
+        }
         let owner = userId
         return await save {
             try await self.store.edit(id: original.id, userId: owner) { item in
                 item.title = title
                 item.content = content
                 item.icon = icon
+                item.color = color
             }
         }
+    }
+
+    /// Recolors a note's icon straight from the long-press menu.
+    func setIconColor(_ note: Item, _ color: IconColor) async -> Bool {
+        guard note.color != color else { return true }
+        let owner = userId
+        let saved = await save { try await self.store.setIconColor(id: note.id, userId: owner, color: color) }
+        if !saved { toasts.show("Couldn’t save the color on this device. Try again.", isSuccess: false) }
+        return saved
     }
 
     func setPinned(_ note: Item, _ pinned: Bool) async -> Bool {
@@ -422,11 +434,13 @@ enum Route: Hashable {
     case archive
     case settings
     case backup
+    case developerTools
     case share(content: String, title: String)
 
     static func == (a: Route, b: Route) -> Bool {
         switch (a, b) {
-        case (.create, .create), (.archive, .archive), (.settings, .settings), (.backup, .backup): true
+        case (.create, .create), (.archive, .archive), (.settings, .settings), (.backup, .backup),
+             (.developerTools, .developerTools): true
         case let (.share(x, _), .share(y, _)): x == y
         case let (.detail(x), .detail(y)): x.id == y.id
         default: false
@@ -439,6 +453,7 @@ enum Route: Hashable {
         case .archive: hasher.combine(1)
         case .settings: hasher.combine(2)
         case .backup: hasher.combine(3)
+        case .developerTools: hasher.combine(4)
         case let .share(content, _): hasher.combine(content)
         case let .detail(item): hasher.combine(item.id)
         }

@@ -17,6 +17,8 @@ data class RemoteItem(
     val title: String,
     val content: String,
     val icon: String?,
+    /** Missing when the server predates icon colors. */
+    val iconColor: String?,
     val isPinned: Boolean,
     val showInMenuBar: Boolean,
     val showArchivedInMenuBar: Boolean,
@@ -27,12 +29,21 @@ data class RemoteItem(
     val revision: Long,
     /** Present on rows read from the table; absent in RPC responses. */
     val syncCursor: Long?,
+    /**
+     * False when the row has no `icon_color` key (a server without colors).
+     * The note's color is then kept, like the server keeps it for payloads without one.
+     */
+    val hasIconColor: Boolean = true,
 ) {
+    /** The row as a synced local note, keeping [keepingColorOf]'s color when the row has none. */
+    fun item(keepingColorOf: Item?): Item =
+        if (!hasIconColor && keepingColorOf != null) item.copy(iconColor = keepingColorOf.iconColor) else item
+
     /** The row as a synced local note. */
     val item: Item
         get() = Item(
             id = id, userId = userId, title = title, content = content, icon = icon,
-            isPinned = isPinned, showInMenuBar = showInMenuBar, showArchivedInMenuBar = showArchivedInMenuBar,
+            iconColor = iconColor, isPinned = isPinned, showInMenuBar = showInMenuBar, showArchivedInMenuBar = showArchivedInMenuBar,
             createdAt = createdAt, updatedAt = updatedAt, deletedAt = deletedAt, archivedAt = archivedAt,
             serverRevision = revision, syncStatus = ItemSyncStatus.Synced,
         )
@@ -47,6 +58,8 @@ data class RemoteItem(
                 title = o.string("title"),
                 content = o.string("content"),
                 icon = o.optionalString("icon"),
+                iconColor = o.optionalString("icon_color"),
+                hasIconColor = "icon_color" in o,
                 isPinned = o.bool("is_pinned"),
                 showInMenuBar = o.bool("show_in_menu_bar"),
                 showArchivedInMenuBar = o.bool("show_archived_in_menu_bar"),
@@ -95,6 +108,8 @@ class SyncItemParams(val item: Item) {
         put("title", item.title)
         put("content", item.content)
         put("icon", item.icon)
+        // Always sent, null for grey: a payload without it keeps the server's color.
+        put("icon_color", item.color.stored)
         put("is_pinned", item.isPinned)
         put("show_in_menu_bar", item.showInMenuBar)
         put("show_archived_in_menu_bar", item.showArchivedInMenuBar)

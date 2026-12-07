@@ -2,6 +2,8 @@
 // its default note (first pinned, then first).
 package com.forgottenthings.forgotten_things
 
+import com.forgottenthings.clue.core.IconColor
+import com.forgottenthings.forgotten_things.ui.iconColor
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.res.Configuration
@@ -104,11 +106,12 @@ private fun Picker(items: List<WidgetItem>, dark: Boolean, onPick: (WidgetItem) 
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val tint = Palette.iconColor(IconColor.fromStored(item.color), dark)
                     Box(
                         Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
-                            .background(Palette.ocean300.copy(alpha = if (dark) 0.16f else 0.12f)),
+                            .background(tint.copy(alpha = if (dark) 0.16f else 0.12f)),
                         contentAlignment = Alignment.Center,
-                    ) { ItemIcon(item.icon, 20.dp, Palette.ocean300) }
+                    ) { ItemIcon(item.icon, 20.dp, tint) }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         if (item.hasTitle) {

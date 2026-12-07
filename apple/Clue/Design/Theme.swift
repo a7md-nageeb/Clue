@@ -133,6 +133,14 @@ enum Haptics {
         #endif
     }
 
+    /// A long press that opens a menu: a firm tap the moment it lands.
+    static func longPress() {
+        #if os(iOS)
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred(intensity: 1)
+        #endif
+    }
+
     static func medium() {
         #if os(iOS)
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()

@@ -10,7 +10,7 @@ Defined in `supabase/migrations/`.
 - Clients may only `select` their own rows (RLS on `user_id = auth.uid()`). Every write goes through the `sync_item(p_item jsonb, p_expected_revision bigint)` RPC.
 - A trigger adds 1 to `revision` on every update.
 - Every insert or update gets a new `sync_cursor` from one global sequence. Writes are serialised per account with an advisory lock, so a client never sees a higher cursor while a lower one is still uncommitted.
-- Deleted rows are kept as **tombstones**: `deleted_at` is set, title and content are `''`, `icon` and `archived_at` are null, the flags are false, and `created_at = updated_at = deleted_at`. A check constraint enforces this.
+- Deleted rows are kept as **tombstones**: `deleted_at` is set, title and content are `''`, `icon`, `icon_color` and `archived_at` are null, the flags are false, and `created_at = updated_at = deleted_at`. A check constraint enforces this.
 
 ### `sync_item` outcomes
 
@@ -28,7 +28,9 @@ A delete is sent as `{id, user_id, deleted_at}`. The server turns it into a tomb
 
 One row per note, keyed by `id` (UUID v4 generated on the client):
 
-`id, user_id (null = guest), title, content, search_title, search_content, icon, is_pinned, show_in_menu_bar, show_archived_in_menu_bar, created_at, updated_at, deleted_at, archived_at, server_revision, sync_status`
+`id, user_id (null = guest), title, content, search_title, search_content, icon, is_pinned, show_in_menu_bar, show_archived_in_menu_bar, created_at, updated_at, deleted_at, archived_at, server_revision, sync_status, icon_color`
+
+`icon_color` is `blue`, `red`, `yellow`, `green` or `purple`; null is the default grey, and an unknown value reads as grey. Native clients send `icon_color` on every live save (null for grey). A payload without the key, as the Flutter app sends, keeps the colour already on the server (see `icon-colors.md`).
 
 - `sync_status` is `synced`, `pending_insert`, `pending_update` or `pending_delete`. Anything other than `synced` is queued for upload.
 - `server_revision` is the server revision this local version is based on. It is null for a note the server has never acknowledged.
@@ -78,4 +80,4 @@ Every pass remembers which account it started for. If the account changes or sig
 
 ## Backup format
 
-Export and import use JSON `{"format":"clue-notes","version":1,"exported_at":…,"notes":[{title, content, icon, pinned, show_in_menu_bar, show_archived_in_menu_bar, created_at, archived_at}]}`. Import creates new UUIDs, sets `updated_at = now`, and marks notes `pending_insert` when signed in (`synced` in guest mode). It inserts and never overwrites. See `lib/core/database/note_backup.dart`.
+Export and import use JSON `{"format":"clue-notes","version":1,"exported_at":…,"notes":[{title, content, icon, pinned, show_in_menu_bar, show_archived_in_menu_bar, created_at, archived_at, icon_color?}]}`. `icon_color` is written only when it isn't grey; a missing or unknown value imports as grey. Import creates new UUIDs, sets `updated_at = now`, and marks notes `pending_insert` when signed in (`synced` in guest mode). It inserts and never overwrites. See `lib/core/database/note_backup.dart`.

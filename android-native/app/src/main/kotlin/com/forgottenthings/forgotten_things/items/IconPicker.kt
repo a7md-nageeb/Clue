@@ -1,6 +1,12 @@
 // IconPickerSheet in lib/features/items/views/edit_item_screen.dart.
 package com.forgottenthings.forgotten_things.items
 
+import com.forgottenthings.forgotten_things.ui.cardSurface
+import com.forgottenthings.forgotten_things.ui.secondarySurface
+import com.forgottenthings.forgotten_things.ui.iconColor
+import com.forgottenthings.forgotten_things.ui.IconColorDots
+import com.forgottenthings.clue.core.IconRenames
+import com.forgottenthings.clue.core.IconColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -26,6 +32,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -63,29 +70,74 @@ import com.forgottenthings.forgotten_things.ui.nunito
 import com.forgottenthings.forgotten_things.ui.tap
 import com.forgottenthings.forgotten_things.ui.white
 import com.forgottenthings.clue.core.IconSearch
+import com.forgottenthings.clue.core.IconTags
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.launch
 
+/** Suggestions and recently used icons together. */
 private const val SUGGESTED = "Suggested"
-private const val RECENT = "Recently Used"
+
+/** A labelled run of icons in the picker's grid; no title for a plain grid. */
+private class IconSection(val title: String?, val icons: List<String>)
 val IconPickerScrim = Color(0x1F1A1A1A)
 
+/** The note-friendly groups from icon-tags.json, limited to icons this build ships. */
+private val pickerGroups by lazy {
+    IconTags.groups.map { (name, icons) -> name to icons.filter { it in IconCatalog.allSet } }.filter { it.second.isNotEmpty() }
+}
+
 @Composable
-fun IconPicker(recent: List<String>, suggested: List<String>, onPick: (String) -> Unit, onClose: () -> Unit) {
+fun IconPicker(
+    recent: List<String>,
+    suggested: List<String>,
+    color: IconColor,
+    /** Called as soon as a dot is picked, so the note takes the color without an icon. */
+    onColor: (IconColor) -> Unit = {},
+    onPick: (String, IconColor) -> Unit,
+    onClose: () -> Unit,
+) {
     val dark = Clue.dark
+    // Picking a dot recolors the grid; picking an icon saves both.
+    var picked by remember { mutableStateOf(color) }
+    val pick: (String) -> Unit = { onPick(it, picked) }
+    val tint = Palette.iconColor(picked, dark)
     val scope = rememberCoroutineScope()
     val height = LocalConfiguration.current.screenHeightDp.dp * 0.8f
     val bottom = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
     var query by remember { mutableStateOf("") }
-    val recentIcons = remember(recent) { recent.filter { it in IconCatalog.allSet }.distinct() }
+    val recentIcons = remember(recent) { recent.map(IconRenames::current).filter { it in IconCatalog.allSet }.distinct() }
     val suggestedIcons = remember(suggested) { suggested.filter { it in IconCatalog.allSet } }
-    // Suggested (icons matching the note's words) opens first when there are any.
-    val tabs = remember(recentIcons, suggestedIcons) {
-        (if (suggestedIcons.isNotEmpty()) listOf(SUGGESTED) else emptyList()) +
-            (if (recentIcons.isNotEmpty()) listOf(RECENT) else emptyList()) + IconCatalog.categories.map { it.first }
+    // Suggested opens first when it has any: up to six icons matching the
+    // note's words on top, then recently used.
+    val suggestedSections = remember(recentIcons, suggestedIcons) {
+        val top = suggestedIcons.take(6)
+        val rest = recentIcons.filter { it !in top }
+        listOfNotNull(
+            top.takeIf { it.isNotEmpty() }?.let { IconSection("Suggestions", it) },
+            rest.takeIf { it.isNotEmpty() }?.let { IconSection("Recently used", it) },
+        )
     }
-    val pages = remember(recentIcons, suggestedIcons) {
-        (if (suggestedIcons.isNotEmpty()) listOf(suggestedIcons) else emptyList()) +
-            (if (recentIcons.isNotEmpty()) listOf(recentIcons) else emptyList()) + IconCatalog.categories.map { it.second }
+    val tabs = remember(suggestedSections) {
+        (if (suggestedSections.isNotEmpty()) listOf(SUGGESTED) else emptyList()) + pickerGroups.map { it.first }
+    }
+    val pages = remember(suggestedSections) {
+        (if (suggestedSections.isNotEmpty()) listOf(suggestedSections) else emptyList()) +
+            pickerGroups.map { listOf(IconSection(null, it.second)) }
     }
     val pager = rememberPagerState { tabs.size }
     val tabList = rememberLazyListState()
@@ -105,7 +157,8 @@ fun IconPicker(recent: List<String>, suggested: List<String>, onPick: (String) -
                 color = if (dark) Palette.darkSurface.copy(alpha = 0.92f) else Palette.charcoal50.copy(alpha = 0.96f),
                 border = if (dark) white(0.08f) else white(0.96f),
             )
-            .padding(top = 16.dp, bottom = 16.dp + bottom),
+            // The grid runs to the sheet's bottom edge and fades out there.
+            .padding(top = 16.dp),
     ) {
         Box(
             Modifier.align(Alignment.CenterHorizontally).size(48.dp, 5.dp)
@@ -113,19 +166,22 @@ fun IconPicker(recent: List<String>, suggested: List<String>, onPick: (String) -
         )
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("Choose Icon", Modifier.weight(1f), style = nunito(20f, 800, if (dark) Color.White else Palette.charcoal900))
+            BasicText("Select icon", Modifier.weight(1f), style = nunito(24f, 700, if (dark) Color.White else Palette.charcoal900))
             SecondaryButton(onClose, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
                 Icon(R.drawable.ic_line_x, 24.dp, if (dark) Color.White else Palette.ocean900)
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
+        // Color first, then the icon search.
+        IconColorDots(picked, Modifier.padding(horizontal = 20.dp), dotSize = 20.dp, tiles = true) { picked = it; onColor(it) }
+        Spacer(Modifier.height(24.dp))
         Row(
             Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(56.dp)
-                .glassCard(dark, radius = 200.dp, color = white(if (dark) 0.04f else 0.9f), border = if (dark) white(0.08f) else white(0.96f))
+                .cardSurface(dark, 200.dp) { glassCard(false, radius = 200.dp, color = white(0.9f), border = white(0.96f)) }
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(R.drawable.ic_line_search, 24.dp, if (dark) Palette.white60 else Palette.ocean900)
+            Icon(R.drawable.ic_line_magnifying_glass, 24.dp, if (dark) Palette.white60 else Palette.ocean900)
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
                 if (query.isEmpty()) BasicText("Search 700+ icons...", style = nunito(16f, 500, if (dark) Palette.white38 else Color(0x590F2343)))
@@ -154,14 +210,14 @@ fun IconPicker(recent: List<String>, suggested: List<String>, onPick: (String) -
                     TabChip(tab, pager.currentPage == index) { scope.launch { pager.animateScrollToPage(index) } }
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            HorizontalPager(pager, Modifier.weight(1f)) { page -> IconGrid(pages[page], onPick) }
+            Spacer(Modifier.height(12.dp))
+            HorizontalPager(pager, Modifier.weight(1f)) { page -> IconGrid(pages[page], tint, bottom, pick) }
         } else if (results.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 BasicText("No icons match your search", style = nunito(16f, 500, if (dark) Palette.white60 else Palette.charcoal400))
             }
         } else {
-            Box(Modifier.weight(1f)) { IconGrid(results, onPick) }
+            Box(Modifier.weight(1f)) { IconGrid(listOf(IconSection(null, results)), tint, bottom, pick) }
         }
     }
 }
@@ -183,25 +239,71 @@ private fun TabChip(label: String, active: Boolean, onTap: () -> Unit) {
     ) { BasicText(label, style = nunito(16f, 700, text)) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun IconGrid(icons: List<String>, onPick: (String) -> Unit) {
+private fun IconGrid(sections: List<IconSection>, tint: Color, bottomInset: Dp, onPick: (String) -> Unit) {
     val dark = Clue.dark
     LazyVerticalGrid(
         GridCells.Fixed(6),
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        Modifier.fillMaxSize().fadingEdges(top = 12.dp, bottom = 40.dp),
+        // Room above for the tiles' shadows, and below for the last row to
+        // scroll clear of the fade and the navigation bar.
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 56.dp + bottomInset),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(icons, key = { it }) { name ->
-            Box(
-                Modifier.aspectRatio(1f)
-                    .background(if (dark) white(0.06f) else Color.White, RoundedCornerShape(16.dp))
-                    .border(1.dp, if (dark) white(0.08f) else Color(0x14141414), RoundedCornerShape(16.dp))
-                    .tap { onPick(name) }
-                    .padding(10.dp),
-                contentAlignment = Alignment.Center,
-            ) { ItemIcon(name, 24.dp, if (dark) Palette.white70 else Palette.primaryOcean) }
+        sections.forEachIndexed { index, section ->
+        // The section's label across the whole row.
+        section.title?.let { title ->
+            item(key = "header-$title", span = { GridItemSpan(maxLineSpan) }) {
+                BasicText(
+                    title,
+                    Modifier.padding(top = if (index == 0) 0.dp else 12.dp),
+                    style = nunito(14f, 700, if (dark) Palette.white60 else Palette.charcoal500),
+                )
+            }
+        }
+        items(section.icons, key = { it }) { name ->
+            val label = IconSearch.nameOf(name)
+            // The icon's name on a long press, and for TalkBack.
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                tooltip = {
+                    PlainTooltip(
+                        containerColor = if (dark) Palette.charcoal50 else Palette.charcoal900,
+                        shape = RoundedCornerShape(8.dp),
+                    ) { BasicText(label, style = nunito(14f, 600, if (dark) Palette.charcoal900 else Palette.charcoal50)) }
+                },
+                state = rememberTooltipState(),
+            ) {
+                Box(
+                    Modifier.aspectRatio(1f)
+                        .secondarySurface(dark, 16.dp)
+                        .tap { onPick(name) }
+                        .semantics(mergeDescendants = true) { contentDescription = label; role = Role.Button }
+                        .padding(10.dp),
+                    contentAlignment = Alignment.Center,
+                ) { ItemIcon(name, 24.dp, tint) }
+            }
+        }
         }
     }
 }
+
+/** Soft edges instead of a hard cut: the content fades out over [top] and [bottom]. */
+private fun Modifier.fadingEdges(top: Dp, bottom: Dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val topPx = top.toPx()
+        val bottomPx = bottom.toPx()
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = topPx),
+            size = size.copy(height = topPx), blendMode = BlendMode.DstIn,
+        )
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - bottomPx, endY = size.height),
+            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - bottomPx),
+            size = size.copy(height = bottomPx), blendMode = BlendMode.DstIn,
+        )
+    }

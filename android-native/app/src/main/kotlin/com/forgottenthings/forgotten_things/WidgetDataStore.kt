@@ -17,6 +17,7 @@ data class WidgetItem(
     val title: String,
     val content: String,
     val icon: String,
+    val color: String? = null,
     val isPinned: Boolean,
     val hasTitle: Boolean,
     val displayTitle: String,
@@ -65,7 +66,7 @@ object WidgetDataStore {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
         }
 
-    /** "person-square" -> "Person square", "stickyNote" -> "Sticky note". */
+    /** "person-square" -> "Person square", "sticky-note" -> "Sticky note". */
     fun displayName(icon: String): String {
         val words = mutableListOf<String>()
         val current = StringBuilder()
@@ -109,6 +110,7 @@ object WidgetDataStore {
                     title = title,
                     content = content,
                     icon = obj.optString("icon", "note"),
+                    color = obj.optString("color").ifEmpty { null },
                     isPinned = obj.optBoolean("isPinned", false),
                     hasTitle = hasTitle,
                     displayTitle = obj.optString("displayTitle", if (hasTitle) title else content),

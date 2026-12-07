@@ -7,6 +7,11 @@ public struct RemoteItem: Decodable, Sendable {
     public var title: String
     public var content: String
     public var icon: String?
+    /// Missing when the server predates icon colors.
+    public var iconColor: String?
+    /// False when the row has no `icon_color` key (a server without colors).
+    /// The note's color is then kept, like the server keeps it for payloads without one.
+    public var hasIconColor: Bool
     public var isPinned: Bool
     public var showInMenuBar: Bool
     public var showArchivedInMenuBar: Bool
@@ -20,6 +25,7 @@ public struct RemoteItem: Decodable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, content, icon, revision
+        case iconColor = "icon_color"
         case userId = "user_id"
         case isPinned = "is_pinned"
         case showInMenuBar = "show_in_menu_bar"
@@ -44,6 +50,8 @@ public struct RemoteItem: Decodable, Sendable {
         title = try c.decode(String.self, forKey: .title)
         content = try c.decode(String.self, forKey: .content)
         icon = try c.decodeIfPresent(String.self, forKey: .icon)
+        iconColor = try c.decodeIfPresent(String.self, forKey: .iconColor)
+        hasIconColor = c.contains(.iconColor)
         isPinned = try c.decode(Bool.self, forKey: .isPinned)
         showInMenuBar = try c.decode(Bool.self, forKey: .showInMenuBar)
         showArchivedInMenuBar = try c.decode(Bool.self, forKey: .showArchivedInMenuBar)
@@ -55,6 +63,13 @@ public struct RemoteItem: Decodable, Sendable {
         syncCursor = try c.decodeIfPresent(Int64.self, forKey: .syncCursor)
     }
 
+    /// The row as a synced local note, keeping `local`'s color when the row has none.
+    public func item(keepingColorOf local: Item?) -> Item {
+        var item = item
+        if !hasIconColor, let local { item.iconColor = local.iconColor }
+        return item
+    }
+
     /// The row as a synced local note.
     public var item: Item {
         Item(
@@ -63,6 +78,7 @@ public struct RemoteItem: Decodable, Sendable {
             title: title,
             content: content,
             icon: icon,
+            iconColor: iconColor,
             isPinned: isPinned,
             showInMenuBar: showInMenuBar,
             showArchivedInMenuBar: showArchivedInMenuBar,
@@ -111,6 +127,7 @@ struct ItemPayload: Encodable {
 
     enum Key: String, CodingKey {
         case id, title, content, icon
+        case iconColor = "icon_color"
         case userId = "user_id"
         case isPinned = "is_pinned"
         case showInMenuBar = "show_in_menu_bar"
@@ -132,6 +149,8 @@ struct ItemPayload: Encodable {
         try c.encode(item.title, forKey: .title)
         try c.encode(item.content, forKey: .content)
         try c.encode(item.icon, forKey: .icon)
+        // Always sent, null for grey: a payload without it keeps the server's color.
+        try c.encode(item.color.stored, forKey: .iconColor)
         try c.encode(item.isPinned, forKey: .isPinned)
         try c.encode(item.showInMenuBar, forKey: .showInMenuBar)
         try c.encode(item.showArchivedInMenuBar, forKey: .showArchivedInMenuBar)

@@ -17,7 +17,6 @@ class ForgottenThingsWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val EXTRA_ITEM_ID = "com.forgottenthings.forgotten_things.EXTRA_ITEM_ID"
-        const val EXTRA_ITEM_CONTENT = "com.forgottenthings.forgotten_things.EXTRA_ITEM_CONTENT"
         const val ACTION_COPY = "com.forgottenthings.forgotten_things.action.COPY"
         private const val ACTION_FILTER = "com.forgottenthings.forgotten_things.action.FILTER"
         private const val EXTRA_FILTER_ICON = "com.forgottenthings.forgotten_things.EXTRA_FILTER_ICON"
@@ -88,7 +87,7 @@ class ForgottenThingsWidgetProvider : AppWidgetProvider() {
         val views = try {
             buildViews(context, appWidgetManager, appWidgetId)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to build widget $appWidgetId", e)
+            Log.e(TAG, "Failed to build widget (${e.javaClass.simpleName})")
             RemoteViews(context.packageName, R.layout.widget_fallback)
         }
         try {
@@ -96,7 +95,7 @@ class ForgottenThingsWidgetProvider : AppWidgetProvider() {
             @Suppress("DEPRECATION")
             appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_list_view)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to apply widget $appWidgetId", e)
+            Log.e(TAG, "Failed to apply widget (${e.javaClass.simpleName})")
             appWidgetManager.updateAppWidget(
                 appWidgetId,
                 RemoteViews(context.packageName, R.layout.widget_fallback),
@@ -130,6 +129,20 @@ class ForgottenThingsWidgetProvider : AppWidgetProvider() {
             views.setViewVisibility(R.id.widget_logo, View.GONE)
             views.setViewVisibility(R.id.widget_title, View.VISIBLE)
         }
+
+        if (WidgetDataStore.notesArePrivate(context)) {
+            views.setViewVisibility(R.id.widget_chip_row_1, View.GONE)
+            views.setViewVisibility(R.id.widget_chip_row_2, View.GONE)
+            views.setViewVisibility(R.id.widget_list_view, View.GONE)
+            views.setViewVisibility(R.id.widget_empty_view, View.VISIBLE)
+            views.setTextViewText(R.id.widget_empty_view, context.getString(R.string.widget_notes_private))
+            views.setOnClickPendingIntent(R.id.widget_empty_view, openApp)
+            return views
+        }
+        views.setTextViewText(R.id.widget_empty_view, context.getString(R.string.widget_empty))
+        views.setViewVisibility(R.id.widget_list_view, View.VISIBLE)
+        views.setViewVisibility(R.id.widget_empty_view, View.GONE)
+        views.setOnClickPendingIntent(R.id.widget_empty_view, openApp)
 
         val snapshot = WidgetDataStore.loadSnapshot(context)
         if (snapshot != null && snapshot.items.isNotEmpty()) {

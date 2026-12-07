@@ -1,5 +1,5 @@
 // The app's look for widgets: Nunito, the raised note cards and the app's
-// background colours, with plain versions for the tinted and clear styles.
+// background colors, with plain versions for the tinted and clear styles.
 import SwiftUI
 import WidgetKit
 
@@ -17,7 +17,7 @@ extension Font {
 
 struct WidgetTheme {
   let dark: Bool
-  /// Tinted or clear home screen: the system colours everything, so cards
+  /// Tinted or clear home screen: the system colors everything, so cards
   /// drop their fills and shadows and icons take the accent.
   let plain: Bool
 
@@ -27,6 +27,22 @@ struct WidgetTheme {
   }
 
   var accent: Color { Color(uiColor: WidgetPalette.ocean300) }
+
+  /// A note's icon color, the same Hewar steps as Palette.iconColor in the
+  /// app. Tinted home screens color everything themselves.
+  func icon(_ stored: String?) -> Color {
+    func rgb(_ value: UInt32) -> Color {
+      Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+    }
+    switch stored {
+    case "red": return rgb(0xFF6464)
+    case "yellow": return rgb(dark ? 0xFFDC49 : 0xFFE472)
+    case "green": return rgb(dark ? 0x2CC75C : 0x1BA546)
+    case "purple": return rgb(0x796AD1)
+    case "blue": return accent
+    default: return rgb(dark ? 0xE5E5E8 : 0x5C5C5E)
+    }
+  }
   var primaryText: Color { plain || dark ? .white : Color(uiColor: WidgetPalette.ocean900) }
   var secondaryText: Color {
     plain ? .white.opacity(0.6) : dark ? .white.opacity(0.6) : Color(uiColor: WidgetPalette.charcoal500)

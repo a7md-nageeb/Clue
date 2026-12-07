@@ -136,7 +136,12 @@ object WidgetDataStore {
         return BitmapFactory.decodeFile(file.absolutePath, opts)
     }
 
+    fun notesArePrivate(context: Context): Boolean =
+        context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getBoolean("flutter.biometrics_enabled", false)
+
     fun loadSnapshot(context: Context): WidgetSnapshot? {
+        if (notesArePrivate(context)) return null
         val file = snapshotFile(context)
         if (!file.exists()) return null
         return try {

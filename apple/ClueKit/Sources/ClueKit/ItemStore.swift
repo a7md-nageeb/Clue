@@ -53,6 +53,11 @@ public final class ItemStore: Sendable {
         }
     }
 
+    /// Recolors a note's icon. It's an edit like any other, so it syncs.
+    public func setIconColor(id: String, userId: String?, color: IconColor, now: Date = Date()) async throws {
+        try await edit(id: id, userId: userId, now: now) { item in item.color = color }
+    }
+
     /// Soft delete: the content stays on the device until the server
     /// acknowledges, so undo can bring it back.
     public func softDelete(id: String, now: Date = Date()) async throws {
@@ -147,6 +152,27 @@ public final class ItemStore: Sendable {
         try await writer.read { db in try Self.cursor(db, userId: userId) }
     }
 
+    /// Once per account, the first time the server is seen storing colors:
+    /// colored notes that synced while it ignored them are queued to upload
+    /// again, so other devices get their colors. Returns whether any were queued.
+    public func requeueColorsOnce(userId: String) async throws -> Bool {
+        try await writer.write { db in
+            let key = "icon_colors_uploaded.\(userId)"
+            if try String.fetchOne(db, sql: "SELECT value FROM app_meta WHERE key = ?", arguments: [key]) != nil {
+                return false
+            }
+            try db.execute(sql: "INSERT INTO app_meta (key, value) VALUES (?, '1')", arguments: [key])
+            try db.execute(
+                sql: """
+                    UPDATE items SET sync_status = 'pending_update'
+                    WHERE user_id = ? AND sync_status = 'synced' AND deleted_at IS NULL AND icon_color IS NOT NULL
+                    """,
+                arguments: [userId]
+            )
+            return db.changesCount > 0
+        }
+    }
+
     static func cursor(_ db: Database, userId: String) throws -> Int64 {
         try Int64.fetchOne(
             db,
@@ -171,7 +197,9 @@ public final class ItemStore: Sendable {
 
     /// Applies one pulled page and moves the checkpoint to `cursor`.
     /// Does nothing if the checkpoint is already at or past `cursor`.
-    public func applySyncPage(userId: String, cursor: Int64, remoteItems: [Item]) async throws {
+    public func applySyncPage(
+        userId: String, cursor: Int64, remoteItems: [Item], keepingLocalColor: Set<String> = []
+    ) async throws {
         try await writer.write { db in
             guard cursor > (try Self.cursor(db, userId: userId)) else { return }
 
@@ -181,6 +209,8 @@ public final class ItemStore: Sendable {
                     // upload checks it against the server, deletions included.
                     let isNewer = local.serverRevision.map { (remote.serverRevision ?? 0) > $0 } ?? true
                     if local.userId == userId, local.syncStatus == .synced, isNewer {
+                        var remote = remote
+                        if keepingLocalColor.contains(remote.id) { remote.iconColor = local.iconColor }
                         try remote.upsert(db)
                     }
                 } else if remote.deletedAt == nil {

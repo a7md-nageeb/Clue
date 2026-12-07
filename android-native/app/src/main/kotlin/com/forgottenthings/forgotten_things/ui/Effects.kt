@@ -2,6 +2,7 @@
 // BoxShadow, drawn on the Compose canvas.
 package com.forgottenthings.forgotten_things.ui
 
+import androidx.compose.ui.draw.clip
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeBlurStyleScope
@@ -203,7 +204,7 @@ fun Modifier.boxDecoration(
 
 /**
  * Note cards, styled like the note screen's icon and title cards: a
- * near-white fill (the dark card colour in dark mode), a soft rim, a faint
+ * near-white fill (the dark card color in dark mode), a soft rim, a faint
  * top highlight in dark mode, and a wide, faint shadow. Put [noteCardShadow]
  * before any clip so the shadow isn't cut off. Uses Compose's shadow
  * modifiers, which the GPU renders and caches, so long lists scroll smoothly.
@@ -215,6 +216,14 @@ fun Modifier.noteCardShadow(dark: Boolean, radius: Dp = 16.dp): Modifier {
         // around the card; the rim gives the card its outline.
         .dropShadow(shape, Shadow(16.dp, Color(if (dark) 0x29000000 else 0x0C000000), offset = DpOffset(0.dp, 4.dp)))
 }
+
+/**
+ * Any other container (search bar, settings cards, text fields) in the home
+ * cards' style: in dark mode the same shadow, fill, highlight and rim as
+ * [noteCard]; in light mode, [light]. Children are clipped to the shape.
+ */
+fun Modifier.cardSurface(dark: Boolean, radius: Dp = 16.dp, light: Modifier.() -> Modifier): Modifier =
+    if (dark) noteCardShadow(true, radius).clip(RoundedCornerShape(radius)).noteCard(true, radius) else light()
 
 fun Modifier.noteCard(dark: Boolean, radius: Dp = 16.dp): Modifier {
     val shape = RoundedCornerShape(radius)

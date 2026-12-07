@@ -12,6 +12,8 @@ object Haptics {
     }
     fun selection(view: View) = view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     fun light(view: View) = view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    /** A long press that opens a menu: the system's long-press buzz. */
+    fun longPress(view: View) = view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     fun medium(view: View) = view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     fun heavy(view: View) = view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
 }

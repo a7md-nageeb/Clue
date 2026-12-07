@@ -1,0 +1,4 @@
+project_id = "clue"
+
+[db.seed]
+enabled = false

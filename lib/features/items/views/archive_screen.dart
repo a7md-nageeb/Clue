@@ -34,77 +34,72 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
 
     return Scaffold(
       backgroundColor: isDark ? AppTheme.darkSurface : AppTheme.charcoal50,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: archivedAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e')),
-              data: (items) {
-                if (items.isEmpty) return _buildEmptyState(isDark, topInset);
-                return ListView.builder(
-                  padding: EdgeInsets.fromLTRB(20, topInset + 96, 20, 32),
-                  itemCount: items.length,
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    return Padding(
-                      key: ValueKey(item.id),
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: SwipeToDelete(
-                        isOpen: _openSwipeItemId == item.id,
-                        onOpenChanged: (open) => setState(() {
-                          _openSwipeItemId = open
-                              ? item.id
-                              : (_openSwipeItemId == item.id
-                                    ? null
-                                    : _openSwipeItemId);
-                        }),
-                        archiveIconName: 'inbox',
-                        onArchive: () => toggleItemArchived(
-                          context: context,
-                          ref: ref,
-                          item: item,
-                        ),
-                        onDelete: () => confirmAndDeleteItem(
-                          context: context,
-                          ref: ref,
-                          item: item,
-                        ),
-                        child: _ArchivedItemCard(
-                          item: item,
-                          isDark: isDark,
-                          textSizeIndex: textSizeIndex,
-                          onTap: () {
-                            if (_openSwipeItemId == item.id) {
-                              setState(() => _openSwipeItemId = null);
-                              return;
-                            }
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => ItemDetailSheet(item: item),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    );
-                  },
+      body: ScrollingHeaderStack(
+        headerBuilder: (borderOpacity) =>
+            _buildHeader(context, isDark, borderOpacity),
+        child: archivedAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: Text('Error: $e')),
+          data: (items) {
+            if (items.isEmpty) return _buildEmptyState(isDark, topInset);
+            return ListView.builder(
+              padding: EdgeInsets.fromLTRB(20, topInset + 96, 20, 32),
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return Padding(
+                  key: ValueKey(item.id),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: SwipeToDelete(
+                    isOpen: _openSwipeItemId == item.id,
+                    onOpenChanged: (open) => setState(() {
+                      _openSwipeItemId = open
+                          ? item.id
+                          : (_openSwipeItemId == item.id
+                                ? null
+                                : _openSwipeItemId);
+                    }),
+                    archiveIconName: 'inbox',
+                    onArchive: () => toggleItemArchived(
+                      context: context,
+                      ref: ref,
+                      item: item,
+                    ),
+                    onDelete: () => confirmAndDeleteItem(
+                      context: context,
+                      ref: ref,
+                      item: item,
+                    ),
+                    child: _ArchivedItemCard(
+                      item: item,
+                      isDark: isDark,
+                      textSizeIndex: textSizeIndex,
+                      onTap: () {
+                        if (_openSwipeItemId == item.id) {
+                          setState(() => _openSwipeItemId = null);
+                          return;
+                        }
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ItemDetailSheet(item: item),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 );
               },
-            ),
-          ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: _buildHeader(context, isDark),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context, bool isDark) {
+  Widget _buildHeader(BuildContext context, bool isDark, double borderOpacity) {
     final topInset = MediaQuery.paddingOf(context).top;
     return PageHeaderGlass(
+      borderOpacity: borderOpacity,
       padding: EdgeInsets.fromLTRB(20, topInset + 12, 20, 20),
       child: Row(
         children: [
@@ -114,7 +109,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
             padding: EdgeInsets.zero,
             onTap: () => Navigator.of(context).pop(),
             child: SvgPicture.asset(
-              IconAssets.getLinePath('arrow-left-alt2'),
+              IconAssets.getLinePath('arrow-left'),
               width: 24,
               height: 24,
               colorFilter: ColorFilter.mode(

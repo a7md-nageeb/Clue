@@ -2,32 +2,11 @@ import Foundation
 import Testing
 @testable import ClueKit
 
-/// The same cases as IconSearchTests.kt. Each search should find its icon
-/// among the first few results, as someone would type it.
+/// The same tests as IconSearchTests.kt, on the shared cases in
+/// docs/native-migration/icon-search-cases.json (IconSearchCases).
 @Suite("Icon search")
 struct IconSearchTests {
-    static let searches: [(String, String)] = [
-        ("groceries", "shoppingCart"),
-        ("internet", "wifi"),
-        ("wifi", "wifi"),
-        ("flight", "plane"),
-        ("ice cream", "iceCream"),
-        ("door code", "key"),
-        ("parking", "car"),
-        ("hotel", "bed"),
-        ("bank card", "creditCard"),
-        ("password", "lock-locked"),
-        ("passport", "passport"),
-        ("blood type", "droplet"),
-        ("luggage", "suitcase"),
-        ("spotify", "logo-spotify"),
-        ("home address", "house"),
-        ("shopping cart", "shoppingCart"),
-        ("credt card", "creditCard"),
-        ("car", "car"),
-    ]
-
-    @Test(arguments: searches)
+    @Test(arguments: IconSearchCases.searches)
     func findsTheIcon(query: String, icon: String) {
         let top = Array(IconSearch.search(query).prefix(5))
         #expect(top.contains(icon), "\(query) → \(top)")
@@ -40,7 +19,7 @@ struct IconSearchTests {
 
     @Test func variantsFollowTheirMainIcon() {
         let results = IconSearch.search("fish")
-        #expect(results.firstIndex(of: "fish")! < results.firstIndex(of: "fish-alt2")!)
+        #expect(results.firstIndex(of: "fish")! < results.firstIndex(of: "fish-diagonal")!)
     }
 
     @Test func emptyQueryFindsNothing() {
@@ -48,22 +27,43 @@ struct IconSearchTests {
     }
 
     @Test func everyCatalogIconHasTags() {
-        #expect(IconTags.entries.count == 722)
+        #expect(IconTags.entries.count == 760)
         #expect(IconTags.entries.allSatisfy { !$0.name.isEmpty && !$0.tags.isEmpty })
     }
 
     @Test func splitsCodeNames() {
         #expect(IconSearch.words(ofId: "shoppingCart") == "shopping cart")
         #expect(IconSearch.words(ofId: "fish-alt2") == "fish")
+        #expect(IconSearch.words(ofId: "gift-alt1") == "gift")
+        #expect(IconSearch.words(ofId: "shopping-cart") == "shopping cart")
         #expect(IconSearch.words(ofId: "battery-25%") == "battery 25%")
         #expect(IconSearch.words(ofId: "tower-bigBen") == "tower big ben")
     }
 
-    @Test func suggestsIconsFromTheNote() {
-        #expect(IconSearch.suggestions(title: "Wi-Fi password", content: "sunny-garden-42").prefix(3).contains("wifi"))
-        #expect(IconSearch.suggestions(title: "Flight to Dubai", content: "EK 202, seat 14A").prefix(3).contains("plane"))
-        #expect(IconSearch.suggestions(title: "Parking spot", content: "Level B2").prefix(3).contains("car"))
-        #expect(IconSearch.suggestions(title: "Hotel room", content: "412").prefix(3).contains("bed"))
+    @Test(arguments: IconSearchCases.suggestions)
+    func suggestsIconsFromTheNote(title: String, content: String, icon: String) {
+        let top = Array(IconSearch.suggestions(title: title, content: content).prefix(3))
+        #expect(top.contains(icon), "\(title) → \(top)")
+    }
+
+    @Test func everyIconIsInOneGroup() {
+        #expect(IconTags.groups.count == 14)
+        let grouped = IconTags.groups.flatMap(\.icons)
+        #expect(grouped.count == Set(grouped).count)
+        #expect(Set(grouped) == Set(IconTags.entries.map(\.id)))
+    }
+
+    @Test func namesIcons() {
+        #expect(IconSearch.name(ofId: "shopping-cart") == "Shopping cart")
+    }
+
+    @Test func oldIconNamesDrawTheirNewIcon() {
+        #expect(IconRenames.current("shoppingCart") == "shopping-cart")
+        #expect(IconRenames.current("search") == "magnifying-glass")
+        #expect(IconRenames.current("car") == "car")
+        #expect(Set(IconRenames.names("chat-bubbles")) == ["chat-bubbles", "messages", "politics-debate"])
+        let ids = Set(IconTags.entries.map(\.id))
+        #expect(IconRenames.map.values.allSatisfy(ids.contains))
     }
 
     @Test func noSuggestionsForEmptyOrCommonWords() {

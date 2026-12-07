@@ -35,6 +35,8 @@ object NoteBackup {
                     put("content", note.content)
                     put("created_at", Timestamp.format(note.createdAt))
                     put("icon", note.icon)
+                    // Only when the color isn't grey; older files have none.
+                    note.color.stored?.let { put("icon_color", it) }
                     put("pinned", note.isPinned)
                     put("show_archived_in_menu_bar", note.showArchivedInMenuBar)
                     put("show_in_menu_bar", note.showInMenuBar)
@@ -70,6 +72,7 @@ object NoteBackup {
                     title = note.string("title"),
                     content = note.string("content"),
                     icon = note.optionalString("icon"),
+                    iconColor = IconColor.fromStored(note["icon_color"]?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }).stored,
                     isPinned = note.bool("pinned"),
                     showInMenuBar = note.bool("show_in_menu_bar"),
                     showArchivedInMenuBar = note.bool("show_archived_in_menu_bar"),

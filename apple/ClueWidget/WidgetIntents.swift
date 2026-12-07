@@ -64,7 +64,8 @@ struct FilterCategoryIntent: AppIntent {
   }
 
   func perform() async throws -> some IntentResult {
-    let current = WidgetDataStore.selectedFilter
+    // A filter saved under a name the icon pack has since renamed matches its chip.
+    let current = WidgetDataStore.selectedFilter.map(WidgetDataStore.loadSnapshot().current)
     if icon.isEmpty || current == icon {
       WidgetDataStore.selectedFilter = nil
     } else {

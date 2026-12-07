@@ -19,6 +19,7 @@ public enum NoteBackup {
                     title: note.title,
                     content: note.content,
                     icon: note.icon,
+                    iconColor: note.color.stored,
                     pinned: note.isPinned,
                     showInMenuBar: note.showInMenuBar,
                     showArchivedInMenuBar: note.showArchivedInMenuBar,
@@ -64,6 +65,7 @@ public enum NoteBackup {
                 title: note.title,
                 content: note.content,
                 icon: note.icon,
+                iconColor: IconColor(stored: note.iconColor).stored,
                 isPinned: note.pinned,
                 showInMenuBar: note.showInMenuBar,
                 showArchivedInMenuBar: note.showArchivedInMenuBar,
@@ -97,6 +99,8 @@ public enum NoteBackup {
         var title: String
         var content: String
         var icon: String?
+        /// Written only when the color isn't grey; older files have none.
+        var iconColor: String?
         var pinned: Bool
         var showInMenuBar: Bool
         var showArchivedInMenuBar: Bool
@@ -105,6 +109,7 @@ public enum NoteBackup {
 
         enum CodingKeys: String, CodingKey {
             case title, content, icon, pinned
+            case iconColor = "icon_color"
             case showInMenuBar = "show_in_menu_bar"
             case showArchivedInMenuBar = "show_archived_in_menu_bar"
             case createdAt = "created_at"
@@ -117,6 +122,7 @@ public enum NoteBackup {
             try c.encode(title, forKey: .title)
             try c.encode(content, forKey: .content)
             try c.encode(icon, forKey: .icon)
+            try c.encodeIfPresent(iconColor, forKey: .iconColor)
             try c.encode(pinned, forKey: .pinned)
             try c.encode(showInMenuBar, forKey: .showInMenuBar)
             try c.encode(showArchivedInMenuBar, forKey: .showArchivedInMenuBar)

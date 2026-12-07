@@ -10,24 +10,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
+import com.forgottenthings.clue.core.IconRenames
 import com.forgottenthings.forgotten_things.R
 
 object ClueIcons {
     private val aliases = mapOf(
         "hotel" to listOf("hotel", "bed"),
         "parking" to listOf("parking", "car"),
-        "wifi" to listOf("wifi", "radioWaves"),
+        "wifi" to listOf("wifi", "radio-waves"),
         "lock" to listOf("lock", "lock-locked"),
         "seat" to listOf("seat", "ticket"),
         "code" to listOf("code", "qr-code"),
-        "note" to listOf("note", "stickyNote"),
+        "note" to listOf("note", "sticky-note"),
     )
 
-    /** A note's icon, with the Flutter app's aliases and its fallback to `note`. */
+    /** A note's icon, with the Flutter app's aliases, the icon pack's renames (IconRenames) and its fallback to `note`. */
     @DrawableRes
     fun item(name: String?): Int {
         val key = name ?: "note"
-        for (candidate in (aliases[key] ?: listOf(key)) + listOf("note", "stickyNote")) {
+        for (candidate in (aliases[key] ?: listOf(key)).map(IconRenames::current) + "note") {
             IconCatalog.drawables[candidate]?.let { return it }
         }
         return R.drawable.ic_item_note

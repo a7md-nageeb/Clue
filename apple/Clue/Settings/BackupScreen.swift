@@ -75,7 +75,7 @@ struct BackupScreen: View {
 
     private var summary: some View {
         HStack(spacing: 14) {
-            ClueIcon.item("history").icon(26, Palette.primaryOcean)
+            ClueIcon.line("history").icon(26, Palette.primaryOcean)
                 .frame(width: 52, height: 52)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.ocean300.opacity(dark ? 0.16 : 0.12)))
             VStack(alignment: .leading, spacing: 2) {
@@ -100,7 +100,7 @@ struct BackupScreen: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
-                ClueIcon.item(icon).icon(22, tint)
+                ClueIcon.line(icon).icon(22, tint)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(tint.opacity(dark ? 0.16 : 0.12)))
                 VStack(alignment: .leading, spacing: 2) {
@@ -117,7 +117,7 @@ struct BackupScreen: View {
 
     private func buttonLabel(_ title: String, icon: String, color: Color) -> some View {
         HStack(spacing: 8) {
-            ClueIcon.item(icon).icon(20, color)
+            ClueIcon.line(icon).icon(20, color)
             Text(title).font(.nunito(16, 700)).foregroundStyle(color)
         }
     }

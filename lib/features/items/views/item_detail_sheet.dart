@@ -217,7 +217,7 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
       padding: EdgeInsets.zero,
       onTap: () => Navigator.of(context).pop(),
       child: SvgPicture.asset(
-        IconAssets.getLinePath('arrow-left-alt2'),
+        IconAssets.getLinePath('arrow-left'),
         width: 24,
         height: 24,
         colorFilter: ColorFilter.mode(
@@ -245,14 +245,14 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             SvgPicture.asset(
-              IconAssets.getLinePath('text'),
+              IconAssets.getLinePath('text-t'),
               width: 24,
               height: 24,
               colorFilter: iconColor,
             ),
             const SizedBox(width: 4),
             SvgPicture.asset(
-              IconAssets.getLinePath('arrows-upDown-alt2'),
+              IconAssets.getLinePath('chevrons-up-down'),
               width: 24,
               height: 24,
               colorFilter: iconColor,
@@ -324,7 +324,7 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
                 ],
               ),
               child: SvgPicture.asset(
-                IconAssets.getLinePath('more-horizontal'),
+                IconAssets.getLinePath('dots-three-horizontal'),
                 width: 24,
                 height: 24,
                 colorFilter: const ColorFilter.mode(
@@ -346,7 +346,7 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
       onTap: () => _showMoreMenu(context, isDark),
       child: Center(
         child: SvgPicture.asset(
-          IconAssets.getLinePath('more-horizontal'),
+          IconAssets.getLinePath('dots-three-horizontal'),
           width: 24,
           height: 24,
           colorFilter: ColorFilter.mode(
@@ -474,7 +474,7 @@ class _ItemDetailSheetState extends ConsumerState<ItemDetailSheet> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           SvgPicture.asset(
-            IconAssets.getLinePath('checkmark'),
+            IconAssets.getLinePath('check'),
             width: 24,
             height: 24,
             colorFilter: const ColorFilter.mode(

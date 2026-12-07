@@ -2,14 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>com.apple.security.app-sandbox</key>
-	<true/>
+	<!-- Direct DMG distribution retains the existing local storage location.
+	     App Sandbox requires a separate migration for existing user data. -->
 	<key>com.apple.security.network.client</key>
 	<true/>
-	<key>keychain-access-groups</key>
-	<array>
-		<string>$(AppIdentifierPrefix)com.forgottenthings.flutterMacos</string>
-		<string>$(AppIdentifierPrefix)com.google.GIDSignIn</string>
-	</array>
+	<!-- Google OAuth listens on 127.0.0.1 for the browser callback. -->
+	<key>com.apple.security.network.server</key>
+	<true/>
 </dict>
 </plist>

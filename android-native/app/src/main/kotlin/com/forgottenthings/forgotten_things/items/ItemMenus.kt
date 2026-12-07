@@ -1,6 +1,13 @@
 // lib/features/items/widgets/item_more_menu.dart and delete_item_sheet.dart.
 package com.forgottenthings.forgotten_things.items
 
+import com.forgottenthings.forgotten_things.ui.MenuLayer
+import com.forgottenthings.forgotten_things.ui.menuPanel
+import androidx.compose.ui.geometry.Offset
+import com.forgottenthings.forgotten_things.ui.cardSurface
+import com.forgottenthings.forgotten_things.ui.iconColor
+import com.forgottenthings.forgotten_things.ui.IconColorDots
+import com.forgottenthings.clue.core.IconColor
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.HazeBlurStyleScope
 import com.forgottenthings.forgotten_things.ui.glassBlur
@@ -28,6 +35,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,80 +71,133 @@ import kotlin.math.roundToInt
 sealed interface MenuPlacement {
     /** Under a header button whose top is at `y`, right-aligned to the 20 pt margin. */
     data class Below(val y: Float) : MenuPlacement
-    /** At a long-press point. */
-    data class At(val x: Float, val y: Float) : MenuPlacement
+    /**
+     * At a long-press point. With the pressed [card] (root px) it opens just
+     * under the card, or just above it when there's no room below.
+     */
+    data class At(val x: Float, val y: Float, val card: androidx.compose.ui.geometry.Rect? = null) : MenuPlacement
 }
 
-private const val MENU_WIDTH = 224
+private const val MENU_WIDTH = 250
+const val MENU_RADIUS = 22
 val MenuShadows = arrayOf(BoxShadow(Color(0x0A000000), 4f, 2f, dy = 4f), BoxShadow(Color(0x0A000000), 2f, 1f))
 
 @Composable
-fun MoreMenu(item: Item, placement: MenuPlacement, dismiss: () -> Unit, notes: NoteActions) {
+fun MoreMenu(
+    item: Item,
+    placement: MenuPlacement,
+    dismiss: () -> Unit,
+    notes: NoteActions,
+    onColorChanged: (IconColor) -> Unit = {},
+) {
     val dark = Clue.dark
     val density = LocalDensity.current
+    var menuHeight by remember { mutableFloatStateOf(0f) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = with(density) { maxWidth.toPx() }
+        val height = with(density) { maxHeight.toPx() }
         val menuWidth = with(density) { MENU_WIDTH.dp.toPx() }
         val margin = with(density) { 16.dp.toPx() }
+        val gap = with(density) { 4.dp.toPx() }
         val (x, y) = when (placement) {
             is MenuPlacement.Below -> (width - menuWidth - with(density) { 20.dp.toPx() }) to placement.y + with(density) { 52.dp.toPx() }
-            is MenuPlacement.At -> (placement.x - menuWidth / 2).coerceIn(margin, width - menuWidth - margin) to placement.y + with(density) { 8.dp.toPx() }
-        }
-        Column(
-            Modifier
-                .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                .width(MENU_WIDTH.dp)
-                .boxShadows(12.dp, *MenuShadows)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                .then(LocalRootHaze.current?.let { Modifier.glassBlur(it) { overlayGlass(dark) } } ?: Modifier)
-                .glassCard(dark, radius = 12.dp, color = if (dark) white(0.06f) else Palette.charcoal50.copy(alpha = 0.5f))
-                .pointerInput(Unit) { detectTapGestures { } }
-                .padding(horizontal = 10.dp),
-        ) {
-            fun run(action: () -> Unit) { dismiss(); action() }
-            MenuRow(R.drawable.ic_line_send, "Share") { run { notes.share(item) } }
-            if (item.archivedAt == null) {
-                MenuRow(
-                    if (item.isPinned) R.drawable.ic_line_arrow_from_line_down else R.drawable.ic_line_arrow_to_line_up,
-                    if (item.isPinned) "Remove from Top" else "Move to Top",
-                ) { run { notes.setPinned(item, !item.isPinned) } }
+            is MenuPlacement.At -> {
+                val card = placement.card
+                // Lined up with the card's left edge, like iPhone.
+                val left = (card?.left ?: (placement.x - menuWidth / 2)).coerceIn(margin, width - menuWidth - margin)
+                val top = when {
+                    card == null -> placement.y + gap
+                    // Under the card, unless it would run off the bottom.
+                    card.bottom + gap + menuHeight <= height - margin -> card.bottom + gap
+                    else -> (card.top - gap - menuHeight).coerceAtLeast(margin)
+                }
+                left to top
             }
-            MenuRow(
-                if (item.archivedAt == null) R.drawable.ic_line_archive else R.drawable.ic_line_inbox,
-                if (item.archivedAt == null) "Archive" else "Unarchive",
-            ) { run { notes.toggleArchived(item) } }
-            MenuRow(R.drawable.ic_line_bin, "Delete", iconColor = Palette.coral, textColor = Palette.coral600, last = true) {
-                run { notes.confirmDelete(item) }
+        }
+        MenuLayer(Offset(if (placement is MenuPlacement.At) placement.x.coerceIn(x, x + menuWidth) else x + menuWidth, y)) {
+            Column(
+                Modifier
+                    .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                    .width(MENU_WIDTH.dp)
+                    .onSizeChanged { menuHeight = it.height.toFloat() }
+                    .menuPanel(MENU_RADIUS.dp)
+                    .boxShadows(MENU_RADIUS.dp, *MenuShadows)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(MENU_RADIUS.dp))
+                    .then(LocalRootHaze.current?.let { Modifier.glassBlur(it) { overlayGlass(dark) } } ?: Modifier)
+                    .glassCard(dark, radius = MENU_RADIUS.dp, color = if (dark) white(0.06f) else Palette.charcoal50.copy(alpha = 0.5f))
+                    .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                fun run(action: () -> Unit) { dismiss(); action() }
+                // Laid out like Apple's menus: colors, then Share, Move to Top and
+                // Archive, then Delete in red, with a band between the groups.
+                // Recolors at once, then closes; tapping the picked color again goes back to Default.
+                IconColorDots(
+                    item.color,
+                    Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                    dotSize = 24.dp,
+                    showNames = false,
+                ) { color ->
+                    run {
+                        onColorChanged(color)
+                        notes.setIconColor(item, color) { onColorChanged(item.color) }
+                    }
+                }
+                MenuGroupSeparator()
+                MenuRow(R.drawable.ic_line_arrow_from_bracket_up, "Share") { run { notes.share(item) } }
+                if (item.archivedAt == null) {
+                    MenuRow(
+                        if (item.isPinned) R.drawable.ic_line_arrow_from_line_down else R.drawable.ic_line_arrow_to_line_up,
+                        if (item.isPinned) "Remove from Top" else "Move to Top",
+                    ) { run { notes.setPinned(item, !item.isPinned) } }
+                }
+                MenuRow(
+                    if (item.archivedAt == null) R.drawable.ic_line_archive else R.drawable.ic_line_inbox,
+                    if (item.archivedAt == null) "Archive" else "Unarchive",
+                ) { run { notes.toggleArchived(item) } }
+                MenuGroupSeparator()
+                MenuRow(R.drawable.ic_line_bin, "Delete", color = Palette.deleteRed) {
+                    run { notes.confirmDelete(item) }
+                }
             }
         }
     }
 }
 
+/** A hairline between a menu's groups, inset from both edges. */
 @Composable
-private fun MenuRow(
-    @DrawableRes icon: Int,
+fun MenuGroupSeparator() {
+    Box(
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(0.5.dp)
+            .background(if (Clue.dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.1f)),
+    )
+}
+
+/** A menu row like Apple's: the label on the left, the icon on the right. */
+@Composable
+fun MenuRow(
+    /** Null for a row with no icon (the filter menu's unticked sorts). */
+    @DrawableRes icon: Int?,
     label: String,
+    /** Null uses the menu's ink: ocean on light, white on dark. */
+    color: Color? = null,
+    /** Null draws the icon a touch lighter than the label. */
     iconColor: Color? = null,
-    textColor: Color? = null,
-    last: Boolean = false,
     onTap: () -> Unit,
 ) {
-    val dark = Clue.dark
-    val divider = if (dark) white(0.08f) else Color(0x0A0F2343)
+    val ink = color ?: if (Clue.dark) Color.White else Palette.ocean900
     Row(
         Modifier
             .fillMaxWidth()
+            .height(46.dp)
             .tap(onTap = onTap)
-            .drawBehind {
-                if (!last) drawRect(divider, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
-                    size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
-            }
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, 20.dp, iconColor ?: if (dark) Color.White else Palette.ocean900)
-        Spacer(Modifier.width(8.dp))
-        BasicText(label, style = nunito(16f, 600, textColor ?: if (dark) Color.White else Palette.ocean900, height = 24f / 16f))
+        BasicText(label, Modifier.weight(1f), style = nunito(17f, 600, ink), maxLines = 1)
+        if (icon != null) {
+            Spacer(Modifier.width(12.dp))
+            Icon(icon, 20.dp, iconColor ?: ink.copy(alpha = 0.7f))
+        }
     }
 }
 
@@ -184,10 +250,10 @@ fun DeleteSheet(item: Item, onCancel: () -> Unit, onDelete: () -> Unit) {
         BasicText("Are you sure you want to delete this item?", style = nunito(18f, 500, text, height = 26f / 18f))
         Spacer(Modifier.height(24.dp))
         Row(
-            Modifier.fillMaxWidth().glassCard(dark).padding(12.dp),
+            Modifier.fillMaxWidth().cardSurface(dark) { glassCard(false) }.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ItemIcon(item.icon, 20.dp, if (dark) Palette.white70 else Palette.primaryOcean)
+            ItemIcon(item.icon, 20.dp, Palette.iconColor(item.color, dark))
             Spacer(Modifier.width(12.dp))
             val label = item.title.trim().ifEmpty { item.content.trim() }.ifEmpty { "Untitled" }
             BasicText(label, Modifier.weight(1f), style = nunito(16f, 700, text, height = 24f / 16f), maxLines = 1, overflow = TextOverflow.Ellipsis)

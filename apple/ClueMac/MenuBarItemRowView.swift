@@ -13,14 +13,17 @@ final class MenuBarItemRowView: NSView {
   var onActivate: (() -> Void)?
 
   private let content: String
+  /// The icon's color when the row isn't highlighted.
+  private let tint: NSColor
   private let iconView = NonInteractiveImageView()
   private let titleField = NonInteractiveLabel(labelWithString: "")
   private let copyIconView = NonInteractiveImageView()
   private var trackingArea: NSTrackingArea?
   private var isHovered = false
 
-  init(icon: NSImage?, title: String, content: String) {
+  init(icon: NSImage?, tint: NSColor = .labelColor, title: String, content: String) {
     self.content = content
+    self.tint = tint
     super.init(frame: NSRect(x: 0, y: 0, width: 240, height: 22))
     wantsLayer = true
     setupViews(icon: icon, title: title)
@@ -143,7 +146,7 @@ final class MenuBarItemRowView: NSView {
     } else {
       layer?.backgroundColor = NSColor.clear.cgColor
       titleField.textColor = .labelColor
-      iconView.contentTintColor = .labelColor
+      iconView.contentTintColor = tint
       copyIconView.contentTintColor = .tertiaryLabelColor
     }
   }

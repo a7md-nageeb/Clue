@@ -153,7 +153,7 @@ List<Widget> _buildMenuItems({
 
   return [
     _ItemMoreMenuItem(
-      iconPath: IconAssets.getLinePath('send'),
+      iconPath: IconAssets.getLinePath('arrow-from-bracket-up'),
       label: 'Share',
       onTap: () {
         Navigator.of(context).pop();
@@ -172,7 +172,7 @@ List<Widget> _buildMenuItems({
     if (!isArchived)
       _ItemMoreMenuItem(
         iconPath: IconAssets.getLinePath(
-          item.isPinned ? 'arrow-fromLine-down' : 'arrow-toLine-up',
+          item.isPinned ? 'arrow-from-line-down' : 'arrow-to-line-up',
         ),
         label: item.isPinned ? 'Remove from Top' : 'Move to Top',
         onTap: () async {
@@ -205,7 +205,7 @@ List<Widget> _buildMenuItems({
       _ItemMoreMenuItem(
         iconPath: IconAssets.getLinePath(
           (isArchived ? item.showArchivedInMenuBar : item.showInMenuBar)
-              ? 'eye-off'
+              ? 'eye-slash'
               : 'eye',
         ),
         label: (isArchived ? item.showArchivedInMenuBar : item.showInMenuBar)

@@ -2,6 +2,8 @@
 // lib/features/items/widgets/item_more_menu.dart and AppModel.swift.
 package com.forgottenthings.forgotten_things.items
 
+import androidx.compose.ui.unit.dp
+import com.forgottenthings.clue.core.IconColor
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -55,7 +57,7 @@ class NoteActions(val app: ClueApp, val ui: ClueUi, private val context: Context
     }
 
     /** Saves a new note or the changes to `item`. Empty content does nothing. */
-    fun save(item: Item?, title: String, content: String, icon: String?) {
+    fun save(item: Item?, title: String, content: String, icon: String?, color: IconColor = IconColor.Grey) {
         if (content.trim().isEmpty()) return
         val failure = "Couldn’t save on this device. Your draft is still here. Check available storage and try again."
         write(failure, {
@@ -64,13 +66,13 @@ class NoteActions(val app: ClueApp, val ui: ClueUi, private val context: Context
                 val now = System.currentTimeMillis()
                 app.store.save(
                     Item(
-                        userId = uid, title = title, content = content, icon = icon,
+                        userId = uid, title = title, content = content, icon = icon, iconColor = color.stored,
                         createdAt = now, updatedAt = now,
                         syncStatus = if (uid == null) ItemSyncStatus.Synced else ItemSyncStatus.PendingInsert,
                     )
                 )
-            } else if (item.title != title || item.content != content || item.icon != icon) {
-                app.store.edit(item.id, uid) { it.copy(title = title, content = content, icon = icon) }
+            } else if (item.title != title || item.content != content || item.icon != icon || item.color != color) {
+                app.store.edit(item.id, uid) { it.copy(title = title, content = content, icon = icon).withColor(color) }
             }
         }) {
             ui.navigator.pop()
@@ -82,6 +84,23 @@ class NoteActions(val app: ClueApp, val ui: ClueUi, private val context: Context
         write("Couldn’t save the pin on this device. Try again.", {
             app.store.edit(item.id, userId) { it.copy(isPinned = pinned) }
         }) { toasts.show(if (pinned) "Moved to top!" else "Removed from top.") }
+
+    /** Recolors a note's icon straight from the long-press menu. */
+    fun setIconColor(item: Item, color: IconColor, failed: () -> Unit = {}) {
+        if (item.color == color) return
+        app.scope.launch {
+            try {
+                app.store.setIconColor(item.id, userId, color)
+                if (userId != null) app.engine.scheduleSync()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e(TAG, "icon color", error)
+                failed()
+                toasts.show("Couldn’t save the color on this device. Try again.", isSuccess = false)
+            }
+        }
+    }
 
     fun toggleArchived(item: Item) {
         val archive = item.archivedAt == null
@@ -127,14 +146,22 @@ class NoteActions(val app: ClueApp, val ui: ClueUi, private val context: Context
         context.startActivity(Intent.createChooser(send, null))
     }
 
-    fun showMenu(item: Item, placement: MenuPlacement, onClosed: () -> Unit = {}) =
-        ui.showMenu(com.forgottenthings.forgotten_things.ui.MenuRequest(onClosed) { dismiss ->
-            MoreMenu(item, placement, dismiss, this)
+    /** `onColorChanged` lets the note screen follow a color picked in the menu. */
+    fun showMenu(
+        item: Item,
+        placement: MenuPlacement,
+        onColorChanged: (IconColor) -> Unit = {},
+        focus: androidx.compose.ui.geometry.Rect? = null,
+        focusRadius: androidx.compose.ui.unit.Dp = 16.dp,
+        onClosed: () -> Unit = {},
+    ) =
+        ui.showMenu(com.forgottenthings.forgotten_things.ui.MenuRequest(onClosed, focus, focusRadius) { dismiss ->
+            MoreMenu(item, placement, dismiss, this, onColorChanged)
         })
 
-    /** A long press on a card: the medium haptic, then the menu at the finger. */
-    fun longPressMenu(item: Item, x: Float, y: Float) {
-        Haptics.medium(view)
-        showMenu(item, MenuPlacement.At(x, y))
+    /** A long press on a card: the medium haptic, then the menu just under the card. */
+    fun longPressMenu(item: Item, x: Float, y: Float, card: androidx.compose.ui.geometry.Rect? = null) {
+        Haptics.longPress(view)
+        showMenu(item, MenuPlacement.At(x, y, card), focus = card)
     }
 }

@@ -27,7 +27,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
   private var statusItem: NSStatusItem?
   private weak var mainWindow: NSWindow?
   private var menuItems: [MenuBarItemData] = []
+  private var protected = false
   var onRefreshRequested: (() -> Void)?
+
+  private var notesArePrivate: Bool {
+    protected || UserDefaults.standard.bool(forKey: "flutter.biometrics_enabled")
+  }
 
   private override init() {
     super.init()
@@ -76,7 +81,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
   }
 
   func updateItems(_ payload: [String: Any]) {
-    if let rawItems = payload["items"] as? [[String: Any]] {
+    protected = payload["protected"] as? Bool ?? false
+    if notesArePrivate {
+      menuItems.removeAll()
+    } else if let rawItems = payload["items"] as? [[String: Any]] {
       menuItems = rawItems.compactMap(MenuBarItemData.init(dict:))
     }
 
@@ -88,8 +96,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     menu.autoenablesItems = true
     menu.delegate = self
 
-    if menuItems.isEmpty {
-      let emptyItem = NSMenuItem(title: "No items", action: nil, keyEquivalent: "")
+    if notesArePrivate || menuItems.isEmpty {
+      let title = notesArePrivate ? "Open Clue to view notes" : "No items"
+      let emptyItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
       emptyItem.isEnabled = false
       menu.addItem(emptyItem)
     } else {
@@ -154,6 +163,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
   }
 
   func menuWillOpen(_ menu: NSMenu) {
+    if notesArePrivate && !menuItems.isEmpty {
+      menuItems.removeAll()
+      rebuildMenu()
+      return
+    }
     let width = max(menu.size.width, 220)
     for case let rowView as MenuBarItemRowView in menu.items.compactMap(\.view) {
       rowView.updateWidth(width)
@@ -161,7 +175,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
   }
 
   @objc private func copyItem(_ sender: NSMenuItem) {
-    guard let content = sender.representedObject as? String else { return }
+    guard !notesArePrivate,
+          let currentMenu = statusItem?.menu,
+          sender.menu === currentMenu,
+          let content = sender.representedObject as? String else { return }
     let pasteboard = NSPasteboard.general
     pasteboard.clearContents()
     pasteboard.setString(content, forType: .string)

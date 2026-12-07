@@ -1,4 +1,5 @@
 // Shared surfaces copied from the Flutter widgets in lib/core/widgets/.
+import ClueKit
 import SwiftUI
 
 // MARK: Icons (lib/core/constants/icon_assets.dart)
@@ -7,21 +8,22 @@ enum ClueIcon {
     private static let aliases: [String: [String]] = [
         "hotel": ["hotel", "bed"],
         "parking": ["parking", "car"],
-        "wifi": ["wifi", "radioWaves"],
+        "wifi": ["wifi", "radio-waves"],
         "lock": ["lock", "lock-locked"],
         "seat": ["seat", "ticket"],
         "code": ["code", "qr-code"],
-        "note": ["note", "stickyNote"],
+        "note": ["note", "sticky-note"],
     ]
 
-    /// A note's icon, with the Flutter app's aliases and its fallback to
-    /// `note`.
+    /// A note's icon, with the Flutter app's aliases, the icon pack's
+    /// renames (IconRenames) and its fallback to `note`.
     static func item(_ name: String?) -> Image { Image(itemAssetName(name)) }
 
     /// The asset catalog name `item(_:)` draws.
     static func itemAssetName(_ name: String?) -> String {
-        let candidates = aliases[name ?? "note"] ?? [name ?? "note"]
-        for candidate in candidates + ["note", "stickyNote"] where PlatformAssets.hasImage("item/\(candidate)") {
+        let key = name ?? "note"
+        let candidates = (aliases[key] ?? [key]).map(IconRenames.current)
+        for candidate in candidates + ["note"] where PlatformAssets.hasImage("item/\(candidate)") {
             return "item/\(candidate)"
         }
         return "item/note"
@@ -33,7 +35,7 @@ enum ClueIcon {
 
 extension Image {
     /// A tinted icon at a fixed square size, like `SvgPicture` with a
-    /// `srcIn` colour filter.
+    /// `srcIn` color filter.
     func icon(_ size: CGFloat, _ color: Color) -> some View {
         renderingMode(.template)
             .resizable()
@@ -288,7 +290,9 @@ struct ToastOverlay: View {
                 Spacer(minLength: 0)
                 if fromBottom { toast }
             }
-            .padding(.horizontal, 16)
+            // No wider than the home search bar and + button, which sit
+            // barInset in from each side.
+            .padding(.horizontal, HomeView.barInset)
             .padding(.top, fromBottom ? 0 : geo.safeAreaInsets.top + 16)
             .padding(.bottom, fromBottom ? geo.safeAreaInsets.bottom + Self.bottomClearance : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

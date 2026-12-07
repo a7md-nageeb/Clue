@@ -194,10 +194,18 @@ struct ClueWidgetView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: WidgetLayout.sectionSpacing) {
       header
-      if entry.totalCount > 0 {
-        chipBlock
+      if WidgetDataStore.notesArePrivate {
+        openClueLink {
+          Text("Open Clue to view notes")
+            .foregroundStyle(primaryText)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+      } else {
+        if entry.totalCount > 0 {
+          chipBlock.privacySensitive()
+        }
+        itemList.privacySensitive()
       }
-      itemList
     }
     .padding(WidgetLayout.padding)
   }

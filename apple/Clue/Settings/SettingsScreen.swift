@@ -41,8 +41,8 @@ struct SettingsScreen: View {
                 section("Backup") {
                     SettingsCard(height: 72) {
                         Button { model.path.append(.backup) } label: {
-                            settingsRow(icon: "history", title: "Backup & Restore", subtitle: "Export or recover your notes") {
-                                ClueIcon.line("arrow-right-alt2").icon(24, muted)
+                            settingsRow(icon: ClueIcon.line("history"), title: "Backup & Restore", subtitle: "Export or recover your notes") {
+                                ClueIcon.line("arrow-right").icon(24, muted)
                                     .frame(maxHeight: .infinity)
                             }
                             .contentShape(Rectangle())
@@ -57,7 +57,7 @@ struct SettingsScreen: View {
                         SettingsCard(height: 72) {
                             settingsRow(icon: "cloud", title: "Sync data", subtitle: syncSubtitle(userId)) {
                                 SecondaryButton(action: { Task { await model.engine.sync() } }) {
-                                    ClueIcon.item("arrows-rotate-clockwise-horizontal").icon(24, text)
+                                    ClueIcon.line("arrows-rotate-cw-horizontal").icon(24, text)
                                 }
                                 .frame(width: 48, height: 48)
                             }
@@ -72,7 +72,7 @@ struct SettingsScreen: View {
 
                 section("Security") {
                     SettingsCard {
-                        settingsRow(icon: "id-touch", title: "Biometric app lock",
+                        settingsRow(icon: ClueIcon.line("corners-fingerprint"), title: "Biometric app lock",
                                     subtitle: "Locks Clue and hides notes from widgets and the menu bar") {
                             SettingsToggle(isOn: model.biometricsEnabled) { setBiometrics($0) }
                         }
@@ -81,18 +81,7 @@ struct SettingsScreen: View {
                 .padding(.top, 20)
 
                 section("Appearance") {
-                    VStack(spacing: 12) {
-                        ThemeModeControl(mode: $model.themeMode)
-                        SettingsCard(height: 72) {
-                            settingsRow(icon: "alignLayout-bottom", title: "Toast at bottom",
-                                        subtitle: "Show above the search bar") {
-                                SettingsToggle(isOn: model.toastFromBottom) { value in
-                                    model.toastFromBottom = value
-                                    model.toasts.show(value ? "Toasts at the bottom" : "Toasts at the top")
-                                }
-                            }
-                        }
-                    }
+                    ThemeModeControl(mode: $model.themeMode)
                 }
                 .padding(.top, 20)
 
@@ -103,16 +92,19 @@ struct SettingsScreen: View {
                 }
                 .padding(.top, 20)
 
-                if let userId = model.userId {
-                    SecondaryButton(action: { Task { await confirmSignOut(userId) } }) {
-                        HStack(spacing: 12) {
-                            ClueIcon.line("arrow-fromBracket-right").icon(24, dark ? Palette.coral : Self.signOutCoral)
-                            Text("Sign Out").font(.nunito(16, 700)).foregroundStyle(dark ? Palette.coral : Self.signOutCoral)
+                section("Developer") {
+                    SettingsCard(height: 72) {
+                        Button { model.path.append(.developerTools) } label: {
+                            settingsRow(icon: ClueIcon.line("code"), title: "Developer Tools", subtitle: "Animations and toast placement") {
+                                ClueIcon.line("arrow-right").icon(24, muted)
+                                    .frame(maxHeight: .infinity)
+                            }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(PressStyle())
                     }
-                    .frame(height: 56)
-                    .padding(.top, 20)
                 }
+                .padding(.top, 20)
 
                 if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
                     Text("Ahmed Nageeb · v\(version)")
@@ -143,7 +135,7 @@ struct SettingsScreen: View {
         section("macOS") {
             VStack(spacing: 12) {
                 SettingsCard(height: 72) {
-                    settingsRow(icon: "power", title: "Start at startup", subtitle: "Launch when you log in") {
+                    settingsRow(icon: ClueIcon.line("power"), title: "Start at startup", subtitle: "Launch when you log in") {
                         SettingsToggle(isOn: startAtStartup) { value in
                             if LaunchAtLogin.set(value) {
                                 startAtStartup = value
@@ -155,7 +147,7 @@ struct SettingsScreen: View {
                     }
                 }
                 SettingsCard(height: 72) {
-                    settingsRow(icon: "menu", title: "Menu bar only", subtitle: "Hide Clue from the dock") {
+                    settingsRow(icon: ClueIcon.line("menu"), title: "Menu bar only", subtitle: "Hide Clue from the dock") {
                         SettingsToggle(isOn: menuBarOnly) { value in
                             menuBarOnly = value
                             AppAppearanceController.setMenuBarOnly(value) { success in
@@ -184,10 +176,18 @@ struct SettingsScreen: View {
     private func settingsRow<Trailing: View>(
         icon: String, title: String, subtitle: String, @ViewBuilder trailing: () -> Trailing
     ) -> some View {
+        settingsRow(icon: ClueIcon.item(icon), title: title, subtitle: subtitle, trailing: trailing)
+    }
+
+    /// Outline-style icons (history, code, power…) come from the line set: the
+    /// filled pack draws them much bolder than the solid ones beside them.
+    private func settingsRow<Trailing: View>(
+        icon: Image, title: String, subtitle: String, @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            ClueIcon.item(icon).icon(24, muted)
+            icon.icon(24, muted)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.nunito(16, 600)).foregroundStyle(text)
+                Text(title).font(.nunito(16, 600)).foregroundStyle(text).lineLimit(1)
                 Text(subtitle).font(.nunito(16)).foregroundStyle(secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -196,22 +196,16 @@ struct SettingsScreen: View {
         }
     }
 
+    /// The account, laid out like every other card: a plain icon, then
+    /// Sign in (guest) or Sign out (signed in) on the right, the same size.
     @ViewBuilder
     private var accountCard: some View {
-        if model.userId == nil {
+        if let userId = model.userId {
             SettingsCard {
-                HStack(spacing: 12) {
-                    ClueIcon.item("person-plus").icon(24, text)
-                        .frame(width: 48, height: 48)
-                        .background(Circle().fill(dark ? Color.white(0.06) : Palette.charcoal50)
-                            .overlay(Circle().strokeBorder(dark ? Color.white(0.1) : Palette.charcoal100, lineWidth: 1)))
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Guest").font(.nunito(16, 600)).foregroundStyle(text)
-                        Text("Link account to sync").font(.nunito(16)).foregroundStyle(secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    PrimaryButton(action: { model.goToSignIn() }) {
-                        Text("Sign in").font(.nunito(16, 700)).foregroundStyle(Palette.charcoal50)
+                settingsRow(icon: "person-check", title: model.accountEmail ?? "No email", subtitle: model.accountProviderLabel) {
+                    SecondaryButton(action: { Task { await confirmSignOut(userId) } }) {
+                        // Sized like Sign in: the label plus 12 × 8 padding.
+                        Text("Sign out").font(.nunito(16, 700)).foregroundStyle(dark ? Palette.coral : Self.signOutCoral)
                             .padding(.horizontal, 12).padding(.vertical, 8)
                     }
                     .fixedSize()
@@ -219,16 +213,12 @@ struct SettingsScreen: View {
             }
         } else {
             SettingsCard {
-                HStack(spacing: 12) {
-                    ClueIcon.item("person-checkmark").icon(24, Palette.green)
-                        .frame(width: 48, height: 48)
-                        .background(Circle().fill(dark ? Palette.green.opacity(0.12) : Color(argb: 0xFFEEFFF3))
-                            .overlay(Circle().strokeBorder(dark ? Palette.green.opacity(0.3) : Color(argb: 0xFFA2FFBF), lineWidth: 1)))
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(model.accountEmail ?? "No email").font(.nunito(16, 600)).foregroundStyle(text).lineLimit(1)
-                        Text(model.accountProviderLabel).font(.nunito(16)).foregroundStyle(secondary).lineLimit(2)
+                settingsRow(icon: "person-plus", title: "Guest", subtitle: "Link account to sync") {
+                    PrimaryButton(action: { model.goToSignIn() }) {
+                        Text("Sign in").font(.nunito(16, 700)).foregroundStyle(Palette.charcoal50)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize()
                 }
             }
         }
@@ -415,7 +405,7 @@ struct ThemeModeControl: View {
     @Environment(\.colorScheme) private var scheme
     @Namespace private var selection
 
-    private static let options = [(0, "System", "display"), (1, "Light", "sun"), (2, "Dark", "moon")]
+    private static let options = [(0, "System", "desktop"), (1, "Light", "sun"), (2, "Dark", "crescent")]
 
     var body: some View {
         let dark = scheme == .dark

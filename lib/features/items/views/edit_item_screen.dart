@@ -520,7 +520,7 @@ class IconPickerSheetState extends ConsumerState<IconPickerSheet> {
                         child: Row(
                           children: [
                             SvgPicture.asset(
-                              IconAssets.getLinePath('search'),
+                              IconAssets.getLinePath('magnifying-glass'),
                               width: 24,
                               height: 24,
                               colorFilter: ColorFilter.mode(

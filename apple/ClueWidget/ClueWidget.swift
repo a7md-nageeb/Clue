@@ -145,7 +145,7 @@ struct ClueWidget: Widget {
         .modifier(WidgetBackground())
     }
     .configurationDisplayName("Clue")
-    .description("Forgotten things — copy at a glance.")
+    .description("Your clues — copy at a glance.")
     .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     .contentMarginsDisabled()
   }
@@ -236,7 +236,7 @@ struct ClueWidgetView: View {
       HStack(spacing: 4) {
         if let icon {
           NoteIcon(name: icon, size: 14)
-            .foregroundStyle(isSelected ? Color.white : theme.accent)
+            .foregroundStyle(isSelected ? Color.white : theme.primaryText)
         } else {
           Text("All").font(.nunito(13, 700))
         }
@@ -274,7 +274,7 @@ struct ClueWidgetView: View {
   @ViewBuilder
   private var itemList: some View {
     if entry.items.isEmpty {
-      Text("No forgotten things yet.")
+      Text("No clues yet.")
         .font(.nunito(14, 500))
         .foregroundStyle(theme.secondaryText)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -296,7 +296,7 @@ struct ClueWidgetView: View {
     Link(destination: copyURL(for: item)) {
       HStack(spacing: 10) {
         NoteIcon(name: item.icon, size: 18)
-          .foregroundStyle(theme.accent)
+          .foregroundStyle(theme.icon(item.color))
         Text(item.displayTitle)
           .font(.nunito(15, item.hasTitle ? 700 : 500))
           .foregroundStyle(theme.primaryText)

@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import com.forgottenthings.forgotten_things.ui.cardSurface
 import com.forgottenthings.forgotten_things.ui.BoxShadow
 import com.forgottenthings.forgotten_things.ui.Clue
 import com.forgottenthings.forgotten_things.ui.Haptics
@@ -80,7 +81,7 @@ fun NoteTextSizeControl(index: Int, showBackground: Boolean, onChange: (Int) -> 
     val letters = if (dark) white(0.45f) else Palette.charcoal400
     Row(
         Modifier.fillMaxWidth().height(if (showBackground) 72.dp else 52.dp)
-            .then(if (showBackground) Modifier.glassCard(dark) else Modifier)
+            .then(if (showBackground) Modifier.cardSurface(dark) { glassCard(false) } else Modifier)
             .padding(horizontal = if (showBackground) 16.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -36,6 +36,26 @@ enum WidgetDataStore {
   static let appGroupId = "group.com.forgottenthings.forgottenThings"
   static let filterKey = "widget_filter_icon"
   static let pendingCopyKey = "widget_pending_copy"
+  private static let privacyKey = "widget_notes_private"
+
+  static var notesArePrivate: Bool {
+    defaults.synchronize()
+    return (defaults.object(forKey: privacyKey) as? Bool ?? true) ||
+      UserDefaults.standard.bool(forKey: "flutter.biometrics_enabled")
+  }
+
+  static func setPrivacy(_ enabled: Bool) {
+    defaults.set(enabled, forKey: privacyKey)
+    defaults.synchronize()
+    if enabled, let snapshot = dataDirectory?.appendingPathComponent("snapshot.json") {
+      try? FileManager.default.removeItem(at: snapshot)
+    }
+  }
+
+  static func clearLegacyPendingCopy() {
+    defaults.removeObject(forKey: pendingCopyKey)
+    defaults.synchronize()
+  }
 
   static var dataDirectory: URL? {
     FileManager.default
@@ -102,23 +122,6 @@ enum WidgetDataStore {
     return sentence.prefix(1).uppercased() + sentence.dropFirst()
   }
 
-  /// Text the home-screen widget asked the app to place on the pasteboard.
-  /// The widget process cannot write UIPasteboard on a device.
-  static var pendingCopyText: String? {
-    get {
-      defaults.synchronize()
-      return defaults.string(forKey: pendingCopyKey)?.nilIfEmpty
-    }
-    set {
-      if let newValue, !newValue.isEmpty {
-        defaults.set(newValue, forKey: pendingCopyKey)
-      } else {
-        defaults.removeObject(forKey: pendingCopyKey)
-      }
-      defaults.synchronize()
-    }
-  }
-
   static func copyText(for itemId: String) -> String {
     guard let item = loadSnapshot().items.first(where: { $0.id == itemId }) else { return "" }
     let text = item.content.isEmpty ? item.displayTitle : item.content
@@ -126,7 +129,8 @@ enum WidgetDataStore {
   }
 
   static func loadSnapshot() -> WidgetSnapshot {
-    guard let file = dataDirectory?.appendingPathComponent("snapshot.json"),
+    guard !notesArePrivate,
+          let file = dataDirectory?.appendingPathComponent("snapshot.json"),
           let data = try? Data(contentsOf: file),
           let snapshot = try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
     else {

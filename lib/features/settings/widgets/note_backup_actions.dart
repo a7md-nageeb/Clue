@@ -242,7 +242,7 @@ class _NoteBackupActionsState extends ConsumerState<NoteBackupActions> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SvgPicture(
-                IconAssets.loader(IconAssets.getPath(iconName)),
+                IconAssets.loader(IconAssets.getLinePath(iconName)),
                 width: 24,
                 height: 24,
                 colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
@@ -275,7 +275,7 @@ class _NoteBackupActionsState extends ConsumerState<NoteBackupActions> {
               ),
               const SizedBox(width: 12),
               SvgPicture.asset(
-                IconAssets.getLinePath('arrow-right-alt2'),
+                IconAssets.getLinePath('arrow-right'),
                 width: 24,
                 height: 24,
                 colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),

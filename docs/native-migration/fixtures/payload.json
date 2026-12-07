@@ -5,13 +5,13 @@
     {
       "name": "live note sends every editable field",
       "local": {"id": "n1", "title": "Milk", "content": "2L", "icon": "cart", "is_pinned": true, "updated_at": "2026-11-22T13:00:00Z", "server_revision": 2, "sync_status": "pending_update"},
-      "p_item": {"id": "n1", "user_id": "u1", "title": "Milk", "content": "2L", "icon": "cart", "is_pinned": true, "show_in_menu_bar": true, "show_archived_in_menu_bar": false, "created_at": "2026-11-22T12:00:00Z", "updated_at": "2026-11-22T13:00:00Z", "deleted_at": null, "archived_at": null},
+      "p_item": {"id": "n1", "user_id": "u1", "title": "Milk", "content": "2L", "icon": "cart", "icon_color": null, "is_pinned": true, "show_in_menu_bar": true, "show_archived_in_menu_bar": false, "created_at": "2026-11-22T12:00:00Z", "updated_at": "2026-11-22T13:00:00Z", "deleted_at": null, "archived_at": null},
       "p_expected_revision": 2
     },
     {
       "name": "new note sends a null expected revision",
       "local": {"id": "n1", "title": "Milk", "archived_at": "2026-11-22T13:00:00Z", "show_archived_in_menu_bar": true, "sync_status": "pending_insert"},
-      "p_item": {"id": "n1", "user_id": "u1", "title": "Milk", "content": "", "icon": null, "is_pinned": false, "show_in_menu_bar": true, "show_archived_in_menu_bar": true, "created_at": "2026-11-22T12:00:00Z", "updated_at": "2026-11-22T12:00:00Z", "deleted_at": null, "archived_at": "2026-11-22T13:00:00Z"},
+      "p_item": {"id": "n1", "user_id": "u1", "title": "Milk", "content": "", "icon": null, "icon_color": null, "is_pinned": false, "show_in_menu_bar": true, "show_archived_in_menu_bar": true, "created_at": "2026-11-22T12:00:00Z", "updated_at": "2026-11-22T12:00:00Z", "deleted_at": null, "archived_at": "2026-11-22T13:00:00Z"},
       "p_expected_revision": null
     },
     {

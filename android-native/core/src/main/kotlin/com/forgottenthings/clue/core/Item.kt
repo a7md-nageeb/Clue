@@ -28,6 +28,8 @@ data class Item(
     val title: String,
     val content: String,
     val icon: String? = null,
+    /** The icon color's stored name; null is grey. Read it with [color]. */
+    val iconColor: String? = null,
     val isPinned: Boolean = false,
     val showInMenuBar: Boolean = true,
     val showArchivedInMenuBar: Boolean = false,
@@ -42,8 +44,16 @@ data class Item(
     /** Uploads of this note are sent as deletions. */
     val isDeletion: Boolean get() = syncStatus == ItemSyncStatus.PendingDelete || deletedAt != null
 
-    /** The icon doubles as the note's category; notes without one are "note". */
-    val category: String get() = icon ?: "note"
+    /**
+     * The icon doubles as the note's category; notes without one are "note".
+     * A name the icon pack has since renamed gives the icon's current name.
+     */
+    val category: String get() = IconRenames.current(icon ?: "note")
+
+    /** The icon color; unknown or missing values are blue. */
+    val color: IconColor get() = IconColor.fromStored(iconColor)
+
+    fun withColor(color: IconColor): Item = copy(iconColor = color.stored)
 
     companion object {
         fun newId(): String = UUID.randomUUID().toString().lowercase()

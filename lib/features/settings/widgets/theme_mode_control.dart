@@ -46,81 +46,75 @@ class ThemeModeControl extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // Stack the options when larger text needs more room.
-              final stacked =
-                  constraints.maxWidth <
-                  MediaQuery.textScalerOf(context).scale(16) * 18;
-              final options = [
-                for (final option in [
-                  (mode: ThemeMode.system, label: 'System', icon: 'display'),
-                  (mode: ThemeMode.light, label: 'Light', icon: 'sun'),
-                  (mode: ThemeMode.dark, label: 'Dark', icon: 'moon'),
-                ])
-                  SizedBox(
-                    width: stacked
-                        ? constraints.maxWidth
-                        : (constraints.maxWidth - 16) / 3,
-                    child: Semantics(
-                      selected: mode == option.mode,
-                      inMutuallyExclusiveGroup: true,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(200),
-                        child: Stack(
-                          children: [
-                            if (mode == option.mode)
-                              const Positioned.fill(
-                                child: PrimaryButtonSurface(),
-                              ),
-                            TextButton(
-                              onPressed: () => ref
-                                  .read(themeModeProvider.notifier)
-                                  .setThemeMode(option.mode),
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(double.infinity, 64),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 12,
-                                ),
-                                foregroundColor: mode == option.mode
-                                    ? Colors.white
-                                    : textColor,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SvgPicture.asset(
-                                    IconAssets.getLinePath(option.icon),
-                                    width: 20,
-                                    height: 20,
-                                    colorFilter: ColorFilter.mode(
-                                      mode == option.mode
-                                          ? Colors.white
-                                          : mutedColor,
-                                      BlendMode.srcIn,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    option.label,
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
+          Row(
+            children: [
+              for (final option in [
+                (mode: ThemeMode.system, label: 'System', icon: 'desktop'),
+                (mode: ThemeMode.light, label: 'Light', icon: 'sun'),
+                (mode: ThemeMode.dark, label: 'Dark', icon: 'crescent'),
+              ]) ...[
+                if (option.mode != ThemeMode.system) const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    selected: mode == option.mode,
+                    inMutuallyExclusiveGroup: true,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(200),
+                      child: Stack(
+                        children: [
+                          if (mode == option.mode)
+                            const Positioned.fill(
+                              child: PrimaryButtonSurface(),
                             ),
-                          ],
-                        ),
+                          TextButton(
+                            onPressed: () => ref
+                                .read(themeModeProvider.notifier)
+                                .setThemeMode(option.mode),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 64),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 12,
+                              ),
+                              foregroundColor: mode == option.mode
+                                  ? Colors.white
+                                  : textColor,
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SvgPicture.asset(
+                                  IconAssets.getLinePath(option.icon),
+                                  width: 20,
+                                  height: 20,
+                                  colorFilter: ColorFilter.mode(
+                                    mode == option.mode
+                                        ? Colors.white
+                                        : mutedColor,
+                                    BlendMode.srcIn,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  option.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-              ];
-              return Wrap(spacing: 8, runSpacing: 8, children: options);
-            },
+                ),
+              ],
+            ],
           ),
         ],
       ),

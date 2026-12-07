@@ -149,7 +149,7 @@ public actor SyncEngine {
             try await push(userId: userId, pass: pass)
             guard await canWrite(userId, pass) else { return await finish(pass: pass, userId: userId) }
 
-            try await downloadItemChanges(
+            let requeued = try await downloadItemChanges(
                 store: store,
                 userId: userId,
                 fetchPage: { [backend] after in
@@ -157,6 +157,7 @@ public actor SyncEngine {
                 },
                 isCurrentAccount: { [weak self] in await self?.canWrite(userId, pass) ?? false }
             )
+            if requeued { syncQueued = true }
 
             let pending = try await store.pendingCount(userId: userId)
             guard await canWrite(userId, pass) else { return await finish(pass: pass, userId: userId) }

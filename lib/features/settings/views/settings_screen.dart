@@ -111,203 +111,129 @@ class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: isDark ? AppTheme.darkSurface : AppTheme.charcoal50,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(20, topInset + 84, 20, 32),
-              children: [
-                _buildAccountCard(context, ref, isDark, currentUser),
-                if (currentUser != null && guestItems.isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => _importGuestNotes(
-                        context,
-                        ref,
-                        currentUser,
-                        guestItems,
-                      ),
-                      child: const Text('Import guest notes'),
-                    ),
-                  ),
-                const SizedBox(height: 20),
-                _buildSection(
-                  isDark: isDark,
-                  title: 'Export and Recover',
-                  child: const NoteBackupActions(),
+      body: ScrollingHeaderStack(
+        headerBuilder: (borderOpacity) =>
+            _buildHeader(context, isDark, borderOpacity),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(20, topInset + 84, 20, 32),
+          children: [
+            _buildAccountCard(context, ref, isDark, currentUser),
+            if (currentUser != null && guestItems.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () =>
+                      _importGuestNotes(context, ref, currentUser, guestItems),
+                  child: const Text('Import guest notes'),
                 ),
-                const SizedBox(height: 20),
-                if (currentUser != null) ...[
-                  _buildSection(
+              ),
+            const SizedBox(height: 20),
+            _buildSection(
+              isDark: isDark,
+              title: 'Export and Recover',
+              child: const NoteBackupActions(),
+            ),
+            const SizedBox(height: 20),
+            if (currentUser != null) ...[
+              _buildSection(
+                isDark: isDark,
+                title: 'Cloud sync',
+                child: SettingsGlassCard(
+                  isDark: isDark,
+                  height: 72,
+                  child: _buildSettingsRow(
                     isDark: isDark,
-                    title: 'Cloud sync',
-                    child: SettingsGlassCard(
-                      isDark: isDark,
-                      height: 72,
-                      child: _buildSettingsRow(
-                        isDark: isDark,
-                        iconName: 'cloud',
-                        title: 'Sync data',
-                        subtitle: _getSyncSubtitle(
-                          syncState,
-                          lastSyncedAt,
-                          pendingSyncCount,
-                        ),
-                        trailing: SecondaryButton(
-                          width: 48,
-                          height: 48,
-                          padding: EdgeInsets.zero,
-                          onTap: () async {
-                            await ref.read(syncServiceProvider).sync();
-                          },
-                          child: SvgPicture(
-                            IconAssets.loader(
-                              IconAssets.getPath(
-                                'arrows-rotate-clockwise-horizontal',
-                              ),
-                            ),
-                            width: 24,
-                            height: 24,
-                            colorFilter: ColorFilter.mode(
-                              isDark ? Colors.white : AppTheme.charcoal900,
-                              BlendMode.srcIn,
-                            ),
+                    iconName: 'cloud',
+                    title: 'Sync data',
+                    subtitle: _getSyncSubtitle(
+                      syncState,
+                      lastSyncedAt,
+                      pendingSyncCount,
+                    ),
+                    trailing: SecondaryButton(
+                      width: 48,
+                      height: 48,
+                      padding: EdgeInsets.zero,
+                      onTap: () async {
+                        await ref.read(syncServiceProvider).sync();
+                      },
+                      child: SvgPicture(
+                        IconAssets.loader(
+                          IconAssets.getLinePath(
+                            'arrows-rotate-cw-horizontal',
                           ),
+                        ),
+                        width: 24,
+                        height: 24,
+                        colorFilter: ColorFilter.mode(
+                          isDark ? Colors.white : AppTheme.charcoal900,
+                          BlendMode.srcIn,
                         ),
                       ),
                     ),
                   ),
-                  if (!kIsWeb &&
-                      defaultTargetPlatform == TargetPlatform.macOS) ...[
-                    const SizedBox(height: 20),
-                    _buildSection(
-                      isDark: isDark,
-                      title: 'macOS',
-                      child: Column(
-                        children: [
-                          SettingsGlassCard(
-                            isDark: isDark,
-                            height: 72,
-                            child: _buildSettingsRow(
-                              isDark: isDark,
-                              iconName: 'power',
-                              title: 'Start at startup',
-                              subtitle: 'Launch when you log in',
-                              trailing: _SettingsToggle(
-                                value: startAtStartup,
-                                onChanged: (value) async {
-                                  final success = await ref
-                                      .read(startAtStartupProvider.notifier)
-                                      .setEnabled(value);
-                                  if (!success && context.mounted) {
-                                    CustomToast.show(
-                                      context,
-                                      'Failed to update startup setting.',
-                                      isSuccess: false,
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          SettingsGlassCard(
-                            isDark: isDark,
-                            height: 72,
-                            child: _buildSettingsRow(
-                              isDark: isDark,
-                              iconName: 'menu',
-                              title: 'Menu bar only',
-                              subtitle: 'Hide Clue from the dock',
-                              trailing: _SettingsToggle(
-                                value: menuBarOnly,
-                                onChanged: (value) async {
-                                  final success = await ref
-                                      .read(menuBarOnlyProvider.notifier)
-                                      .setEnabled(value);
-                                  if (!success && context.mounted) {
-                                    CustomToast.show(
-                                      context,
-                                      'Failed to update menu bar setting.',
-                                      isSuccess: false,
-                                    );
-                                  } else if (value && context.mounted) {
-                                    CustomToast.show(
-                                      context,
-                                      'Clue is now in the menu bar. Open it from the Clue icon.',
-                                      isSuccess: true,
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                ],
-                _buildSection(
-                  isDark: isDark,
-                  title: 'Security',
-                  child: SettingsGlassCard(
-                    isDark: isDark,
-                    child: _buildSettingsRow(
-                      isDark: isDark,
-                      iconName: 'id-touch',
-                      title: 'Biometric app lock',
-                      subtitle:
-                          'Locks Clue and hides notes from widgets and the menu bar',
-                      trailing: _SettingsToggle(
-                        value: isBiometricsEnabled,
-                        onChanged: (value) async {
-                          final success = await ref
-                              .read(biometricsEnabledProvider.notifier)
-                              .toggleBiometrics(value);
-                          if (!success && context.mounted) {
-                            CustomToast.show(
-                              context,
-                              value
-                                  ? 'Biometrics setup failed or not supported.'
-                                  : 'Failed to disable biometrics.',
-                              isSuccess: false,
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                  ),
                 ),
+              ),
+              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) ...[
                 const SizedBox(height: 20),
                 _buildSection(
                   isDark: isDark,
-                  title: 'Appearance',
+                  title: 'macOS',
                   child: Column(
                     children: [
-                      const ThemeModeControl(),
+                      SettingsGlassCard(
+                        isDark: isDark,
+                        height: 72,
+                        child: _buildSettingsRow(
+                          isDark: isDark,
+                          iconName: 'power',
+                          lineIcon: true,
+                          title: 'Start at startup',
+                          subtitle: 'Launch when you log in',
+                          trailing: _SettingsToggle(
+                            value: startAtStartup,
+                            onChanged: (value) async {
+                              final success = await ref
+                                  .read(startAtStartupProvider.notifier)
+                                  .setEnabled(value);
+                              if (!success && context.mounted) {
+                                CustomToast.show(
+                                  context,
+                                  'Failed to update startup setting.',
+                                  isSuccess: false,
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       SettingsGlassCard(
                         isDark: isDark,
                         height: 72,
                         child: _buildSettingsRow(
                           isDark: isDark,
-                          iconName: 'alignLayout-bottom',
-                          title: 'Toast at bottom',
-                          subtitle: 'Show above the search bar',
+                          iconName: 'menu',
+                          lineIcon: true,
+                          title: 'Menu bar only',
+                          subtitle: 'Hide Clue from the dock',
                           trailing: _SettingsToggle(
-                            value: toastFromBottom,
+                            value: menuBarOnly,
                             onChanged: (value) async {
-                              await ref
-                                  .read(toastFromBottomProvider.notifier)
+                              final success = await ref
+                                  .read(menuBarOnlyProvider.notifier)
                                   .setEnabled(value);
-                              if (context.mounted) {
+                              if (!success && context.mounted) {
                                 CustomToast.show(
                                   context,
-                                  value
-                                      ? 'Toasts at the bottom'
-                                      : 'Toasts at the top',
+                                  'Failed to update menu bar setting.',
+                                  isSuccess: false,
+                                );
+                              } else if (value && context.mounted) {
+                                CustomToast.show(
+                                  context,
+                                  'Clue is now in the menu bar. Open it from the Clue icon.',
+                                  isSuccess: true,
                                 );
                               }
                             },
@@ -317,94 +243,161 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                _buildSection(
+              ],
+              const SizedBox(height: 20),
+            ],
+            _buildSection(
+              isDark: isDark,
+              title: 'Security',
+              child: SettingsGlassCard(
+                isDark: isDark,
+                child: _buildSettingsRow(
                   isDark: isDark,
-                  title: 'Text Size',
-                  child: SettingsGlassCard(
-                    isDark: isDark,
-                    height: 76,
-                    child: NoteTextSizeControl(
-                      isDark: isDark,
-                      index: noteTextSizeIndex,
-                      showBackground: false,
-                      onChanged: (value) {
-                        ref
-                            .read(noteTextSizeIndexProvider.notifier)
-                            .setIndex(value);
-                      },
-                    ),
+                  iconName: 'corners-fingerprint',
+                  lineIcon: true,
+                  title: 'Biometric app lock',
+                  subtitle:
+                      'Locks Clue and hides notes from widgets and the menu bar',
+                  trailing: _SettingsToggle(
+                    value: isBiometricsEnabled,
+                    onChanged: (value) async {
+                      final success = await ref
+                          .read(biometricsEnabledProvider.notifier)
+                          .toggleBiometrics(value);
+                      if (!success && context.mounted) {
+                        CustomToast.show(
+                          context,
+                          value
+                              ? 'Biometrics setup failed or not supported.'
+                              : 'Failed to disable biometrics.',
+                          isSuccess: false,
+                        );
+                      }
+                    },
                   ),
                 ),
-                if (currentUser != null) ...[
-                  const SizedBox(height: 20),
-                  SecondaryButton(
-                    height: 56,
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    onTap: () => _confirmSignOut(context, ref, currentUser.id),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SvgPicture.asset(
-                          IconAssets.getLinePath('arrow-fromBracket-right'),
-                          width: 24,
-                          height: 24,
-                          colorFilter: ColorFilter.mode(
-                            isDark ? AppTheme.coral : _signOutCoral,
-                            BlendMode.srcIn,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          'Sign Out',
-                          style: GoogleFonts.nunito(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            height: 1,
-                            color: isDark ? AppTheme.coral : _signOutCoral,
-                          ),
-                        ),
-                      ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            _buildSection(
+              isDark: isDark,
+              title: 'Appearance',
+              child: Column(
+                children: [
+                  const ThemeModeControl(),
+                  const SizedBox(height: 12),
+                  SettingsGlassCard(
+                    isDark: isDark,
+                    height: 72,
+                    child: _buildSettingsRow(
+                      isDark: isDark,
+                      iconName: 'align-layout-bottom',
+                      title: 'Toast at bottom',
+                      subtitle: 'Show above the search bar',
+                      trailing: _SettingsToggle(
+                        value: toastFromBottom,
+                        onChanged: (value) async {
+                          await ref
+                              .read(toastFromBottomProvider.notifier)
+                              .setEnabled(value);
+                          if (context.mounted) {
+                            CustomToast.show(
+                              context,
+                              value
+                                  ? 'Toasts at the bottom'
+                                  : 'Toasts at the top',
+                            );
+                          }
+                        },
+                      ),
                     ),
                   ),
                 ],
-                const SizedBox(height: 24),
-                FutureBuilder<PackageInfo>(
-                  future: PackageInfo.fromPlatform(),
-                  builder: (context, snapshot) {
-                    final version = snapshot.data?.version ?? '';
-                    if (version.isEmpty) return const SizedBox.shrink();
-                    return Center(
-                      child: Text(
-                        'Ahmed Nageeb · v$version',
-                        style: GoogleFonts.nunito(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.38)
-                              : AppTheme.ocean900.withValues(alpha: 0.45),
-                        ),
-                      ),
-                    );
+              ),
+            ),
+            const SizedBox(height: 20),
+            _buildSection(
+              isDark: isDark,
+              title: 'Text Size',
+              child: SettingsGlassCard(
+                isDark: isDark,
+                height: 76,
+                child: NoteTextSizeControl(
+                  isDark: isDark,
+                  index: noteTextSizeIndex,
+                  showBackground: false,
+                  onChanged: (value) {
+                    ref
+                        .read(noteTextSizeIndexProvider.notifier)
+                        .setIndex(value);
                   },
                 ),
-              ],
+              ),
             ),
-          ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: _buildHeader(context, isDark),
-          ),
-        ],
+            if (currentUser != null) ...[
+              const SizedBox(height: 20),
+              SecondaryButton(
+                height: 56,
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                onTap: () => _confirmSignOut(context, ref, currentUser.id),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SvgPicture.asset(
+                      IconAssets.getLinePath('arrow-from-bracket-right'),
+                      width: 24,
+                      height: 24,
+                      colorFilter: ColorFilter.mode(
+                        isDark ? AppTheme.coral : _signOutCoral,
+                        BlendMode.srcIn,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Sign Out',
+                      style: GoogleFonts.nunito(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                        color: isDark ? AppTheme.coral : _signOutCoral,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            FutureBuilder<PackageInfo>(
+              future: PackageInfo.fromPlatform(),
+              builder: (context, snapshot) {
+                final version = snapshot.data?.version ?? '';
+                if (version.isEmpty) return const SizedBox.shrink();
+                return Center(
+                  child: Text(
+                    'Ahmed Nageeb · v$version',
+                    style: GoogleFonts.nunito(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.38)
+                          : AppTheme.ocean900.withValues(alpha: 0.45),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context, bool isDark) {
+  Widget _buildHeader(BuildContext context, bool isDark, double borderOpacity) {
     final topInset = MediaQuery.paddingOf(context).top;
     return PageHeaderGlass(
+      borderOpacity: borderOpacity,
       padding: EdgeInsets.fromLTRB(20, topInset + 8, 20, 12),
       child: Row(
         children: [
@@ -414,7 +407,7 @@ class SettingsScreen extends ConsumerWidget {
             padding: EdgeInsets.zero,
             onTap: () => Navigator.of(context).pop(),
             child: SvgPicture.asset(
-              IconAssets.getLinePath('arrow-left-alt2'),
+              IconAssets.getLinePath('arrow-left'),
               width: 24,
               height: 24,
               colorFilter: ColorFilter.mode(
@@ -565,7 +558,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             child: SvgPicture(
-              IconAssets.loader(IconAssets.getPath('person-checkmark')),
+              IconAssets.loader(IconAssets.getPath('person-check')),
               width: 24,
               height: 24,
               colorFilter: const ColorFilter.mode(
@@ -612,6 +605,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget _buildSettingsRow({
     required bool isDark,
     required String iconName,
+    bool lineIcon = false,
     required String title,
     required String subtitle,
     required Widget trailing,
@@ -620,7 +614,11 @@ class SettingsScreen extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SvgPicture(
-          IconAssets.loader(IconAssets.getPath(iconName)),
+          IconAssets.loader(
+            lineIcon
+                ? IconAssets.getLinePath(iconName)
+                : IconAssets.getPath(iconName),
+          ),
           width: 24,
           height: 24,
           colorFilter: ColorFilter.mode(

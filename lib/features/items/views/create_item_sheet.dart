@@ -248,7 +248,7 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
       onTap: () => _showMoreMenu(context, isDark),
       child: Center(
         child: SvgPicture.asset(
-          IconAssets.getLinePath('more-horizontal'),
+          IconAssets.getLinePath('dots-three-horizontal'),
           width: 24,
           height: 24,
           colorFilter: ColorFilter.mode(
@@ -296,7 +296,7 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
         ],
       ),
       child: SvgPicture.asset(
-        IconAssets.getLinePath('more-horizontal'),
+        IconAssets.getLinePath('dots-three-horizontal'),
         width: 24,
         height: 24,
         colorFilter: const ColorFilter.mode(AppTheme.ocean900, BlendMode.srcIn),
@@ -376,7 +376,7 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   _buildMoreMenuItem(
-                                    iconPath: IconAssets.getLinePath('send'),
+                                    iconPath: IconAssets.getLinePath('arrow-from-bracket-up'),
                                     label: 'Share',
                                     onTap: () {
                                       Navigator.of(context).pop();
@@ -405,8 +405,8 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
                                   _buildMoreMenuItem(
                                     iconPath: IconAssets.getLinePath(
                                       _isPinned
-                                          ? 'arrow-fromLine-down'
-                                          : 'arrow-toLine-up',
+                                          ? 'arrow-from-line-down'
+                                          : 'arrow-to-line-up',
                                     ),
                                     label: _isPinned
                                         ? 'Remove from Top'
@@ -420,7 +420,7 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
                                       TargetPlatform.macOS)
                                     _buildMoreMenuItem(
                                       iconPath: IconAssets.getLinePath(
-                                        _showInMenuBar ? 'eye-off' : 'eye',
+                                        _showInMenuBar ? 'eye-slash' : 'eye',
                                       ),
                                       label: _showInMenuBar
                                           ? "Don't show in menu bar"
@@ -561,7 +561,7 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
       padding: EdgeInsets.zero,
       onTap: () => Navigator.of(context).pop(),
       child: SvgPicture.asset(
-        IconAssets.getLinePath('arrow-left-alt2'),
+        IconAssets.getLinePath('arrow-left'),
         width: 24,
         height: 24,
         colorFilter: ColorFilter.mode(
@@ -582,7 +582,7 @@ class _CreateItemSheetState extends ConsumerState<CreateItemSheet> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           SvgPicture.asset(
-            IconAssets.getLinePath('checkmark'),
+            IconAssets.getLinePath('check'),
             width: 24,
             height: 24,
             colorFilter: const ColorFilter.mode(

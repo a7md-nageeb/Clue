@@ -5,6 +5,6 @@ import 'package:drift/web.dart';
 
 QueryExecutor connect() {
   return LazyDatabase(() async {
-    return WebDatabase('forgotten_things_db', logStatements: true);
+    return WebDatabase('forgotten_things_db');
   });
 }

@@ -10,28 +10,38 @@ struct NoteScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.popPage) private var popPage
 
     @State private var title: String
     @State private var content: String
     @State private var icon: String?
+    @State private var color: IconColor
+    /// The color already saved on the device. Colors save as soon as they're
+    /// picked, so a color change alone never needs Save.
+    @State private var savedColor: IconColor
     @State private var isPinned: Bool
     @State private var showTitle: Bool
     @State private var textSizeIndex: Int?
     @State private var showingIconPicker = false
+    @State private var moreButtonFrame: CGRect = .zero
     @State private var showingTextSize = false
     @State private var saving = false
-    @State private var moreButtonFrame: CGRect = .zero
     @FocusState private var focus: Field?
 
     private enum Field { case title, content }
 
     /// The initial values pre-fill a new note, as for a shared link.
-    init(item: Item?, initialContent: String? = nil, initialTitle: String? = nil, initialIcon: String? = nil) {
+    init(
+        item: Item?, initialContent: String? = nil, initialTitle: String? = nil,
+        initialIcon: String? = nil, initialColor: IconColor = .grey
+    ) {
         self.item = item
         let title = item?.title ?? initialTitle ?? ""
         _title = State(initialValue: title)
         _content = State(initialValue: item?.content ?? initialContent ?? "")
         _icon = State(initialValue: item?.icon ?? initialIcon)
+        _color = State(initialValue: item?.color ?? initialColor)
+        _savedColor = State(initialValue: item?.color ?? initialColor)
         _isPinned = State(initialValue: item?.isPinned ?? false)
         _showTitle = State(initialValue: item != nil || !title.isEmpty)
     }
@@ -43,16 +53,21 @@ struct NoteScreen: View {
     /// Detail only: Save appears once something is focused or changed.
     private var isEditing: Bool {
         guard let item else { return true }
-        return focus != nil || title != item.title || content != item.content || icon != item.icon
+        return focus != nil || title != item.title || content != item.content || icon != item.icon || color != savedColor
     }
 
-    private var menuOpen: Bool { isDetail && model.menuRequest != nil }
 
     var body: some View {
         VStack(spacing: 0) {
+            #if os(iOS)
+            // 24 pt under the bar's buttons: the bar itself reaches 11 pt below
+            // them, and the page's top padding gives the other 16 less 3.
+            titleRow.padding(.top, -3)
+            #else
             header
             titleRow.padding(.top, 24)
-            textArea.padding(.top, 16)
+            #endif
+            textArea.padding(.top, 12)
             // Below the card rather than inside it, so no rounded shape sits
             // in another, and as wide as the cards above it.
             if isDetail {
@@ -64,9 +79,16 @@ struct NoteScreen: View {
         .padding(.bottom, HomeView.barInset)
         .ignoresSafeArea(.container, edges: .bottom)
         .background((dark ? Palette.darkSurface : Palette.lightBackground).ignoresSafeArea())
+        #if os(iOS)
+        .toolbar { toolbarItems }
+        #else
         .hiddenNavigationBar()
+        #endif
         .sheet(isPresented: $showingIconPicker) {
-            IconPickerSheet(noteTitle: title, noteContent: content) { icon = $0 }
+            IconPickerSheet(noteTitle: title, noteContent: content, color: color, onColor: applyColor) {
+                icon = $0
+                applyColor($1)
+            }
         }
         .sheet(isPresented: $showingTextSize) {
             TextSizeSheet(index: Binding(get: { sizeIndex }, set: { textSizeIndex = $0 }))
@@ -80,10 +102,51 @@ struct NoteScreen: View {
 
     // MARK: Header
 
+    #if os(iOS)
+    /// Save, text size and more, as system bar buttons beside the back button.
+    @ToolbarContentBuilder
+    private var toolbarItems: some ToolbarContent {
+        let ink = dark ? Color.white : Palette.charcoal900
+        if isDetail {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    focus = nil
+                    showingTextSize = true
+                } label: {
+                    HStack(spacing: 2) {
+                        ClueIcon.line("text-t").icon(22, ink)
+                        ClueIcon.line("chevrons-up-down").icon(18, ink)
+                    }
+                }
+                .accessibilityLabel("Text size")
+            }
+            // Its own glass button, not grouped with the text size one.
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: openMenu) {
+                    ClueIcon.line("dots-three-horizontal").icon(22, ink)
+                }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { moreButtonFrame = $0 }
+                .accessibilityLabel("More")
+            }
+        }
+        if isEditing {
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { Task { await save() } } label: {
+                    Text("Save").font(.nunito(16, 700))
+                }
+                .buttonStyle(.glassProminent)
+                .tint(Palette.primaryOcean)
+            }
+        }
+    }
+    #endif
+
     private var header: some View {
         HStack(spacing: 0) {
-            SecondaryButton(action: { dismiss() }) {
-                ClueIcon.line("arrow-left-alt2").icon(24, dark ? .white : Palette.charcoal900)
+            SecondaryButton(action: { dismiss.page(popPage) }) {
+                ClueIcon.line("arrow-left").icon(24, dark ? .white : Palette.charcoal900)
             }
             .frame(width: 48, height: 48)
             Spacer()
@@ -102,7 +165,7 @@ struct NoteScreen: View {
     private var saveButton: some View {
         PrimaryButton(action: { Task { await save() } }) {
             HStack(spacing: 6) {
-                ClueIcon.line("checkmark").icon(24, Palette.ocean50)
+                ClueIcon.line("check").icon(24, Palette.ocean50)
                 Text("Save").font(.nunito(16, 700)).foregroundStyle(Palette.charcoal50)
             }
         }
@@ -115,42 +178,61 @@ struct NoteScreen: View {
             showingTextSize = true
         }) {
             HStack(spacing: 4) {
-                ClueIcon.line("text").icon(24, dark ? .white : Palette.charcoal900)
-                ClueIcon.line("arrows-upDown-alt2").icon(24, dark ? .white : Palette.charcoal900)
+                ClueIcon.line("text-t").icon(24, dark ? .white : Palette.charcoal900)
+                ClueIcon.line("chevrons-up-down").icon(24, dark ? .white : Palette.charcoal900)
             }
         }
         .frame(width: 80, height: 48)
         .accessibilityLabel("Text size")
     }
 
+    /// Opens our more menu under the button.
     private var moreButton: some View {
-        Group {
-            if menuOpen {
-                ClueIcon.line("more-horizontal").icon(24, dark ? .white : Palette.ocean900)
-                    .frame(width: 48, height: 48)
-                    .clueGlass(Circle(), tint: Palette.primaryOcean.opacity(0.25))
-            } else {
-                SecondaryButton(action: openMenu) {
-                    ClueIcon.line("more-horizontal").icon(24, dark ? .white : Palette.charcoal900)
-                }
-                .frame(width: 48, height: 48)
-            }
+        SecondaryButton(action: openMenu) {
+            ClueIcon.line("dots-three-horizontal").icon(24, dark ? .white : Palette.charcoal900)
         }
+        .frame(width: 48, height: 48)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { moreButtonFrame = $0 }
+        .accessibilityLabel("More")
     }
 
     private func openMenu() {
-        guard var current = item else { return }
+        guard let current = menuItem else { return }
         focus = nil
-        current.isPinned = isPinned
         model.menuRequest = MoreMenuRequest(
             item: current,
-            anchor: moreButtonFrame.origin,
-            placement: .belowTopRight,
+            source: moreButtonFrame,
+            sourceRadius: 24,
+            alignTrailing: true,
             titleOverride: title,
             contentOverride: content,
-            onPinnedChanged: { isPinned = $0 }
+            onPinnedChanged: { isPinned = $0 },
+            onColorChanged: { color = $0; savedColor = $0 }
         )
+    }
+
+    /// The note as shown, with its unsaved pin and color.
+    private var menuItem: Item? {
+        guard var current = item else { return nil }
+        current.isPinned = isPinned
+        current.color = color
+        return current
+    }
+
+    /// Shows `new` at once and, for a saved clue, saves it straight away like
+    /// the long-press menu does. A new clue keeps it until it's saved.
+    private func applyColor(_ new: IconColor) {
+        color = new
+        guard var current = item, new != savedColor else { return }
+        let previous = savedColor
+        current.color = previous
+        savedColor = new
+        Task {
+            if !(await model.setIconColor(current, new)) {
+                savedColor = previous
+                color = previous
+            }
+        }
     }
 
     // MARK: Icon and title
@@ -189,12 +271,14 @@ struct NoteScreen: View {
     }
 
     private func chip(icon: Image?, label: String, filled: Bool, action: @escaping () -> Void) -> some View {
-        // A picked icon shows in the text colour, so it stays visible in dark mode.
-        let color = filled ? (scheme == .dark ? Color.white : Palette.ocean900) : Palette.primaryOcean
+        // A picked icon shows in the text color, so it stays visible in dark mode.
+        // The icon itself takes the note's color.
+        let textColor = filled ? (scheme == .dark ? Color.white : Palette.ocean900) : Palette.primaryOcean
         let shape = RoundedRectangle(cornerRadius: 12)
         return HStack(spacing: 8) {
-            if let icon { icon.icon(24, color) }
-            Text(label).font(.nunito(16, 700)).foregroundStyle(color).lineLimit(1)
+            // The placeholder star is part of the button, so it's blue like its label.
+            if let icon { icon.icon(24, filled ? Palette.iconColor(color, dark: dark) : Palette.primaryOcean) }
+            Text(label).font(.nunito(16, 700)).foregroundStyle(textColor).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 48)
@@ -207,7 +291,8 @@ struct NoteScreen: View {
     private var iconButton: some View {
         let shape = RoundedRectangle(cornerRadius: 12)
         return (icon.map { ClueIcon.item($0) } ?? ClueIcon.line("star"))
-            .icon(24, Palette.primaryOcean)
+            // No icon yet: the blue placeholder star; the note's color only once one is picked.
+            .icon(24, icon == nil ? Palette.primaryOcean : Palette.iconColor(color, dark: dark))
             .frame(width: 48, height: 48)
             .glassRect(12, interactive: true)
             .contentShape(shape)
@@ -313,12 +398,12 @@ struct NoteScreen: View {
         defer { saving = false }
         let heading = showTitle ? title.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         let saved = if let item {
-            await model.updateNote(item, title: heading, content: body, icon: icon)
+            await model.updateNote(item, title: heading, content: body, icon: icon, color: color)
         } else {
-            await model.createNote(title: heading, content: body, icon: icon)
+            await model.createNote(title: heading, content: body, icon: icon, color: color)
         }
         if saved {
-            dismiss()
+            dismiss.page(popPage)
             model.toasts.show("Saved!")
         } else {
             model.toasts.show(
@@ -330,11 +415,22 @@ struct NoteScreen: View {
 
 // MARK: Icon picker (IconPickerSheet in edit_item_screen.dart)
 
+/// A labelled run of icons in the picker's grid.
+struct IconSection: Identifiable {
+    var title: String?
+    var icons: [String]
+    var id: String { title ?? "" }
+}
+
 struct IconPickerSheet: View {
     /// The note being edited, for the Suggested tab.
     var noteTitle = ""
     var noteContent = ""
-    var onSelect: (String) -> Void
+    /// The note's color; picking a dot recolors the grid, picking an icon saves both.
+    var color: IconColor = .grey
+    /// Called as soon as a dot is picked, so the note takes the color without an icon.
+    var onColor: ((IconColor) -> Void)? = nil
+    var onSelect: (String, IconColor) -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -343,16 +439,21 @@ struct IconPickerSheet: View {
     @State private var selectedTab: String?
     @State private var recent: [String] = []
     @State private var suggested: [String] = []
+    @State private var picked: IconColor?
+    private var pickedColor: IconColor { picked ?? color }
 
+    /// Suggestions and recently used icons together.
     private static let suggestedTab = "Suggested"
-    private static let recentTab = "Recently Used"
+    /// The note-friendly groups from icon-tags.json, limited to icons this build ships.
+    private static let groups = IconTags.groups
+        .map { (name: $0.name, icons: $0.icons.filter(IconCatalog.allSet.contains)) }
+        .filter { !$0.icons.isEmpty }
     private var dark: Bool { scheme == .dark }
 
-    /// Suggested (icons matching the note's words) opens first when there are any.
+    /// Suggested (six icons matching the note's words, then recently used) opens first when it has any.
     private var tabs: [String] {
-        (suggested.isEmpty ? [] : [Self.suggestedTab])
-            + (recent.isEmpty ? [] : [Self.recentTab])
-            + IconCatalog.categories.map(\.name)
+        (suggested.isEmpty && recent.isEmpty ? [] : [Self.suggestedTab])
+            + Self.groups.map(\.name)
     }
 
     private var activeTab: String {
@@ -362,9 +463,8 @@ struct IconPickerSheet: View {
 
     private func icons(for tab: String) -> [String] {
         switch tab {
-        case Self.suggestedTab: suggested
-        case Self.recentTab: recent
-        default: IconCatalog.categories.first { $0.name == tab }?.icons ?? []
+        case Self.suggestedTab: suggestedSections.flatMap(\.icons)
+        default: Self.groups.first { $0.name == tab }?.icons ?? []
         }
     }
 
@@ -372,8 +472,8 @@ struct IconPickerSheet: View {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
         VStack(spacing: 0) {
             HStack {
-                Text("Choose Icon")
-                    .font(.system(size: 20, weight: .heavy))
+                Text("Select icon")
+                    .font(.nunito(24, 700))
                     .foregroundStyle(dark ? .white : Palette.charcoal900)
                 Spacer()
                 SecondaryButton(action: { dismiss() }) {
@@ -384,36 +484,50 @@ struct IconPickerSheet: View {
             .padding(.horizontal, 20)
             .padding(.top, 16 + 5 + 16)
 
-            searchField.padding(.horizontal, 20).padding(.top, 12)
+            // Color first, then the icon search.
+            GlassEffectContainer(spacing: 8) {
+                IconColorDots(selected: pickedColor, dark: dark, dotSize: 20, tiles: true) {
+                    picked = $0
+                    onColor?($0)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+
+            searchField.padding(.horizontal, 20).padding(.top, 24)
 
             if query.isEmpty {
                 tabBar.padding(.top, 16)
                 #if os(iOS)
                 TabView(selection: Binding(get: { activeTab }, set: { selectedTab = $0 })) {
                     ForEach(tabs, id: \.self) { tab in
-                        grid(icons(for: tab)).tag(tab)
+                        page(tab).tag(tab)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .padding(.top, 16)
+                .padding(.top, 12)
                 #else
                 // No paged TabView on macOS: the tab bar switches pages.
-                grid(icons(for: activeTab)).padding(.top, 16)
+                page(activeTab).padding(.top, 12)
                 #endif
             } else {
                 // Names, tags and typos, best match first (IconSearch).
                 let results = IconSearch.search(query).filter(IconCatalog.allSet.contains)
                 Group {
                     if results.isEmpty {
-                        Text("No icons match your search").frame(maxHeight: .infinity)
+                        Text("No icons match your search")
+                            .font(.nunito(16, 500))
+                            .foregroundStyle(dark ? Color.white(0.6) : Palette.charcoal500)
+                            .frame(maxHeight: .infinity)
                     } else {
                         grid(results)
                     }
                 }
-                .padding(.top, 16)
+                .padding(.top, 12)
             }
         }
-        .padding(.bottom, 16)
+        // The grid runs to the sheet's bottom edge and fades out there.
+        .ignoresSafeArea(.container, edges: .bottom)
         .overlay(alignment: .top) {
             Capsule()
                 .fill(dark ? Color.white(0.18) : Palette.ocean900.opacity(0.12))
@@ -432,11 +546,11 @@ struct IconPickerSheet: View {
 
     private var searchField: some View {
         HStack(spacing: 8) {
-            ClueIcon.line("search").icon(24, dark ? .white(0.38) : Palette.charcoal500)
+            ClueIcon.line("magnifying-glass").icon(24, dark ? .white(0.38) : Palette.charcoal500)
             TextField("", text: $search, prompt: Text("Search 700+ icons...")
-                .font(.system(size: 16, weight: .medium))
+                .font(.nunito(16, 500))
                 .foregroundStyle(dark ? Color.white(0.38) : Palette.charcoal500))
-                .font(.system(size: 16, weight: .medium))
+                .font(.nunito(16, 500))
                 .foregroundStyle(dark ? .white : Palette.ocean900)
                 .autocorrectionDisabled()
                 .capitalization(.never)
@@ -471,6 +585,8 @@ struct IconPickerSheet: View {
                 .padding(.horizontal, 20)
             }
             .scrollIndicators(.hidden)
+            // The chips' glass (and its press stretch) draws past the 32 pt row.
+            .scrollClipDisabled()
             .frame(height: 32)
             .onChange(of: activeTab) { _, tab in
                 withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(tab, anchor: .center) }
@@ -478,33 +594,93 @@ struct IconPickerSheet: View {
         }
     }
 
+    @ViewBuilder private func page(_ tab: String) -> some View {
+        if tab == Self.suggestedTab { grid(sections: suggestedSections) } else { grid(icons(for: tab)) }
+    }
+
     private func grid(_ icons: [String]) -> some View {
+        grid(sections: [IconSection(title: nil, icons: icons)])
+    }
+
+    /// The Suggested tab: up to six suggestions on top, then recently used.
+    private var suggestedSections: [IconSection] {
+        let top = Array(suggested.prefix(6))
+        let shown = Set(top)
+        let rest = recent.filter { !shown.contains($0) }
+        return (top.isEmpty ? [] : [IconSection(title: "Suggestions", icons: top)])
+            + (rest.isEmpty ? [] : [IconSection(title: "Recently used", icons: rest)])
+    }
+
+    /// Icons in sections, each with an optional label across the grid.
+    private func grid(sections: [IconSection]) -> some View {
         ScrollView {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 6), spacing: 12) {
-                ForEach(icons, id: \.self) { name in
-                    ClueIcon.item(name)
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundStyle(dark ? .white(0.7) : Palette.primaryOcean)
-                        .padding(10)
-                        .aspectRatio(1, contentMode: .fit)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(dark ? Color.white(0.06) : .white)
-                                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(
-                                    dark ? Color.white(0.08) : Color(argb: 0x14141414), lineWidth: 1))
-                        )
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            onSelect(name)
-                            dismiss()
+                ForEach(sections) { section in
+                    Section {
+                        ForEach(section.icons, id: \.self) { name in tile(name) }
+                    } header: {
+                        if let title = section.title {
+                            Text(title)
+                                .font(.nunito(14, 700))
+                                .foregroundStyle(dark ? Color.white(0.6) : Palette.charcoal500)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, section.id == sections.first?.id ? 0 : 12)
                         }
+                    }
                 }
             }
             .padding(.horizontal, 20)
+            // Room for the tiles' glass to stretch when pressed, and for the
+            // last row to scroll clear of the fade and the home indicator.
+            .padding(.top, 8)
+            .padding(.bottom, 56)
         }
         .scrollDismissesKeyboard(.immediately)
+        // Soft edges instead of a hard cut: the grid fades out under the tabs
+        // and toward the bottom of the sheet.
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 12)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 40)
+            }
+        }
+    }
+
+    private func tile(_ name: String) -> some View {
+        ClueIcon.item(name)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(Palette.iconColor(pickedColor, dark: dark))
+            .padding(10)
+            .aspectRatio(1, contentMode: .fit)
+            .glassRect(16, interactive: true)
+            // Tiles settle in as they scroll on and shrink away as they leave.
+            .scrollTransition(.animated(.easeOut(duration: 0.2))) { tile, phase in
+                tile.opacity(phase.isIdentity ? 1 : 0.4)
+                    .scaleEffect(phase.isIdentity ? 1 : 0.9)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                onSelect(name, pickedColor)
+                dismiss()
+            }
+            // The icon's name: VoiceOver, hover on the Mac and a long press on iOS.
+            .accessibilityElement()
+            .accessibilityLabel(IconSearch.name(ofId: name))
+            .accessibilityAddTraits(.isButton)
+            .help(IconSearch.name(ofId: name))
+            #if os(iOS)
+            .contextMenu {
+                Button {
+                    onSelect(name, pickedColor)
+                    dismiss()
+                } label: {
+                    Label { Text(IconSearch.name(ofId: name)) } icon: { ClueIcon.item(name).renderingMode(.template) }
+                }
+            }
+            #endif
     }
 
     private func loadRecent() async {
@@ -513,7 +689,8 @@ struct IconPickerSheet: View {
             try Item.notePage(userId: userId, limit: 10_000).fetchAll(db)
         }) ?? []
         var seen = Set<String>()
-        recent = notes.compactMap(\.icon).filter { IconCatalog.allSet.contains($0) && seen.insert($0).inserted }
+        recent = notes.compactMap(\.icon).map(IconRenames.current)
+            .filter { IconCatalog.allSet.contains($0) && seen.insert($0).inserted }
     }
 }
 

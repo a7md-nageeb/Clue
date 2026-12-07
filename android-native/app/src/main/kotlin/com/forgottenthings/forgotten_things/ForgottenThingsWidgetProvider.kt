@@ -4,6 +4,7 @@
 // The receiver keeps the Flutter app's class name so placed widgets survive.
 package com.forgottenthings.forgotten_things
 
+import com.forgottenthings.clue.core.IconRenames
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
@@ -124,7 +125,8 @@ private fun NotesContent(snapshot: WidgetSnapshot?, filter: String?) {
                 return@Column
             }
             // A stale filter (its notes were deleted) falls back to All.
-            val active = filter?.takeIf { icon -> snapshot.categories.any { it.icon == icon } }
+            // A filter saved under a name the icon pack has since renamed keeps working.
+            val active = filter?.let(IconRenames::current)?.takeIf { icon -> snapshot.categories.any { it.icon == icon } }
             if (snapshot.categories.size > 1 && size.height >= 150.dp) {
                 Chips(snapshot, active, size)
                 Spacer(GlanceModifier.height(8.dp))
@@ -198,7 +200,8 @@ private fun Chip(label: String, icon: String?, selected: Boolean, value: String)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            TintedIcon(com.forgottenthings.forgotten_things.ui.ClueIcons.item(icon), 16, color, WidgetDataStore.displayName(icon))
+            TintedIcon(com.forgottenthings.forgotten_things.ui.ClueIcons.item(icon), 16,
+                color, WidgetDataStore.displayName(icon))
             Spacer(GlanceModifier.width(5.dp))
         }
         Text(label, style = TextStyle(color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
@@ -215,7 +218,7 @@ private fun NoteRow(item: WidgetItem) {
             .clickable(actionStartActivity(WidgetDataStore.copyIntent(context, item.id))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(item.icon, 34)
+        IconTile(item.icon, 34, item.color)
         Spacer(GlanceModifier.width(10.dp))
         Column(GlanceModifier.defaultWeight()) {
             if (item.hasTitle) {

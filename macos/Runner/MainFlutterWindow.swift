@@ -5,6 +5,7 @@ import ServiceManagement
 class MainFlutterWindow: NSWindow {
   private var systemChannel: FlutterMethodChannel?
   private var menuBarChannel: FlutterMethodChannel?
+  private var backupChannel: FlutterMethodChannel?
 
   override func awakeFromNib() {
     isRestorable = false
@@ -22,6 +23,29 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
     setupSystemChannel(messenger: flutterViewController.engine.binaryMessenger)
     setupMenuBarChannel(messenger: flutterViewController.engine.binaryMessenger)
+    backupChannel = FlutterMethodChannel(name: "clue/backup", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    backupChannel?.setMethodCallHandler { call, result in
+      guard call.method == "openBackup" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let panel = NSOpenPanel()
+      panel.canChooseDirectories = false
+      panel.allowsMultipleSelection = false
+      panel.begin { response in
+        guard response == .OK, let url = panel.url else {
+          result(nil)
+          return
+        }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        do {
+          result(try String(contentsOf: url, encoding: .utf8))
+        } catch {
+          result(FlutterError(code: "file_error", message: "Could not read the backup", details: nil))
+        }
+      }
+    }
     MenuBarController.shared.setup(mainWindow: self)
 
     title = "Clue"

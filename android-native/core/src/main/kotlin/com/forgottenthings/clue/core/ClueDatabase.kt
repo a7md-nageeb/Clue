@@ -85,6 +85,13 @@ class ClueDatabase private constructor(
                 connection.execSQL("PRAGMA user_version = 1")
                 connection.execSQL("COMMIT")
             }
+            // Icon colors (docs/native-migration/icon-colors.md). Null is grey.
+            if (current < 2) {
+                connection.execSQL("BEGIN IMMEDIATE")
+                connection.execSQL("ALTER TABLE items ADD COLUMN icon_color TEXT")
+                connection.execSQL("PRAGMA user_version = 2")
+                connection.execSQL("COMMIT")
+            }
         }
 
         private const val SCHEMA_V1 = """

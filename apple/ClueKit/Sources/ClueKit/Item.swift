@@ -21,6 +21,8 @@ public struct Item: Sendable, Hashable, Identifiable {
     public var title: String
     public var content: String
     public var icon: String?
+    /// The icon color's stored name; nil is grey. Read it with `color`.
+    public var iconColor: String?
     public var isPinned: Bool
     public var showInMenuBar: Bool
     public var showArchivedInMenuBar: Bool
@@ -38,6 +40,7 @@ public struct Item: Sendable, Hashable, Identifiable {
         title: String,
         content: String,
         icon: String? = nil,
+        iconColor: String? = nil,
         isPinned: Bool = false,
         showInMenuBar: Bool = true,
         showArchivedInMenuBar: Bool = false,
@@ -53,6 +56,7 @@ public struct Item: Sendable, Hashable, Identifiable {
         self.title = title
         self.content = content
         self.icon = icon
+        self.iconColor = iconColor
         self.isPinned = isPinned
         self.showInMenuBar = showInMenuBar
         self.showArchivedInMenuBar = showArchivedInMenuBar
@@ -68,7 +72,14 @@ public struct Item: Sendable, Hashable, Identifiable {
     public var isDeletion: Bool { syncStatus == .pendingDelete || deletedAt != nil }
 
     /// The icon doubles as the note's category; notes without one are "note".
-    public var category: String { icon ?? "note" }
+    /// A name the icon pack has since renamed gives the icon's current name.
+    public var category: String { IconRenames.current(icon ?? "note") }
+
+    /// The icon color; unknown or missing values are blue.
+    public var color: IconColor {
+        get { IconColor(stored: iconColor) }
+        set { iconColor = newValue.stored }
+    }
 }
 
 extension Item: FetchableRecord, PersistableRecord {
@@ -82,6 +93,7 @@ extension Item: FetchableRecord, PersistableRecord {
         public static let searchTitle = Column("search_title")
         public static let searchContent = Column("search_content")
         public static let icon = Column("icon")
+        public static let iconColor = Column("icon_color")
         public static let isPinned = Column("is_pinned")
         public static let showInMenuBar = Column("show_in_menu_bar")
         public static let showArchivedInMenuBar = Column("show_archived_in_menu_bar")
@@ -104,6 +116,7 @@ extension Item: FetchableRecord, PersistableRecord {
             title: row["title"],
             content: row["content"],
             icon: row["icon"],
+            iconColor: row["icon_color"],
             isPinned: row["is_pinned"],
             showInMenuBar: row["show_in_menu_bar"],
             showArchivedInMenuBar: row["show_archived_in_menu_bar"],
@@ -125,6 +138,7 @@ extension Item: FetchableRecord, PersistableRecord {
         container["search_title"] = title.lowercased()
         container["search_content"] = content.lowercased()
         container["icon"] = icon
+        container["icon_color"] = iconColor
         container["is_pinned"] = isPinned
         container["show_in_menu_bar"] = showInMenuBar
         container["show_archived_in_menu_bar"] = showArchivedInMenuBar

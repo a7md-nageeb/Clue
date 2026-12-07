@@ -869,7 +869,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             behavior: HitTestBehavior.opaque,
             onTap: () => _searchFocusNode.requestFocus(),
             child: SvgPicture.asset(
-              IconAssets.getLinePath('search'),
+              IconAssets.getLinePath('magnifying-glass'),
               width: 24,
               height: 24,
               colorFilter: ColorFilter.mode(
@@ -1191,7 +1191,6 @@ class _TopNavDelegate extends SliverPersistentHeaderDelegate {
 
     final logoOpacity = (1.0 - progress * 2).clamp(0.0, 1.0);
     final logoTop = topPadding + 16 - shrinkOffset;
-    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
     final dividerProgress = progress < 0.08 ? 0.0 : progress;
 
     return Stack(
@@ -1204,46 +1203,26 @@ class _TopNavDelegate extends SliverPersistentHeaderDelegate {
               children: [
                 // One header-sized blur, only after the bar starts covering
                 // the list. The bottom bar stays a plain fade.
-                if (!isAndroid && progress > 0)
+                if (progress > 0)
                   ClipRect(
                     child: BackdropFilter(
                       filter: _headerBlur,
                       child: const SizedBox.expand(),
                     ),
                   ),
-                // Smooth gradient overlay matching Figma with bottom border
                 Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: isAndroid
-                          ? [
-                              isDark ? AppTheme.darkSurface : Colors.white,
-                              isDark
-                                  ? AppTheme.darkSurface
-                                  : const Color(0xFFF5F5F7),
-                              isDark
-                                  ? AppTheme.darkSurface
-                                  : const Color(0xFFF5F5F7),
-                            ]
-                          : [
-                              isDark
-                                  ? Colors.black.withValues(
-                                      alpha: 0.8 * progress,
-                                    )
-                                  : Colors.white.withValues(
-                                      alpha: 0.8 * progress,
-                                    ),
-                              isDark
-                                  ? Colors.black.withValues(alpha: 0.0)
-                                  : const Color(
-                                      0x00F5F5F7,
-                                    ).withValues(alpha: 0.0),
-                            ],
-                      stops: isAndroid
-                          ? const [0.0, 0.62, 1.0]
-                          : const [0.0, 1.0],
+                      colors: [
+                        isDark
+                            ? Colors.black.withValues(alpha: 0.8 * progress)
+                            : Colors.white.withValues(alpha: 0.8 * progress),
+                        isDark
+                            ? Colors.black.withValues(alpha: 0.0)
+                            : const Color(0x00F5F5F7).withValues(alpha: 0.0),
+                      ],
                     ),
                     border: Border(
                       bottom: BorderSide(

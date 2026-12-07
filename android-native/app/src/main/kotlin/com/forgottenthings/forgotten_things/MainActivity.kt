@@ -1,5 +1,10 @@
 package com.forgottenthings.forgotten_things
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import com.forgottenthings.clue.core.IconColor
 import com.forgottenthings.forgotten_things.ui.LocalRootHaze
 import androidx.compose.runtime.CompositionLocalProvider
 import android.graphics.Color as AndroidColor
@@ -91,7 +96,12 @@ class MainActivity : FragmentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             ClueTheme(dark) {
-                AppLockGate(app) { ClueRoot(app, incoming) }
+                // Long presses use the Developer Tools time (MenuMotion.longPress).
+                val system = androidx.compose.ui.platform.LocalViewConfiguration.current
+                val touch = androidx.compose.runtime.remember(system) { com.forgottenthings.forgotten_things.ui.ClueViewConfiguration(system) }
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalViewConfiguration provides touch) {
+                    AppLockGate(app) { ClueRoot(app, incoming) }
+                }
                 if (coldLaunch) BrandSplash()
             }
         }
@@ -173,9 +183,15 @@ private fun ClueRoot(app: ClueApp, incoming: MutableState<Route?>) {
             AnimatedContent(
                 targetState = navigator.current,
                 transitionSpec = {
-                    // Flutter's Android page transition: zoom and fade.
-                    (fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.92f)) togetherWith
-                        (fadeOut(tween(200)) + scaleOut(tween(300), targetScale = 1.05f))
+                    // Pages move in from the right and back out to it, like iOS:
+                    // the page underneath shifts a third of the way and back.
+                    val spec = tween<IntOffset>(350, easing = CubicBezierEasing(0.2f, 0.9f, 0.3f, 1f))
+                    if (navigator.wentBack) {
+                        (slideInHorizontally(spec) { -it / 3 } togetherWith slideOutHorizontally(spec) { it })
+                            .apply { targetContentZIndex = -1f }
+                    } else {
+                        slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it / 3 }
+                    }
                 },
                 label = "route",
             ) { route ->
@@ -183,18 +199,19 @@ private fun ClueRoot(app: ClueApp, incoming: MutableState<Route?>) {
                     Route.Home -> HomeScreen(app, toasts, object : HomeActions {
                         override val ui = ui
                         override fun openNote(item: Item) = navigator.push(Route.Note(item.id))
-                        override fun createNote() = navigator.push(Route.Create())
+                        override fun createNote(icon: String?, color: IconColor) = navigator.push(Route.Create(icon = icon, color = color))
                         override fun openArchive() = navigator.push(Route.Archive)
                         override fun openSettings() = navigator.push(Route.Settings)
-                        override fun noteMenu(item: Item, x: Float, y: Float) = notes.longPressMenu(item, x, y)
+                        override fun noteMenu(item: Item, x: Float, y: Float, card: androidx.compose.ui.geometry.Rect) = notes.longPressMenu(item, x, y, card)
                         override fun archive(item: Item) = notes.toggleArchived(item)
                         override fun delete(item: Item) = notes.confirmDelete(item)
                     })
                     Route.Archive -> ArchiveScreen(notes) { navigator.push(Route.Note(it.id)) }
                     is Route.Note -> NoteRoute(notes, route.id)
-                    is Route.Create -> NoteScreen(notes, null, route.title, route.content, route.icon)
+                    is Route.Create -> NoteScreen(notes, null, route.title, route.content, route.icon, route.color)
                     Route.Settings -> SettingsScreen(app, ui)
                     Route.Backup -> BackupScreen(app, ui)
+                    Route.DeveloperTools -> com.forgottenthings.forgotten_things.settings.DeveloperToolsScreen(app, ui)
                 }
             }
         }

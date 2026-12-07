@@ -16,10 +16,32 @@ struct GlassPage<Content: View>: View {
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.popPage) private var popPage
     @State private var offset: CGFloat = 0
 
     var body: some View {
         let dark = scheme == .dark
+        #if os(iOS)
+        // The system bar: its back button, the edge swipe and the blur under
+        // it as the page scrolls. Our header's height comes off the top space.
+        ScrollView {
+            content
+                .padding(.horizontal, 20)
+                .padding(.top, max(contentTop - headerTop - 48 - headerBottom, 8))
+                .padding(.bottom, 32)
+        }
+        .scrollIndicators(.hidden)
+        .background((dark ? Palette.darkSurface : Palette.charcoal50).ignoresSafeArea())
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(title)
+                    .font(.nunito(17, 700))
+                    .foregroundStyle(dark ? .white : Palette.charcoal900)
+            }
+        }
+        #else
         GeometryReader { geo in
             let top = geo.safeAreaInsets.top
             ZStack(alignment: .top) {
@@ -40,14 +62,15 @@ struct GlassPage<Content: View>: View {
         }
         .background((dark ? Palette.darkSurface : Palette.charcoal50).ignoresSafeArea())
         .hiddenNavigationBar()
+        #endif
     }
 
     private func header(dark: Bool, top: CGFloat) -> some View {
         let raw = offset <= 0 ? 0 : min(offset / 40, 1)
         let border = raw < 0.08 ? 0 : raw
         return HStack(spacing: 0) {
-            SecondaryButton(action: { dismiss() }) {
-                ClueIcon.line("arrow-left-alt2").icon(24, dark ? .white : Palette.charcoal900)
+            SecondaryButton(action: { dismiss.page(popPage) }) {
+                ClueIcon.line("arrow-left").icon(24, dark ? .white : Palette.charcoal900)
             }
             .frame(width: 48, height: 48)
             Text(title)
@@ -102,10 +125,10 @@ struct ArchiveScreen: View {
                                 onTap: {
                                     if openSwipeId == note.id { openSwipeId = nil } else { model.path.append(.detail(note)) }
                                 },
-                                onLongPress: { center in
+                                onLongPress: { frame in
                                     openSwipeId = nil
-                                    Haptics.medium()
-                                    model.menuRequest = MoreMenuRequest(item: note, anchor: center, placement: .atPointer)
+                                    Haptics.longPress()
+                                    model.menuRequest = MoreMenuRequest(item: note, source: frame)
                                 },
                                 onCopy: {},
                                 onArchive: { Task { await model.toggleArchived(note) } },

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
-import 'button_inset_shadow_painter.dart';
 
 class PrimaryButtonSurface extends StatelessWidget {
   const PrimaryButtonSurface({super.key, this.color, this.borderRadius = 200});
@@ -11,17 +11,6 @@ class PrimaryButtonSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final buttonColor = color ?? AppTheme.ocean300;
-    final surface = DecoratedBox(
-      decoration: BoxDecoration(
-        color: buttonColor,
-        borderRadius: BorderRadius.circular(borderRadius),
-      ),
-      child: CustomPaint(
-        painter: ButtonInsetShadowPainter(borderRadius: borderRadius),
-        child: const SizedBox.expand(),
-      ),
-    );
-
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
@@ -36,7 +25,16 @@ class PrimaryButtonSurface extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: surface,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: buttonColor,
+            borderRadius: BorderRadius.circular(borderRadius),
+          ),
+          child: CustomPaint(
+            painter: _PrimaryButtonEffectPainter(),
+            child: const SizedBox.expand(),
+          ),
+        ),
       ),
     );
   }
@@ -63,24 +61,6 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final buttonColor = color ?? AppTheme.ocean300;
-    final buttonBody = SizedBox(
-      width: width,
-      height: height,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: buttonColor,
-          borderRadius: BorderRadius.circular(200),
-        ),
-        child: CustomPaint(
-          painter: const ButtonInsetShadowPainter(),
-          child: Padding(
-            padding: padding,
-            child: Center(child: child),
-          ),
-        ),
-      ),
-    );
-
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -100,11 +80,85 @@ class PrimaryButton extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(200),
-          child: buttonBody,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: buttonColor,
+                borderRadius: BorderRadius.circular(200),
+              ),
+              child: CustomPaint(
+                painter: _PrimaryButtonEffectPainter(),
+                child: Padding(
+                  padding: padding,
+                  child: Center(child: child),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+class _PrimaryButtonEffectPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final radius = Radius.circular(size.shortestSide / 2);
+    final rrect = RRect.fromRectAndRadius(rect, radius);
+
+    canvas.save();
+    canvas.clipRRect(rrect);
+
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.center,
+          colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)],
+        ).createShader(rect),
+    );
+
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.center,
+          colors: [Color(0x14000000), Color(0x00000000)],
+          stops: [0.0, 0.5],
+        ).createShader(rect),
+    );
+
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Color(0x20FFFFFF), Color(0x00FFFFFF)],
+          stops: [0.0, 0.42],
+        ).createShader(rect),
+    );
+
+    final highlightPaint = Paint()
+      ..color = const Color(0x66FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8);
+
+    canvas.drawRRect(rrect.shift(const Offset(-1, -1)), highlightPaint);
+    canvas.drawRRect(rrect.shift(const Offset(1, 1)), highlightPaint);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class DangerButton extends StatelessWidget {
@@ -129,7 +183,7 @@ class DangerButton extends StatelessWidget {
       onTap: onTap,
       width: width,
       height: height,
-      color: AppTheme.coral, // Danger red color
+      color: AppTheme.coral,
       padding: padding,
       child: child,
     );
@@ -155,18 +209,6 @@ class SecondaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final buttonBody = ColoredBox(
-      color: isDark ? AppTheme.darkCard : const Color(0xCCF5F5F7),
-      child: CustomPaint(
-        painter: ButtonInsetShadowPainter(
-          highlightOpacity: isDark ? 0.15 : 0.6,
-        ),
-        child: Center(
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
-    );
-
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -185,7 +227,33 @@ class SecondaryButton extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(200),
-          child: buttonBody,
+          child: Container(
+            width: width,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(200),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.white.withValues(alpha: 0.96),
+                width: 1,
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.lerp(
+                    isDark ? AppTheme.darkCard : const Color(0xCCF5F5F7),
+                    Colors.white,
+                    isDark ? 0.08 : 0.6,
+                  )!,
+                  isDark ? AppTheme.darkCard : const Color(0xCCF5F5F7),
+                ],
+                stops: const [0.0, 0.3],
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );

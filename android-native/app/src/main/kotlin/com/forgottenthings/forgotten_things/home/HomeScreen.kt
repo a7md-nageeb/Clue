@@ -1,6 +1,31 @@
 // lib/features/items/views/home_screen.dart
 package com.forgottenthings.forgotten_things.home
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.rememberUpdatedState
+import com.forgottenthings.forgotten_things.ui.MenuMotion
+import com.forgottenthings.forgotten_things.ui.MenuLayer
+import com.forgottenthings.forgotten_things.ui.FluidSurface
+import com.forgottenthings.forgotten_things.ui.menuPanel
+import androidx.compose.ui.geometry.Offset
+import com.forgottenthings.forgotten_things.items.overlayGlass
+import com.forgottenthings.forgotten_things.items.MenuShadows
+import com.forgottenthings.forgotten_things.ui.cardSurface
+import com.forgottenthings.forgotten_things.ui.LocalRootHaze
+import com.forgottenthings.forgotten_things.ui.MenuRequest
+import com.forgottenthings.forgotten_things.ui.IconColorDots
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.gestures.detectTapGestures
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.shape.CircleShape
+import com.forgottenthings.forgotten_things.ui.iconColor
+import com.forgottenthings.clue.core.IconColor
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.animation.animateColorAsState
@@ -11,6 +36,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -92,6 +118,10 @@ import com.forgottenthings.clue.core.CategoryCount
 import com.forgottenthings.clue.core.Item
 import com.forgottenthings.clue.core.categoryCounts
 import com.forgottenthings.clue.core.notePage
+import com.forgottenthings.clue.core.NoteSort
+import com.forgottenthings.forgotten_things.items.MENU_RADIUS
+import com.forgottenthings.forgotten_things.items.MenuGroupSeparator
+import com.forgottenthings.forgotten_things.items.MenuRow
 import com.forgottenthings.clue.core.FuzzySearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
@@ -132,11 +162,12 @@ private val easeOutCubic = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 /** What a row tap, long press or swipe asks the app to do. */
 interface HomeActions {
     fun openNote(item: Item)
-    fun createNote()
+    /** A new note; [icon] is the filter chip picked at the top, if any. */
+    fun createNote(icon: String? = null, color: IconColor = IconColor.Grey)
     fun openArchive()
     fun openSettings()
     /** A long press at a root point. */
-    fun noteMenu(item: Item, x: Float, y: Float) {}
+    fun noteMenu(item: Item, x: Float, y: Float, card: Rect) {}
     fun archive(item: Item) {}
     fun delete(item: Item) {}
     val ui: ClueUi
@@ -158,6 +189,9 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
     var searchFocused by remember { mutableStateOf(false) }
     var searchBounds by remember { mutableStateOf(Rect.Zero) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    // The color filter, set by long pressing a chip. It belongs to the picked
+    // chip (All included), so picking another chip clears it.
+    var selectedColor by rememberSaveable { mutableStateOf<IconColor?>(null) }
     var limit by remember { mutableIntStateOf(PAGE_SIZE) }
     val searchFocus = remember { FocusRequester() }
 
@@ -169,7 +203,12 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
     // A search always looks through every note, so the chips show All while
     // there is text in the search bar.
     val category = selectedCategory?.takeIf { c -> term.isEmpty() && counts.any { it.category == c } }
-    val pageKey = Triple(userId, term, category)
+    val color = selectedColor?.takeIf { term.isEmpty() }
+    val sortKey by app.settings.homeSort.collectAsState()
+    val sort = NoteSort.fromKey(sortKey)
+    // A color filter is on. The sort is a lasting preference, not a filter.
+    val filtersOn = color != null
+    val pageKey = listOf(userId, term, category, color, sort)
     LaunchedEffect(pageKey) { limit = PAGE_SIZE }
 
     // Keep the current page on screen while another filter loads, but never
@@ -180,7 +219,7 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
     // the list still shows them a page at a time.
     val fetch = if (term.isEmpty()) limit + 1 else Int.MAX_VALUE
     LaunchedEffect(pageKey, fetch) {
-        app.store.observe { it.notePage(userId, category = category, limit = fetch) }
+        app.store.observe { it.notePage(userId, category = category, color = color, sort = sort, limit = fetch) }
             .map { FuzzySearch.filter(it, term) }
             .flowOn(Dispatchers.Default)
             .collect {
@@ -227,6 +266,32 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
         toasts.show("Copied: $preview")
     }
 
+    // Turns the color filter off; the sort stays as the user set it.
+    fun clearFilters() {
+        Haptics.selection(view)
+        selectedColor = null
+    }
+
+    // The search bar's filter button opens the filter & sort menu above the
+    // search bar, exactly as wide as it.
+    fun openFilterMenu() {
+        Haptics.selection(view)
+        focusManager.clearFocus()
+        val bar = searchBounds
+        actions.ui.showMenu(MenuRequest(focus = bar, focusRadius = 200.dp) { dismiss ->
+            FilterMenu(
+                bar = bar,
+                sort = sort,
+                color = color,
+                filtersOn = filtersOn,
+                onSort = { dismiss(); app.settings.setHomeSort(it) },
+                // Tapping the picked color again (it shows an x) turns the filter off.
+                onColor = { dismiss(); selectedColor = if (it == IconColor.Grey || it == color) null else it },
+                onClear = { dismiss(); clearFilters() },
+            )
+        })
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -247,7 +312,7 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
                 scope.launch { app.engine.sync(); refreshing = false }
             },
             state = refreshState,
-            // The page colour is drawn inside the source so the blurred copy is opaque;
+            // The page color is drawn inside the source so the blurred copy is opaque;
             // without it the sharp notes show through the header and bar.
             modifier = Modifier.fillMaxSize().hazeSource(listHaze).background(Palette.background(dark)),
             indicator = {
@@ -264,6 +329,7 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
                 val viewport = maxHeight
                 LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
                     item(key = "header") { Spacer(Modifier.height(maxExtent)) }
+
                     if (page != null && items.isEmpty()) {
                         item(key = "empty") {
                             val remaining = viewport - maxExtent
@@ -290,7 +356,7 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
                                     animationKey = shownKey,
                                     onOpen = { actions.openNote(item) },
                                     onCopy = { copy(item) },
-                                    onLongPress = { x, y -> actions.noteMenu(item, x, y) },
+                                    onLongPress = { x, y, card -> actions.noteMenu(item, x, y, card) },
                                 )
                             }
                         }
@@ -327,14 +393,34 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
                 }
             },
             tagsRow = {
-                TagsRow(counts, totalCount, category, onSelect = {
+                fun endSearch() {
                     // Picking a chip while searching ends the search, so the chip shows its notes.
                     if (term.isNotEmpty()) {
                         search = ""
                         focusManager.clearFocus()
                     }
-                    selectedCategory = it
-                })
+                }
+                TagsRow(
+                    counts, category, color,
+                    onSelect = {
+                        endSearch()
+                        // The color filter stays on when switching chips.
+                        selectedCategory = it
+                    },
+                    onOpenFilter = { chip, bounds ->
+                        Haptics.selection(view)
+                        focusManager.clearFocus()
+                        val current = if (chip == category) color else null
+                        actions.ui.showMenu(MenuRequest(focus = bounds, focusRadius = 200.dp) { dismiss ->
+                            ColorFilterPopover(bounds, current) { picked ->
+                                dismiss()
+                                endSearch()
+                                selectedCategory = chip
+                                selectedColor = if (picked == current) null else picked
+                            }
+                        })
+                    },
+                )
             },
         )
 
@@ -347,11 +433,14 @@ fun HomeScreen(app: ClueApp, toasts: ToastCenter, actions: HomeActions) {
             focusRequester = searchFocus,
             onFocusChanged = { searchFocused = it },
             onBounds = { searchBounds = it },
+            filtersOn = filtersOn,
+            onFilter = ::openFilterMenu,
             onCancel = {
                 search = ""
                 focusManager.clearFocus()
             },
-            onCreate = actions::createNote,
+            // A new note takes the chip's icon, and the color filter or else the chip's color.
+            onCreate = { actions.createNote(category, color ?: counts.firstOrNull { it.category == category }?.color ?: IconColor.Grey) },
         )
     }
 }
@@ -381,7 +470,7 @@ private fun TopNav(
             Box(
                 Modifier
                     .fillMaxSize()
-                    // Like iOS's ultraThinMaterial: a strong blur tinted with the page colour.
+                    // Like iOS's ultraThinMaterial: a strong blur tinted with the page color.
                     .then(if (progress > 0f) Modifier.glassBlur(haze) {
                         blurRadius(32.dp)
                         noiseFactor(0f)
@@ -413,15 +502,24 @@ private fun TopNav(
 }
 
 @Composable
-private fun TagsRow(counts: List<CategoryCount>, total: Int, selected: String?, onSelect: (String?) -> Unit) {
+private fun TagsRow(
+    counts: List<CategoryCount>,
+    selected: String?,
+    color: IconColor?,
+    onSelect: (String?) -> Unit,
+    onOpenFilter: (String?, Rect) -> Unit,
+) {
     val dark = Clue.dark
     val scroll = rememberScrollState()
     Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.padding(start = 20.dp)) {
-            TagChip(active = selected == null, onTap = { onSelect(null) }) { label, count ->
+            val active = selected == null
+            val filter = if (active) color else null
+            TagChip(active = active, onTap = { onSelect(null) }, onOpenFilter = { onOpenFilter(null, it) }) { label, count ->
                 BasicText("All", style = nunito(16f, 700, label))
                 Spacer(Modifier.width(4.dp))
-                BasicText("$total", style = nunito(16f, 400, count))
+                BasicText("${counts.sumOf { it.count(filter) }}", style = nunito(16f, 400, count))
+                if (filter != null) ColorFilterDot(filter, active)
             }
         }
         Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(22.dp)
@@ -446,10 +544,16 @@ private fun TagsRow(counts: List<CategoryCount>, total: Int, selected: String?, 
         ) {
             for (count in counts) {
                 val active = selected == count.category
-                TagChip(active = active, onTap = { onSelect(if (active) null else count.category) }) { label, number ->
+                val filter = if (active) color else null
+                TagChip(
+                    active = active,
+                    onTap = { onSelect(count.category) },
+                    onOpenFilter = { onOpenFilter(count.category, it) },
+                ) { label, number ->
                     ItemIcon(count.category, 20.dp, label)
                     Spacer(Modifier.width(4.dp))
-                    BasicText("${count.count}", style = nunito(16f, 400, number))
+                    BasicText("${count.count(filter)}", style = nunito(16f, 400, number))
+                    if (filter != null) ColorFilterDot(filter, active)
                 }
             }
         }
@@ -458,10 +562,17 @@ private fun TagsRow(counts: List<CategoryCount>, total: Int, selected: String?, 
 
 @Composable
 /**
- * A filter chip. The label and count colours animate with the fill, so a
+ * A filter chip. The label and count colors animate with the fill, so a
  * chip never shows dark text on blue, or white text on grey, mid-change.
  */
-private fun TagChip(active: Boolean, onTap: () -> Unit, content: @Composable (label: Color, count: Color) -> Unit) {
+private fun TagChip(
+    active: Boolean,
+    onTap: () -> Unit,
+    /** Opens the color filter, given the chip's bounds in the root. */
+    onOpenFilter: (Rect) -> Unit,
+    content: @Composable (label: Color, count: Color) -> Unit,
+) {
+    var bounds by remember { mutableStateOf(Rect.Zero) }
     val dark = Clue.dark
     val spec = tween<Color>(180, easing = easeOutCubic)
     val fill by animateColorAsState(
@@ -477,11 +588,83 @@ private fun TagChip(active: Boolean, onTap: () -> Unit, content: @Composable (la
         if (active) Palette.ocean100 else if (dark) Palette.white38 else Palette.charcoal600, spec, label = "chipCount",
     )
     val shape = RoundedCornerShape(200.dp)
+    val openFilter by rememberUpdatedState(onOpenFilter)
     Row(
-        Modifier.clip(shape).background(fill).border(1.dp, edge, shape).tap(onTap = onTap)
+        Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
+            // Swiping down on a chip opens its color filter too (Developer Tools can turn it off).
+            .pointerInput(Unit) {
+                var total = 0f
+                var fired = false
+                detectVerticalDragGestures(
+                    onDragStart = { total = 0f; fired = false },
+                    onVerticalDrag = { change, dy ->
+                        total += dy
+                        if (!fired && MenuMotion.swipeForColorFilter && total > 24.dp.toPx()) {
+                            fired = true
+                            change.consume()
+                            openFilter(bounds)
+                        }
+                    },
+                )
+            }
+            .clip(shape).background(fill).border(1.dp, edge, shape)
+            // Active: open the color filter. Inactive: switch to it, so a
+            // quick second tap (a double tap) opens the filter too, as on iOS.
+            .clickable(interactionSource = null, indication = null) { if (active) openFilter(bounds) else onTap() }
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content(label, count) }
+}
+
+/** The color filter's dot at the end of a chip. */
+@Composable
+private fun ColorFilterDot(color: IconColor, onActive: Boolean) {
+    Spacer(Modifier.width(6.dp))
+    Box(
+        Modifier.size(10.dp)
+            .border(1.5.dp, if (onActive) Color.White else Color.Transparent, CircleShape)
+            .padding(1.dp)
+            .background(Palette.iconColor(color, Clue.dark), CircleShape)
+            .semantics { contentDescription = "${color.label} only" },
+    )
+}
+
+/**
+ * Long press on a chip: the screen dims and "Filter by color" opens under
+ * the chip. Tapping a color applies it to that chip; All, or the picked one, clears it.
+ */
+@Composable
+private fun ColorFilterPopover(chip: Rect, current: IconColor?, onPick: (IconColor?) -> Unit) {
+    val dark = Clue.dark
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = with(density) { maxWidth.toPx() }
+        // The screen's width less the 16 dp margins (capped on tablets).
+        val popoverWidth = (maxWidth - 32.dp).coerceIn(0.dp, 560.dp)
+        val popover = with(density) { popoverWidth.toPx() }
+        val margin = with(density) { 16.dp.toPx() }
+        val x = chip.left.coerceIn(margin, (width - popover - margin).coerceAtLeast(margin))
+        val y = chip.bottom + with(density) { 4.dp.toPx() }
+        MenuLayer(Offset(chip.center.x.coerceIn(x, x + popover), y), FluidSurface.ColorFilter) {
+            Column(
+                Modifier
+                    .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                    .width(popoverWidth)
+                    .menuPanel(16.dp)
+                    .boxShadows(16.dp, *MenuShadows)
+                    .clip(RoundedCornerShape(16.dp))
+                    .then(LocalRootHaze.current?.let { Modifier.glassBlur(it) { overlayGlass(dark) } } ?: Modifier)
+                    .glassCard(dark, radius = 16.dp, color = if (dark) white(0.06f) else Palette.charcoal50.copy(alpha = 0.5f))
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(12.dp),
+            ) {
+                BasicText("Filter by color", Modifier.padding(horizontal = 4.dp),
+                    style = nunito(14f, 700, if (dark) Palette.white60 else Palette.charcoal500))
+                Spacer(Modifier.height(12.dp))
+                IconColorDots(current, dotSize = 20.dp, onAll = { onPick(null) }, tiles = true, onSelect = onPick)
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -492,7 +675,7 @@ private fun ItemCard(
     animationKey: Any?,
     onOpen: () -> Unit,
     onCopy: () -> Unit,
-    onLongPress: (Float, Float) -> Unit,
+    onLongPress: (Float, Float, Rect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -520,12 +703,12 @@ private fun ItemCard(
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(),
-                onLongClick = { onLongPress(bounds.left + down.x, bounds.top + down.y) },
+                onLongClick = { onLongPress(bounds.left + down.x, bounds.top + down.y, bounds) },
                 onClick = onOpen,
             ),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ItemIcon(item.icon, 20.dp, if (dark) Palette.white70 else Palette.primaryOcean)
+            ItemIcon(item.icon, 20.dp, Palette.iconColor(item.color, dark))
             Spacer(Modifier.width(12.dp))
             BasicText(
                 text,
@@ -551,7 +734,7 @@ private fun EmptyState(isSearching: Boolean, offsetY: Dp) {
         Image(painterResource(R.drawable.empty_note_blue), null, Modifier.size(64.dp, 72.dp))
         Spacer(Modifier.height(16.dp))
         BasicText(
-            if (isSearching) "No matching things" else "Nothing is here",
+            if (isSearching) "No matching clues" else "Nothing is here",
             style = nunito(18f, 700, if (dark) Color.White else Palette.ocean900, letterSpacing = androidx.compose.ui.unit.TextUnit(-0.045f, androidx.compose.ui.unit.TextUnitType.Sp)),
         )
         Spacer(Modifier.height(12.dp))
@@ -572,6 +755,8 @@ private fun BottomBar(
     focusRequester: FocusRequester,
     onFocusChanged: (Boolean) -> Unit,
     onBounds: (Rect) -> Unit,
+    filtersOn: Boolean,
+    onFilter: () -> Unit,
     onCancel: () -> Unit,
     onCreate: () -> Unit,
 ) {
@@ -581,7 +766,7 @@ private fun BottomBar(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
       Box(Modifier.fillMaxWidth()) {
         // Notes blur and fade into the background as they pass under the bar:
-        // a tinted blur that fades in from the top, then a colour gradient,
+        // a tinted blur that fades in from the top, then a color gradient,
         // the same layers as the iOS bar.
         Box(
             Modifier
@@ -609,19 +794,16 @@ private fun BottomBar(
                 Modifier
                     .weight(1f)
                     .height(64.dp)
-                    .boxShadows(200.dp, Shadows.hairline, BoxShadow(Color(0x0A000000), 12f, 2f, dy = 4f))
-                    .clip(pill)
-                    .glassCard(
-                        dark,
-                        radius = 200.dp,
-                        color = if (dark) Palette.darkCard else white(if (focused) 0.94f else 0.9f),
-                        border = if (dark) white(0.08f) else white(0.96f),
-                    )
+                    .cardSurface(dark, 200.dp) {
+                        boxShadows(200.dp, Shadows.hairline, BoxShadow(Color(0x0A000000), 12f, 2f, dy = 4f))
+                            .clip(pill)
+                            .glassCard(dark, radius = 200.dp, color = white(if (focused) 0.94f else 0.9f), border = white(0.96f))
+                    }
                     .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(R.drawable.ic_line_search, 24.dp, if (dark) Palette.white38 else Palette.charcoal500,
+                Icon(R.drawable.ic_line_magnifying_glass, 24.dp, if (dark) Palette.white38 else Palette.charcoal500,
                     Modifier.tap { focusRequester.requestFocus() })
                 Spacer(Modifier.width(8.dp))
                 val style = nunito(18f, 500, if (dark) Color.White else Palette.charcoal900)
@@ -636,7 +818,7 @@ private fun BottomBar(
                     keyboardActions = KeyboardActions(onSearch = { focusRequester.freeFocus() }),
                     decorationBox = { field ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (search.isEmpty()) BasicText("Search things", style = style.copy(color = if (dark) Palette.white38 else Palette.charcoal500))
+                            if (search.isEmpty()) BasicText("Search clues", style = style.copy(color = if (dark) Palette.white38 else Palette.charcoal500))
                             field()
                         }
                     },
@@ -644,6 +826,21 @@ private fun BottomBar(
                 if (showCancel) {
                     Box(Modifier.tap(onTap = onCancel).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
                         Icon(R.drawable.ic_solid_x_circle, 20.dp, if (dark) Palette.white38 else Palette.charcoal400)
+                    }
+                } else {
+                    // Just the icon when no filter is on; a tinted circle when a color filter is.
+                    Box(
+                        Modifier
+                            .offset(x = 8.dp)
+                            .size(40.dp)
+                            .then(if (filtersOn) Modifier.background(Palette.primaryOcean.copy(alpha = if (dark) 0.24f else 0.14f), CircleShape) else Modifier)
+                            .clip(CircleShape)
+                            .tap(onTap = onFilter)
+                            .semantics { contentDescription = "Filter and sort"; role = Role.Button },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(R.drawable.ic_line_sliders, 22.dp,
+                            if (filtersOn) Palette.primaryOcean else if (dark) Palette.white60 else Palette.charcoal500)
                     }
                 }
             }
@@ -658,3 +855,56 @@ private fun BottomBar(
 
 /** The gap between the bottom bar and the screen's sides and bottom edge, like the iOS dock. */
 private val BAR_INSET = 28.dp
+
+/**
+ * The filter & sort menu: above the search bar and exactly as wide as it.
+ * Sort by (a tick on the current one), Color, then Clear filter when a color is on.
+ */
+@Composable
+private fun FilterMenu(
+    bar: Rect,
+    sort: NoteSort,
+    color: IconColor?,
+    filtersOn: Boolean,
+    onSort: (NoteSort) -> Unit,
+    onColor: (IconColor) -> Unit,
+    onClear: () -> Unit,
+) {
+    val dark = Clue.dark
+    val density = LocalDensity.current
+    var menuHeight by remember { mutableFloatStateOf(0f) }
+    val gap = with(density) { 8.dp.toPx() }
+    val y = bar.top - gap - menuHeight
+    val headerStyle = nunito(13f, 700, if (dark) Palette.white60 else Palette.charcoal500)
+    MenuLayer(Offset(bar.right - with(density) { 24.dp.toPx() }, bar.top - gap)) {
+        Column(
+            Modifier
+                .offset { IntOffset(bar.left.roundToInt(), y.roundToInt()) }
+                .width(with(density) { bar.width.toDp() })
+                .onSizeChanged { menuHeight = it.height.toFloat() }
+                .menuPanel(MENU_RADIUS.dp)
+                .boxShadows(MENU_RADIUS.dp, *MenuShadows)
+                .clip(RoundedCornerShape(MENU_RADIUS.dp))
+                .then(LocalRootHaze.current?.let { Modifier.glassBlur(it) { overlayGlass(dark) } } ?: Modifier)
+                .glassCard(dark, radius = MENU_RADIUS.dp, color = if (dark) white(0.06f) else Palette.charcoal50.copy(alpha = 0.5f))
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(vertical = 6.dp),
+        ) {
+            BasicText("Sort by", Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp), style = headerStyle)
+            for (option in NoteSort.entries) {
+                MenuRow(
+                    if (option == sort) R.drawable.ic_line_check else null,
+                    option.title,
+                    iconColor = Palette.primaryOcean,
+                ) { onSort(option) }
+            }
+            MenuGroupSeparator()
+            BasicText("Color", Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp), style = headerStyle)
+            IconColorDots(color, Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 10.dp), dotSize = 24.dp, nameSize = 10f, onSelect = onColor)
+            if (filtersOn) {
+                MenuGroupSeparator()
+                MenuRow(null, "Clear filter", color = Palette.primaryOcean, onTap = onClear)
+            }
+        }
+    }
+}

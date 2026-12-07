@@ -163,12 +163,13 @@ class SyncEngine(
             push(userId, pass)
             if (!canWrite(userId, pass)) return
 
-            downloadItemChanges(
+            val requeued = downloadItemChanges(
                 store = store,
                 userId = userId,
                 fetchPage = { after -> backend.fetchChanges(userId, after, PAGE_SIZE) },
                 isCurrentAccount = { withContext(confined) { canWrite(userId, pass) } },
             )
+            if (requeued) syncQueued = true
 
             val pending = store.pendingCount(userId)
             if (!canWrite(userId, pass)) return

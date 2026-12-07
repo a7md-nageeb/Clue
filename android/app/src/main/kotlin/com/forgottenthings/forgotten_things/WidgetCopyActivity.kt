@@ -48,19 +48,17 @@ class WidgetCopyActivity : Activity() {
                 val preview = if (content.length > 25) "${content.take(25)}..." else content
                 Toast.makeText(applicationContext, "Copied: $preview", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Log.e(TAG, "Clipboard write failed", e)
+                Log.e(TAG, "Clipboard write failed (${e.javaClass.simpleName})")
                 Toast.makeText(applicationContext, "Couldn't copy", Toast.LENGTH_SHORT).show()
             }
         } else {
-            Log.w(TAG, "Widget copy opened without an item. data=${intent.data}")
+            Log.w(TAG, "Widget copy opened without an item")
         }
         finish()
         overridePendingTransition(0, 0)
     }
 
     private fun resolveContent(): String {
-        val extra = intent.getStringExtra(ForgottenThingsWidgetProvider.EXTRA_ITEM_CONTENT)
-        if (!extra.isNullOrEmpty()) return extra
         val id = itemId() ?: return ""
         val item = WidgetDataStore.loadSnapshot(this)?.items?.firstOrNull { it.id == id } ?: return ""
         return item.content.ifBlank { item.displayTitle }

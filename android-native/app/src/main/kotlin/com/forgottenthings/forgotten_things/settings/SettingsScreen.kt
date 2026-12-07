@@ -3,6 +3,8 @@
 // and sign out.
 package com.forgottenthings.forgotten_things.settings
 
+import androidx.compose.ui.semantics.semantics
+import com.forgottenthings.forgotten_things.ui.cardSurface
 import com.forgottenthings.forgotten_things.ui.pageHeaderGlass
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
@@ -109,7 +111,7 @@ import java.util.Locale
 private val signOutCoral = Color(0xFF992929)
 val SheetScrim = Color(0x1F1A1A1A)
 
-private class Colors(dark: Boolean) {
+internal class Colors(dark: Boolean) {
     val text = if (dark) Color.White else Palette.charcoal900
     val muted = if (dark) white(0.5f) else Palette.charcoal400
     val secondary = if (dark) white(0.58f) else Palette.charcoal500
@@ -125,7 +127,6 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
     val userId by app.userId.collectAsState()
     val syncState by app.syncState.collectAsState()
     val biometrics by app.settings.biometricsEnabled.collectAsState()
-    val toastFromBottom by app.settings.toastFromBottom.collectAsState()
     val themeMode by app.settings.themeMode.collectAsState()
     val textSize by app.settings.noteTextSizeIndex.collectAsState()
     val pending by remember(userId) {
@@ -152,12 +153,12 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
     Box(Modifier.fillMaxSize().background(if (dark) Palette.darkSurface else Palette.charcoal50)) {
         Column(
             Modifier.fillMaxSize().hazeSource(haze)
-                // Page colour inside the source keeps the header's blurred copy opaque.
+                // Page color inside the source keeps the header's blurred copy opaque.
                 .background(if (dark) Palette.darkSurface else Palette.charcoal50)
                 .verticalScroll(scroll)
                 .padding(start = 20.dp, top = top + 84.dp, end = 20.dp, bottom = 32.dp + bottom),
         ) {
-            AccountCard(app, ui, userId)
+            AccountCard(app, ui, userId) { account -> scope.launch { confirmSignOut(app, ui, account) } }
             if (userId != null && guestNotes.isNotEmpty()) {
                 BasicText(
                     "Import guest notes",
@@ -169,13 +170,13 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
             Section("Backup") {
                 SettingsCard(height = 72) {
                     Row(Modifier.fillMaxWidth().tap { ui.navigator.push(Route.Backup) }, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(ClueIcons.item("history"), 24.dp, c.muted)
+                        Icon(R.drawable.ic_line_history, 24.dp, c.muted)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             BasicText("Backup & Restore", style = nunito(16f, 600, c.text))
                             BasicText("Export or recover your notes", style = nunito(16f, 400, c.secondary))
                         }
-                        Icon(R.drawable.ic_line_arrow_right_alt2, 24.dp, c.muted)
+                        Icon(R.drawable.ic_line_arrow_right, 24.dp, c.muted)
                     }
                 }
             }
@@ -186,7 +187,7 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
                     SettingsCard(height = 72) {
                         SettingsRow("cloud", "Sync data", syncSubtitle(app, account, syncState, pending)) {
                             SecondaryButton({ scope.launch { app.engine.sync() } }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                                Icon(ClueIcons.item("arrows-rotate-clockwise-horizontal"), 24.dp, c.text)
+                                Icon(R.drawable.ic_line_arrows_rotate_cw_horizontal, 24.dp, c.text)
                             }
                         }
                     }
@@ -195,24 +196,14 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
 
             Section("Security") {
                 SettingsCard {
-                    SettingsRow("id-touch", "Biometric app lock", "Locks Clue and hides notes from widgets") {
+                    SettingsRow(R.drawable.ic_line_corners_fingerprint, "Biometric app lock", "Locks Clue and hides notes from widgets") {
                         SettingsToggle(biometrics, ::setBiometrics)
                     }
                 }
             }
 
             Section("Appearance") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ThemeModeControl(themeMode) { app.settings.setThemeMode(it) }
-                    SettingsCard(height = 72) {
-                        SettingsRow("alignLayout-bottom", "Toast at bottom", "Show above the search bar") {
-                            SettingsToggle(toastFromBottom) {
-                                app.settings.setToastFromBottom(it)
-                                ui.toasts.show(if (it) "Toasts at the bottom" else "Toasts at the top")
-                            }
-                        }
-                    }
-                }
+                ThemeModeControl(themeMode) { app.settings.setThemeMode(it) }
             }
 
             Section("Text Size") {
@@ -221,13 +212,16 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
                 }
             }
 
-            if (account != null) {
-                Spacer(Modifier.height(20.dp))
-                SecondaryButton({ scope.launch { confirmSignOut(app, ui, account) } }, Modifier.fillMaxWidth().height(56.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(R.drawable.ic_line_arrow_from_bracket_right, 24.dp, if (dark) Palette.coral else signOutCoral)
+            Section("Developer") {
+                SettingsCard(height = 72) {
+                    Row(Modifier.fillMaxWidth().tap { ui.navigator.push(Route.DeveloperTools) }, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(R.drawable.ic_line_code, 24.dp, c.muted)
                         Spacer(Modifier.width(12.dp))
-                        BasicText("Sign Out", style = nunito(16f, 700, if (dark) Palette.coral else signOutCoral))
+                        Column(Modifier.weight(1f)) {
+                            BasicText("Developer Tools", style = nunito(16f, 600, c.text))
+                            BasicText("Animations and toast placement", style = nunito(16f, 400, c.secondary))
+                        }
+                        Icon(R.drawable.ic_line_arrow_right, 24.dp, c.muted)
                     }
                 }
             }
@@ -268,7 +262,7 @@ private fun syncSubtitle(app: ClueApp, userId: String, state: SyncState, pending
 // Pieces
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Spacer(Modifier.height(20.dp))
     BasicText(title, style = nunito(16f, 700, Colors(Clue.dark).muted))
     Spacer(Modifier.height(8.dp))
@@ -279,19 +273,24 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 fun SettingsCard(height: Int? = null, content: @Composable () -> Unit) {
     Box(
         Modifier.fillMaxWidth().then(if (height != null) Modifier.height(height.dp) else Modifier)
-            .glassCard(Clue.dark).padding(12.dp),
+            .cardSurface(Clue.dark) { glassCard(false) }.padding(12.dp),
         contentAlignment = Alignment.CenterStart,
     ) { content() }
 }
 
 @Composable
-private fun SettingsRow(icon: String, title: String, subtitle: String, trailing: @Composable RowScope.() -> Unit) {
+internal fun SettingsRow(icon: String, title: String, subtitle: String, trailing: @Composable RowScope.() -> Unit) =
+    SettingsRow(ClueIcons.item(icon), title, subtitle, trailing)
+
+/** Outline-style icons (history, code…) come from the line set: the filled pack draws them much bolder. */
+@Composable
+internal fun SettingsRow(@DrawableRes icon: Int, title: String, subtitle: String, trailing: @Composable RowScope.() -> Unit) {
     val c = Colors(Clue.dark)
     Row(verticalAlignment = Alignment.Top) {
-        Icon(ClueIcons.item(icon), 24.dp, c.muted)
+        Icon(icon, 24.dp, c.muted)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            BasicText(title, style = nunito(16f, 600, c.text))
+            BasicText(title, style = nunito(16f, 600, c.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(subtitle, style = nunito(16f, 400, c.secondary))
         }
         Spacer(Modifier.width(12.dp))
@@ -332,7 +331,7 @@ fun SettingsToggle(on: Boolean, onChange: (Boolean) -> Unit) {
 private fun ThemeModeControl(mode: Int, onChange: (Int) -> Unit) {
     val dark = Clue.dark
     val c = Colors(dark)
-    val options = listOf(Triple(0, "System", R.drawable.ic_line_display), Triple(1, "Light", R.drawable.ic_line_sun), Triple(2, "Dark", R.drawable.ic_line_moon))
+    val options = listOf(Triple(0, "System", R.drawable.ic_line_desktop), Triple(1, "Light", R.drawable.ic_line_sun), Triple(2, "Dark", R.drawable.ic_line_crescent))
     SettingsCard {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -373,38 +372,23 @@ private fun ThemeModeControl(mode: Int, onChange: (Int) -> Unit) {
     }
 }
 
+/**
+ * The account, laid out like every other card: a plain icon, then Sign in
+ * (guest) or Sign out (signed in) on the right, the same size.
+ */
 @Composable
-private fun AccountCard(app: ClueApp, ui: ClueUi, userId: String?) {
+private fun AccountCard(app: ClueApp, ui: ClueUi, userId: String?, onSignOut: (String) -> Unit) {
     val dark = Clue.dark
-    val c = Colors(dark)
     SettingsCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val signedIn = userId != null
-            Box(
-                Modifier.size(48.dp)
-                    .background(
-                        when { signedIn && dark -> Palette.green.copy(alpha = 0.12f); signedIn -> Color(0xFFEEFFF3); dark -> white(0.06f); else -> Palette.charcoal50 },
-                        CircleShape,
-                    )
-                    .border(
-                        1.dp,
-                        when { signedIn && dark -> Palette.green.copy(alpha = 0.3f); signedIn -> Color(0xFFA2FFBF); dark -> white(0.1f); else -> Palette.charcoal100 },
-                        CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(ClueIcons.item(if (signedIn) "person-checkmark" else "person-plus"), 24.dp, if (signedIn) Palette.green else c.text)
+        if (userId != null) {
+            SettingsRow("person-check", app.auth.email ?: "No email", app.auth.providerLabel) {
+                // Sized like Sign in: the label plus 12 × 8 padding.
+                SecondaryButton({ onSignOut(userId) }, padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                    BasicText("Sign out", style = nunito(16f, 700, if (dark) Palette.coral else signOutCoral))
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                BasicText(
-                    if (signedIn) app.auth.email ?: "No email" else "Guest",
-                    style = nunito(16f, 600, c.text), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                BasicText(if (signedIn) app.auth.providerLabel else "Link account to sync", style = nunito(16f, 400, c.secondary), maxLines = 2)
-            }
-            if (!signedIn) {
-                Spacer(Modifier.width(12.dp))
+        } else {
+            SettingsRow("person-plus", "Guest", "Link account to sync") {
                 PrimaryButton({
                     ui.navigator.popToHome()
                     app.settings.setGuestMode(false)
@@ -420,7 +404,7 @@ private fun AccountCard(app: ClueApp, ui: ClueUi, userId: String?) {
 
 /** PageHeaderGlass, Android: back button and centred title over a bar that blurs in on scroll. */
 @Composable
-private fun PageHeader(title: String, top: androidx.compose.ui.unit.Dp, borderOpacity: Float, haze: HazeState, onBack: () -> Unit) {
+internal fun PageHeader(title: String, top: androidx.compose.ui.unit.Dp, borderOpacity: Float, haze: HazeState, onBack: () -> Unit) {
     val dark = Clue.dark
     Row(
         Modifier
@@ -430,7 +414,7 @@ private fun PageHeader(title: String, top: androidx.compose.ui.unit.Dp, borderOp
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SecondaryButton(onBack, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-            Icon(R.drawable.ic_line_arrow_left_alt2, 24.dp, if (dark) Color.White else Palette.black)
+            Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.black)
         }
         BasicText(
             title, Modifier.weight(1f),
@@ -512,7 +496,7 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
     Box(Modifier.fillMaxSize().background(if (dark) Palette.darkSurface else Palette.charcoal50)) {
         Column(
             Modifier.fillMaxSize().hazeSource(haze)
-                // Page colour inside the source keeps the header's blurred copy opaque.
+                // Page color inside the source keeps the header's blurred copy opaque.
                 .background(if (dark) Palette.darkSurface else Palette.charcoal50)
                 .verticalScroll(scroll)
                 .padding(start = 20.dp, top = top + 84.dp, end = 20.dp, bottom = 32.dp + bottom)
@@ -521,13 +505,13 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
         ) {
             // Summary
             Row(
-                Modifier.fillMaxWidth().glassCard(dark, radius = 20.dp).padding(14.dp),
+                Modifier.fillMaxWidth().cardSurface(dark, 20.dp) { glassCard(false, radius = 20.dp) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     Modifier.size(52.dp).background(Palette.ocean300.copy(alpha = if (dark) 0.16f else 0.12f), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
-                ) { Icon(ClueIcons.item("history"), 26.dp, Palette.primaryOcean) }
+                ) { Icon(R.drawable.ic_line_history, 26.dp, Palette.primaryOcean) }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     val list = notes
@@ -545,7 +529,7 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
             status?.let { BackupBanner(it) }
 
             BackupCard(
-                "arrow-down", Palette.ocean300, "Export backup",
+                R.drawable.ic_line_arrow_down, Palette.ocean300, "Export backup",
                 "Save every active and archived note to a file you can keep in Drive, Files or anywhere else.",
             ) {
                 PrimaryButton(
@@ -553,14 +537,14 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
                     Modifier.fillMaxWidth().height(48.dp), radius = 14.dp, padding = PaddingValues(horizontal = 16.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(ClueIcons.item("arrow-down"), 20.dp, Palette.ocean50)
+                        Icon(R.drawable.ic_line_arrow_down, 20.dp, Palette.ocean50)
                         Spacer(Modifier.width(8.dp))
                         BasicText("Export notes", style = nunito(16f, 700, Palette.ocean50))
                     }
                 }
             }
             BackupCard(
-                "history", Palette.teal, "Restore backup",
+                R.drawable.ic_line_history, Palette.teal, "Restore backup",
                 "Add the notes from a Clue backup file. Restored notes are added as new copies, so nothing here is replaced.",
             ) {
                 SecondaryButton(
@@ -568,7 +552,7 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
                     Modifier.fillMaxWidth().height(48.dp), radius = 14.dp, padding = PaddingValues(horizontal = 16.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(ClueIcons.item("history"), 20.dp, c.text)
+                        Icon(R.drawable.ic_line_history, 20.dp, c.text)
                         Spacer(Modifier.width(8.dp))
                         BasicText("Choose backup file", style = nunito(16f, 700, c.text))
                     }
@@ -588,18 +572,18 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
 }
 
 @Composable
-private fun BackupCard(icon: String, tint: Color, title: String, detail: String, button: @Composable () -> Unit) {
+private fun BackupCard(@DrawableRes icon: Int, tint: Color, title: String, detail: String, button: @Composable () -> Unit) {
     val dark = Clue.dark
     val c = Colors(dark)
     Column(
-        Modifier.fillMaxWidth().glassCard(dark, radius = 20.dp).padding(14.dp),
+        Modifier.fillMaxWidth().cardSurface(dark, 20.dp) { glassCard(false, radius = 20.dp) }.padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 Modifier.size(40.dp).background(tint.copy(alpha = if (dark) 0.16f else 0.12f), CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Icon(ClueIcons.item(icon), 22.dp, tint) }
+            ) { Icon(icon, 22.dp, tint) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 BasicText(title, style = nunito(17f, 700, c.text))
@@ -622,7 +606,7 @@ private fun BackupBanner(status: BackupStatus) {
             .padding(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Icon(if (status.failed) R.drawable.ic_line_info_circle else R.drawable.ic_line_checkmark_circle, 18.dp, color)
+        Icon(if (status.failed) R.drawable.ic_line_text_i_circle else R.drawable.ic_line_check_circle, 18.dp, color)
         Spacer(Modifier.width(10.dp))
         BasicText(status.text, style = nunito(14f, 600, Colors(dark).text))
     }
@@ -669,7 +653,7 @@ private fun CheckRow(checked: Boolean, label: String, sublabel: String? = null, 
                 .background(if (checked) Palette.primaryOcean else Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(5.dp))
                 .border(2.dp, if (checked) Palette.primaryOcean else c.muted, androidx.compose.foundation.shape.RoundedCornerShape(5.dp)),
             contentAlignment = Alignment.Center,
-        ) { if (checked) Icon(R.drawable.ic_line_checkmark, 16.dp, Color.White) }
+        ) { if (checked) Icon(R.drawable.ic_line_check, 16.dp, Color.White) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             BasicText(label, style = nunito(16f, 500, c.text), maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -2,7 +2,12 @@
 // and _AppLockGate in lib/main.dart.
 package com.forgottenthings.forgotten_things
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -37,6 +42,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.forgottenthings.forgotten_things.ui.Clue
 import com.forgottenthings.forgotten_things.ui.Icon
 import com.forgottenthings.forgotten_things.ui.Palette
 import com.forgottenthings.forgotten_things.ui.PrimaryButton
@@ -65,14 +71,26 @@ fun BrandSplash() {
 /**
  * Hides the app behind a lock screen while biometric lock is on and the app
  * hasn't been unlocked since it last went to the background.
+ *
+ * Like other apps with a lock: the cover is the plain page background and
+ * stays still while the system's fingerprint or face prompt is up (the prompt
+ * can pause the activity, which is not leaving the app). The lock text and
+ * button only appear once a prompt was cancelled or failed, and the app fades
+ * in when the unlock succeeds. AppLockGate in Views.swift works the same way.
  */
 @Composable
 fun AppLockGate(app: ClueApp, content: @Composable () -> Unit) {
     val enabled by app.settings.biometricsEnabled.collectAsState()
     val activity = LocalContext.current as FragmentActivity
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val dark = Clue.dark
     var unlocked by remember { mutableStateOf(false) }
     var authenticating by remember { mutableStateOf(false) }
+    // From the start of a prompt until the app is resumed after it, so the
+    // prompt coming and going doesn't flash the privacy cover.
+    var prompting by remember { mutableStateOf(false) }
+    // A prompt was cancelled or failed: show the lock text and button.
+    var failed by remember { mutableStateOf(false) }
     var foreground by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     // Bumped on every trip to the background, so a late result can't unlock a newer session.
     var generation by remember { mutableIntStateOf(0) }
@@ -80,10 +98,13 @@ fun AppLockGate(app: ClueApp, content: @Composable () -> Unit) {
     fun authenticate() {
         if (authenticating) return
         authenticating = true
+        prompting = true
         val started = generation
         Biometrics.authenticate(activity, "Unlock Clue to access your saved items.") { success ->
             authenticating = false
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) prompting = false
             unlocked = success && started == generation
+            failed = !unlocked
         }
     }
 
@@ -91,13 +112,18 @@ fun AppLockGate(app: ClueApp, content: @Composable () -> Unit) {
         var wasStopped = false
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> foreground = true
+                Lifecycle.Event.ON_RESUME -> {
+                    foreground = true
+                    if (!authenticating) prompting = false
+                }
                 Lifecycle.Event.ON_PAUSE -> foreground = false
                 Lifecycle.Event.ON_STOP -> {
                     if (!authenticating) {
                         wasStopped = true
                         generation += 1
                         unlocked = false
+                        failed = false
+                        prompting = false
                     }
                 }
                 Lifecycle.Event.ON_START -> if (wasStopped) {
@@ -119,19 +145,29 @@ fun AppLockGate(app: ClueApp, content: @Composable () -> Unit) {
         } else unlocked = enabled && foreground
     }
 
-    val blocked = enabled && (!unlocked || !foreground)
+    val blocked = enabled && (!unlocked || (!foreground && !prompting))
+    // Hiding is instant (nothing may show in the app switcher); unlocking fades in.
+    val shown by animateFloatAsState(
+        if (blocked) 0f else 1f,
+        if (blocked) snap() else tween(250, easing = FastOutSlowInEasing),
+        label = "unlock",
+    )
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (blocked) 0f else 1f }) { content() }
-        if (blocked) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }) { content() }
+        if (shown < 1f) {
+            val ink = if (dark) Palette.charcoal50 else Palette.charcoal900
             Box(
-                Modifier.fillMaxSize().background(Palette.lightBackground).pointerInput(Unit) { detectTapGestures { } },
+                Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = 1f - shown }
+                    .background(Palette.background(dark))
+                    .pointerInput(Unit) { detectTapGestures { } },
                 contentAlignment = Alignment.Center,
             ) {
-                if (foreground && !authenticating) {
+                AnimatedVisibility(failed && !authenticating && blocked, enter = fadeIn(), exit = fadeOut()) {
                     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(R.drawable.ic_lock_rounded, 64.dp, Palette.charcoal900)
+                        Icon(R.drawable.ic_lock_rounded, 64.dp, ink)
                         Spacer(Modifier.height(16.dp))
-                        BasicText("Clue is locked", style = nunito(22f, 500, Palette.charcoal900))
+                        BasicText("Clue is locked", style = nunito(22f, 500, ink))
                         Spacer(Modifier.height(24.dp))
                         PrimaryButton(::authenticate, padding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)) {
                             BasicText("Unlock Clue", style = nunito(16f, 700, Palette.charcoal50))

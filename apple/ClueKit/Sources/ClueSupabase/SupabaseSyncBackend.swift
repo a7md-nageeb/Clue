@@ -27,7 +27,7 @@ public struct SupabaseSyncBackend: SyncBackend {
             .value
         return try rows.map { row in
             guard let cursor = row.syncCursor else { throw SyncError.format("Row without sync_cursor") }
-            return ItemChange(cursor: cursor, item: row.item)
+            return ItemChange(cursor: cursor, item: row.item, keepsLocalColor: !row.hasIconColor)
         }
     }
 }

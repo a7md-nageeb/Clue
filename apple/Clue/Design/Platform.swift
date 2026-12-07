@@ -6,6 +6,19 @@ import UIKit
 import AppKit
 #endif
 
+extension EnvironmentValues {
+    /// Closes the current page in the Mac's own page stack (HomeView). Nil on
+    /// iOS, where the NavigationStack's dismiss does it.
+    @Entry var popPage: (() -> Void)? = nil
+}
+
+extension DismissAction {
+    /// Leaves the page: the Mac page stack when there is one, else the system dismiss.
+    func page(_ popPage: (() -> Void)?) {
+        if let popPage { popPage() } else { self() }
+    }
+}
+
 enum Clipboard {
     static func copy(_ text: String) {
         #if canImport(UIKit)
@@ -42,14 +55,16 @@ extension Nunito {
 enum TextCapitalization { case never, sentences }
 
 extension View {
-    /// Hides the navigation bar; the screens draw their own headers.
+    /// Hides the navigation bar on home, which draws its own header. Pushed
+    /// pages show the system bar on iOS, with its back button and swipe.
     @ViewBuilder func hiddenNavigationBar() -> some View {
         #if os(iOS)
         toolbar(.hidden, for: .navigationBar)
         #else
         // The window's title bar is already hidden (ClueApp); hiding the
         // window toolbar too would remove the close and minimise buttons.
-        self
+        // The screens have their own back arrow, so drop the toolbar's one.
+        navigationBarBackButtonHidden(true)
         #endif
     }
 
@@ -131,4 +146,47 @@ struct HorizontalPan: UIGestureRecognizerRepresentable {
         }
     }
 }
+
+/// A downward swipe. It only starts when the finger moves mostly down, so a
+/// sideways swipe still scrolls the scroll view it sits in.
+struct DownSwipe: UIGestureRecognizerRepresentable {
+    var isEnabled: () -> Bool
+    var onSwipe: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(isEnabled: isEnabled) }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        guard recognizer.state == .changed, !context.coordinator.fired else { return }
+        let t = recognizer.translation(in: recognizer.view)
+        if t.y > 24, abs(t.x) < t.y {
+            context.coordinator.fired = true
+            onSwipe()
+        }
+        if recognizer.state == .ended || recognizer.state == .cancelled { context.coordinator.fired = false }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var isEnabled: () -> Bool
+        var fired = false
+        init(isEnabled: @escaping () -> Bool) { self.isEnabled = isEnabled }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            fired = false
+            guard isEnabled(), let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            let v = pan.velocity(in: pan.view)
+            return v.y > 0 && v.y > abs(v.x)
+        }
+    }
+}
 #endif
+

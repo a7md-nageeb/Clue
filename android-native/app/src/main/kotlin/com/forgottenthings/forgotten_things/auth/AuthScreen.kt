@@ -170,7 +170,7 @@ fun AuthScreen(app: ClueApp, toasts: ToastCenter) {
                 Image(painterResource(R.drawable.clue_logo), "Clue", Modifier.height(96.dp))
                 Spacer(Modifier.height(12.dp))
                 BasicText(
-                    "Fast access to the things you forget",
+                    "Fast access to every clue you need",
                     style = nunito(18f, 500, Palette.charcoal50, letterSpacing = (-0.25).sp).copy(textAlign = TextAlign.Center),
                     maxLines = 1,
                     autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(maxFontSize = 18.sp, minFontSize = 9.sp),
@@ -233,7 +233,7 @@ private fun SignInContent(googleLoading: Boolean, onGoogle: () -> Unit, onEmail:
         Spacer(Modifier.height(16.dp))
         SecondaryButton(onEmail, Modifier.fillMaxWidth().height(buttonHeight), padding = PaddingValues(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(R.drawable.ic_item_email_alt2, 24.dp, signInCoral)
+                Icon(R.drawable.ic_item_envelope_simple, 24.dp, signInCoral)
                 Spacer(Modifier.width(12.dp))
                 BasicText("Continue with email", style = nunito(16f, 700, signInCoral))
             }
@@ -308,7 +308,7 @@ private fun EmailContent(app: ClueApp, toasts: ToastCenter, onBack: () -> Unit) 
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SecondaryButton({ focusManager.clearFocus(); onBack() }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                Icon(R.drawable.ic_line_arrow_left_alt2, 24.dp, Palette.charcoal900)
+                Icon(R.drawable.ic_line_arrow_left, 24.dp, Palette.charcoal900)
             }
             BasicText(
                 "Sign in with email", Modifier.weight(1f),
@@ -320,7 +320,7 @@ private fun EmailContent(app: ClueApp, toasts: ToastCenter, onBack: () -> Unit) 
         ModeToggle(isSignUp) { isSignUp = it }
         Spacer(Modifier.height(32.dp))
         AuthField(
-            R.drawable.ic_item_email_alt2, "Email", address, { address = it }, emailError,
+            R.drawable.ic_item_envelope_simple, "Email", address, { address = it }, emailError,
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
             actions = KeyboardActions(onNext = { passwordFocus.requestFocus() }),
         )

@@ -26,12 +26,10 @@ object WidgetItemRemoteViews {
         WidgetDataStore.decodeBitmap(WidgetDataStore.iconFile(context, item.icon), maxPx = 48)
             ?.let { views.setImageViewBitmap(R.id.item_icon, it) }
 
-        val copyContent = item.content.ifBlank { item.displayTitle }
         val fillIn = Intent().apply {
             action = ForgottenThingsWidgetProvider.ACTION_COPY
             data = ForgottenThingsWidgetProvider.copyUri(item.id)
             putExtra(ForgottenThingsWidgetProvider.EXTRA_ITEM_ID, item.id)
-            putExtra(ForgottenThingsWidgetProvider.EXTRA_ITEM_CONTENT, copyContent)
         }
         views.setOnClickFillInIntent(R.id.item_card, fillIn)
         return views
@@ -56,10 +54,10 @@ class ForgottenThingsWidgetFactory(
         items = emptyList()
     }
 
-    override fun getCount(): Int = items.size
+    override fun getCount(): Int = if (WidgetDataStore.notesArePrivate(context)) 0 else items.size
 
     override fun getViewAt(position: Int): RemoteViews {
-        if (position !in items.indices) {
+        if (WidgetDataStore.notesArePrivate(context) || position !in items.indices) {
             return RemoteViews(context.packageName, R.layout.widget_list_item)
         }
         return WidgetItemRemoteViews.create(context, items[position])

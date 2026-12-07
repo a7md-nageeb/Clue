@@ -54,11 +54,23 @@ struct BrandSplash: View {
 
 /// Hides the app behind a lock screen while biometric lock is on and the
 /// app hasn't been unlocked since it last went to the background.
+///
+/// Like other apps with a lock: the cover is the plain page background and
+/// stays still while the system's Face ID or Touch ID prompt is up (the prompt
+/// makes the scene inactive, which is not leaving the app). The lock text and
+/// button only appear once a prompt was cancelled or failed, and the app
+/// fades in when the unlock succeeds.
 struct AppLockGate: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
     @State private var unlocked = false
     @State private var authenticating = false
+    /// Set from the start of a prompt until the app is active again after it,
+    /// so the prompt coming and going doesn't flash the privacy cover.
+    @State private var prompting = false
+    /// A prompt was cancelled or failed: show the lock text and button.
+    @State private var failed = false
     /// Bumped on every trip to the background, so a Face ID result that
     /// finishes late can't unlock a newer session.
     @State private var generation = 0
@@ -72,18 +84,19 @@ struct AppLockGate: ViewModifier {
         #else
         let foreground = scenePhase == .active
         #endif
-        let blocked = model.biometricsEnabled && (!unlocked || !foreground)
+        let blocked = model.biometricsEnabled && (!unlocked || (!foreground && !prompting))
         ZStack {
             content
                 .opacity(blocked ? 0 : 1)
                 .allowsHitTesting(!blocked)
                 .accessibilityHidden(blocked)
             if blocked {
-                Palette.lightBackground
+                Palette.background(scheme == .dark)
                     .ignoresSafeArea()
                     .overlay {
-                        if foreground && !authenticating { lockScreen }
+                        if showsLockScreen { lockScreen.transition(.opacity) }
                     }
+                    .transition(.opacity)
             }
         }
         #if os(macOS)
@@ -91,20 +104,27 @@ struct AppLockGate: ViewModifier {
         // unlock from the button rather than prompting on every return.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
             appActive = false
-            guard !authenticating else { return }
+            guard !authenticating, !prompting else { return }
             generation += 1
             unlocked = false
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             appActive = true
+            if !authenticating { prompting = false }
         }
         #else
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
+            switch phase {
+            case .background:
                 generation += 1
                 unlocked = false
-            } else if phase == .active, model.biometricsEnabled, !unlocked {
-                authenticate()
+                failed = false
+                prompting = false
+            case .active:
+                if !authenticating { prompting = false }
+                if model.biometricsEnabled, !unlocked, !failed { authenticate() }
+            default:
+                break
             }
         }
         #endif
@@ -117,15 +137,24 @@ struct AppLockGate: ViewModifier {
         }
     }
 
+    private var showsLockScreen: Bool {
+        #if os(macOS)
+        // The Mac doesn't prompt on its own, so the button is always there.
+        true
+        #else
+        failed && !authenticating
+        #endif
+    }
+
     private var lockScreen: some View {
         VStack(spacing: 0) {
             Image(systemName: "lock.fill")
                 .font(.system(size: 54))
                 .frame(width: 64, height: 64)
-                .foregroundStyle(Palette.charcoal900)
+                .foregroundStyle(scheme == .dark ? Palette.charcoal50 : Palette.charcoal900)
             Text("Clue is locked")
                 .font(.nunito(22, 500))
-                .foregroundStyle(Palette.charcoal900)
+                .foregroundStyle(scheme == .dark ? Palette.charcoal50 : Palette.charcoal900)
                 .padding(.top, 16)
             PrimaryButton(action: authenticate) {
                 Text("Unlock Clue")
@@ -143,12 +172,22 @@ struct AppLockGate: ViewModifier {
     private func authenticate() {
         guard !authenticating else { return }
         authenticating = true
+        prompting = true
         let started = generation
         let context = LAContext()
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Please authenticate to access your micro-reminders.") { success, _ in
             Task { @MainActor in
                 authenticating = false
-                unlocked = success && started == generation
+                let ok = success && started == generation
+                #if os(macOS)
+                if NSApplication.shared.isActive { prompting = false }
+                #else
+                if scenePhase == .active { prompting = false }
+                #endif
+                withAnimation(.easeOut(duration: ok ? 0.25 : 0.15)) {
+                    unlocked = ok
+                    failed = !ok
+                }
             }
         }
     }

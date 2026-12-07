@@ -12,12 +12,15 @@ extension Item {
         Item.filter(Columns.userId == userId && Columns.syncStatus != ItemSyncStatus.synced.rawValue)
     }
 
-    /// Home list: pinned first, then newest. `search` matches title or
-    /// content, ignoring case. `category` matches `Item.category`.
+    /// Home list: pinned first, then in `sort` order (newest by default).
+    /// `search` matches title or content, ignoring case. `category` matches
+    /// `Item.category`, `color` the icon color.
     public static func notePage(
         userId: String?,
         search: String = "",
         category: String? = nil,
+        color: IconColor? = nil,
+        sort: NoteSort = .newest,
         limit: Int
     ) -> QueryInterfaceRequest<Item> {
         var request = owned(by: userId)
@@ -30,10 +33,18 @@ extension Item {
             )
         }
         if let category {
-            request = request.filter(sql: "coalesce(icon, 'note') = ?", arguments: [category])
+            // Notes saved under a name the icon pack has since renamed count too.
+            let names = IconRenames.names(category)
+            request = request.filter(
+                sql: "coalesce(icon, 'note') IN (\(names.map { _ in "?" }.joined(separator: ", ")))",
+                arguments: StatementArguments(names)
+            )
+        }
+        if let color {
+            request = request.filter(sql: color.sqlFilter)
         }
         return request
-            .order(Columns.isPinned.desc, Columns.createdAt.desc, Columns.id.asc)
+            .order(sql: "is_pinned DESC, \(sort.orderSQL), id ASC")
             .limit(limit)
     }
 
@@ -73,23 +84,56 @@ extension Item {
         try pending(userId: userId).fetchCount(db)
     }
 
-    /// Active note count per category, ordered by category name.
+    /// Active note count per category, ordered by category name, with the
+    /// count per color. `color` is the color of the category's most
+    /// recently edited note.
     public static func categoryCounts(_ db: Database, userId: String?) throws -> [CategoryCount] {
-        try Row.fetchAll(
+        let rows = try Row.fetchAll(
             db,
             sql: """
-                SELECT coalesce(icon, 'note') AS category, count(*) AS n FROM items
+                SELECT coalesce(icon, 'note') AS category, icon_color, count(*) AS n, max(updated_at) AS latest
+                FROM items
                 WHERE deleted_at IS NULL AND archived_at IS NULL AND user_id IS ?
-                GROUP BY category ORDER BY category
+                GROUP BY category, icon_color ORDER BY category
                 """,
             arguments: [userId]
-        ).map { CategoryCount(category: $0["category"], count: $0["n"]) }
+        )
+        var counts: [CategoryCount] = []
+        var index: [String: Int] = [:]
+        var latest: [String: Int64] = [:]
+        for row in rows {
+            // A name the icon pack has since renamed joins the icon's pill.
+            let category = IconRenames.current(row["category"] as String)
+            let color = IconColor(stored: row["icon_color"])
+            let n: Int = row["n"]
+            let time: Int64 = row["latest"]
+            let i = index[category] ?? {
+                counts.append(CategoryCount(category: category, count: 0, color: color))
+                index[category] = counts.count - 1
+                return counts.count - 1
+            }()
+            counts[i].count += n
+            counts[i].colorCounts[color, default: 0] += n
+            if time > latest[category, default: .min] {
+                latest[category] = time
+                counts[i].color = color
+            }
+        }
+        return counts.sorted { $0.category < $1.category }
     }
 }
 
 public struct CategoryCount: Sendable, Hashable {
     public var category: String
     public var count: Int
+    public var color: IconColor = .grey
+    /// Notes of each color in the category.
+    public var colorCounts: [IconColor: Int] = [:]
+
+    /// The pill's count: all its notes, or only those in `color`.
+    public func count(in color: IconColor?) -> Int {
+        color.map { colorCounts[$0] ?? 0 } ?? count
+    }
 }
 
 extension ItemStore {
@@ -98,5 +142,35 @@ extension ItemStore {
         _ fetch: @escaping @Sendable (Database) throws -> Value
     ) -> AsyncValueObservation<Value> {
         ValueObservation.tracking(fetch).values(in: writer)
+    }
+}
+
+/// How the home list is ordered. Pinned notes always come first.
+public enum NoteSort: String, CaseIterable, Sendable, Identifiable {
+    case newest
+    case oldest
+    case lastEdited
+    case alphabetical
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .newest: "Newest first"
+        case .oldest: "Oldest first"
+        case .lastEdited: "Last edited"
+        case .alphabetical: "A–Z"
+        }
+    }
+
+    /// A–Z goes by the title, or the text when there's no title.
+    var orderSQL: String {
+        switch self {
+        case .newest: "created_at DESC"
+        case .oldest: "created_at ASC"
+        case .lastEdited: "updated_at DESC, created_at DESC"
+        case .alphabetical:
+            "CASE WHEN trim(search_title) <> '' THEN search_title ELSE search_content END COLLATE NOCASE ASC, created_at DESC"
+        }
     }
 }

@@ -36,7 +36,7 @@ class SupabaseSyncBackend(private val client: SupabaseClient) : SyncBackend {
         }
         Json.parseToJsonElement(result.data).jsonArray.map { json ->
             val row = RemoteItem.fromJson(json)
-            ItemChange(row.syncCursor ?: throw SyncFormatException("Row without sync_cursor"), row.item)
+            ItemChange(row.syncCursor ?: throw SyncFormatException("Row without sync_cursor"), row.item, keepsLocalColor = !row.hasIconColor)
         }
     }
 

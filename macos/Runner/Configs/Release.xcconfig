@@ -2,4 +2,4 @@
 #include "Warnings.xcconfig"
 
 CODE_SIGN_IDENTITY = -
-CODE_SIGN_ENTITLEMENTS = Runner/Debug.entitlements
+CODE_SIGN_ENTITLEMENTS = Runner/Release.entitlements

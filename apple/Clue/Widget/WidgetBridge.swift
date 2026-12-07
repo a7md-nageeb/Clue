@@ -44,13 +44,18 @@ enum WidgetBridge {
                 "id": note.id,
                 "title": note.title,
                 "content": note.content,
-                "icon": note.icon ?? "note",
+                "icon": iconName(note),
+                "color": note.color.stored ?? NSNull(),
                 "isPinned": note.isPinned,
                 "hasTitle": !title.isEmpty,
                 "displayTitle": title.isEmpty ? note.content.trimmingCharacters(in: .whitespacesAndNewlines) : title,
             ]
         }
-        let payload: [String: Any] = ["totalCount": notes.count, "categories": categories, "items": items]
+        let payload: [String: Any] = [
+            "totalCount": notes.count, "categories": categories, "items": items,
+            // Old icon names the widget may have saved (a filter, picked chips) and their new ones.
+            "renames": IconRenames.map,
+        ]
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let data = try JSONSerialization.data(withJSONObject: payload)
@@ -60,7 +65,7 @@ enum WidgetBridge {
 
     private static func iconName(_ note: Item) -> String {
         let icon = note.icon?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return icon.isEmpty ? "note" : icon
+        return icon.isEmpty ? "note" : IconRenames.current(icon)
     }
 
     /// Text the share extension left behind, removed once read.

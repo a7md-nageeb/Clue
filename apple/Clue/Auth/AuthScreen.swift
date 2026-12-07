@@ -54,7 +54,7 @@ struct AuthScreen: View {
     private var branding: some View {
         VStack(spacing: 12) {
             Image("clue_logo").resizable().scaledToFit().frame(height: 96)
-            Text("Fast access to the things you forget")
+            Text("Fast access to every clue you need")
                 .font(.nunito(18, 500))
                 .tracking(-0.25)
                 .foregroundStyle(Palette.charcoal50)
@@ -104,7 +104,7 @@ struct AuthScreen: View {
             }
             SecondaryButton(action: { withAnimation(motion) { showingEmail = true } }) {
                 HStack(spacing: 12) {
-                    ClueIcon.item("email-alt2").icon(24, signInCoral)
+                    ClueIcon.item("envelope-simple").icon(24, signInCoral)
                     Text("Continue with email").font(.nunito(16, 700)).foregroundStyle(signInCoral)
                 }
             }
@@ -275,7 +275,7 @@ private struct EmailAuthContent: View {
                     focus = nil
                     onBack()
                 }) {
-                    ClueIcon.line("arrow-left-alt2").icon(24, Palette.charcoal900)
+                    ClueIcon.line("arrow-left").icon(24, Palette.charcoal900)
                 }
                 .frame(width: 48, height: 48)
                 Text("Sign in with email")
@@ -288,7 +288,7 @@ private struct EmailAuthContent: View {
 
             ModeToggle(isSignUp: $isSignUp).padding(.top, 16)
 
-            field(icon: "email-alt2", placeholder: "Email", text: $email, error: emailError, secure: false)
+            field(icon: "envelope-simple", placeholder: "Email", text: $email, error: emailError, secure: false)
                 .focused($focus, equals: .email)
                 .textContentType(.emailAddress)
                 .emailKeyboard()

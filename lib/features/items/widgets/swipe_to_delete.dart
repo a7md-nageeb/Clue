@@ -1,6 +1,3 @@
-import 'dart:ui';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +5,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/constants/icon_assets.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/button_inset_shadow_painter.dart';
 
 class SwipeToDelete extends StatefulWidget {
   const SwipeToDelete({
@@ -182,22 +178,6 @@ class _SwipeDeleteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const radius = BorderRadius.all(Radius.circular(16));
-    final surface = ColoredBox(
-      color: AppTheme.coral,
-      child: CustomPaint(
-        painter: const ButtonInsetShadowPainter(borderRadius: 16),
-        child: Center(
-          child: SvgPicture(
-            IconAssets.loader(IconAssets.getLinePath('swipe-delete-bin')),
-            width: 24,
-            height: 24,
-            fit: BoxFit.contain,
-            colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-          ),
-        ),
-      ),
-    );
-
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -211,12 +191,24 @@ class _SwipeDeleteButton extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: radius,
-          child: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-              ? surface
-              : BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: surface,
+          child: ColoredBox(
+            color: AppTheme.coral,
+            child: CustomPaint(
+              painter: const _DeleteButtonEffectPainter(),
+              child: Center(
+                child: SvgPicture(
+                  IconAssets.loader(IconAssets.getLinePath('swipe-delete-bin')),
+                  width: 24,
+                  height: 24,
+                  fit: BoxFit.contain,
+                  colorFilter: const ColorFilter.mode(
+                    Colors.white,
+                    BlendMode.srcIn,
+                  ),
                 ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -234,27 +226,6 @@ class _SwipeSecondaryButton extends StatelessWidget {
     const radius = BorderRadius.all(Radius.circular(16));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final base = isDark ? AppTheme.darkCard : const Color(0xCCF5F5F7);
-    final surface = ColoredBox(
-      color: base,
-      child: CustomPaint(
-        painter: ButtonInsetShadowPainter(
-          borderRadius: 16,
-          highlightOpacity: isDark ? 0.15 : 0.6,
-        ),
-        child: Center(
-          child: SvgPicture.asset(
-            IconAssets.getLinePath(iconName),
-            width: 24,
-            height: 24,
-            colorFilter: ColorFilter.mode(
-              isDark ? Colors.white : AppTheme.charcoal900,
-              BlendMode.srcIn,
-            ),
-          ),
-        ),
-      ),
-    );
-
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -268,14 +239,85 @@ class _SwipeSecondaryButton extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: radius,
-          child: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-              ? surface
-              : BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: surface,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.white.withValues(alpha: 0.96),
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.lerp(base, Colors.white, isDark ? 0.08 : 0.6)!,
+                  base,
+                ],
+                stops: const [0.0, 0.3],
+              ),
+            ),
+            child: Center(
+              child: SvgPicture.asset(
+                IconAssets.getLinePath(iconName),
+                width: 24,
+                height: 24,
+                colorFilter: ColorFilter.mode(
+                  isDark ? Colors.white : AppTheme.charcoal900,
+                  BlendMode.srcIn,
                 ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+class _DeleteButtonEffectPainter extends CustomPainter {
+  const _DeleteButtonEffectPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
+
+    canvas.save();
+    canvas.clipRRect(rrect);
+
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.center,
+          colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)],
+        ).createShader(rect),
+    );
+
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.center,
+          colors: [Color(0x14000000), Color(0x00000000)],
+          stops: [0.0, 0.45],
+        ).createShader(rect),
+    );
+
+    final edge = Paint()
+      ..color = const Color(0x99FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8);
+    canvas.drawRRect(rrect.shift(const Offset(-1, -1)), edge);
+    canvas.drawRRect(rrect.shift(const Offset(1, 1)), edge);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -74,6 +74,11 @@ public enum ClueDatabase {
                 );
                 """)
         }
+
+        // Icon colors (docs/native-migration/icon-colors.md). Null is grey.
+        migrator.registerMigration("v2-icon-color") { db in
+            try db.execute(sql: "ALTER TABLE items ADD COLUMN icon_color TEXT")
+        }
         return migrator
     }
 }

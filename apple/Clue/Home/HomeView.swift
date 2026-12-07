@@ -10,6 +10,19 @@ struct HomeView: View {
     @State private var counts: [CategoryCount] = []
     @State private var search = ""
     @State private var selectedCategory: String?
+    /// The color filter, set by long pressing a chip. It belongs to the
+    /// picked chip (All included), so picking another chip clears it.
+    @State private var selectedColor: IconColor?
+    /// The home space's origin on screen, to place the color popover's backdrop hole.
+    @State private var homeOrigin: CGPoint = .zero
+    /// The chip whose color popover is open: its category (nil for All) and frame.
+    @State private var colorPopover: (category: String?, frame: CGRect)?
+    /// The list's order, kept between launches.
+    @AppStorage("clue.home.sort") private var sortRaw = NoteSort.newest.rawValue
+    /// The filter & sort menu, opened from the search bar's filter button.
+    @State private var filterMenuOpen = false
+    /// The search bar's frame in the home space, to open the menu above it.
+    @State private var searchBarFrame: CGRect = .zero
     @State private var openSwipeId: String?
     @State private var scrollOffset: CGFloat = 0
     @State private var pageKey = 0
@@ -21,26 +34,69 @@ struct HomeView: View {
     private var searchTerm: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     /// The chip filter. A search always looks through every note, so the
     /// chips show All while there is text in the search bar.
+    /// The icon a new note from the + button starts with; nil for other ways in (widgets).
+    @State private var createIcon: String?
+
     private var activeCategory: String? {
         guard searchTerm.isEmpty else { return nil }
         return counts.contains { $0.category == selectedCategory } ? selectedCategory : nil
     }
 
+    /// Like the chips, the color filter is off while searching.
+    private var activeColor: IconColor? { searchTerm.isEmpty ? selectedColor : nil }
+
+    private var sort: NoteSort { NoteSort(rawValue: sortRaw) ?? .newest }
+    /// A color filter is on. The sort is a lasting preference, not a filter.
+    private var filtersOn: Bool { activeColor != nil }
+
+    /// A new note from + takes the chip's icon, and the color filter or else the chip's color.
+    @State private var createColor: IconColor = .grey
+
     var body: some View {
         @Bindable var model = model
+        #if os(iOS)
+        // iOS pushes pages in from the right and back out, natively.
         NavigationStack(path: $model.path) {
             content
+                .onChange(of: model.path.isEmpty) { _, empty in if empty { createIcon = nil } }
                 .hiddenNavigationBar()
-                .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case .create: NoteScreen(item: nil)
-                    case let .detail(note): NoteScreen(item: note)
-                    case .archive: ArchiveScreen()
-                    case .settings: SettingsScreen()
-                    case .backup: BackupScreen()
-                    case let .share(content, title): NoteScreen(item: nil, initialContent: content, initialTitle: title, initialIcon: "note")
-                    }
+                .navigationDestination(for: Route.self, destination: destination)
+        }
+        #else
+        // The Mac's NavigationStack only crossfades, so pages get the same
+        // move in and move out as iOS from a stack of our own.
+        GeometryReader { geo in
+            let depth = model.path.count
+            ZStack {
+                content
+                    .offset(x: depth > 0 ? -geo.size.width * 0.3 : 0)
+                ForEach(Array(model.path.enumerated()), id: \.offset) { index, route in
+                    destination(route)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .shadow(color: .black.opacity(0.12), radius: 12)
+                        .offset(x: index < depth - 1 ? -geo.size.width * 0.3 : 0)
+                        .transition(.move(edge: .trailing))
+                        .zIndex(Double(index + 1))
+                        .environment(\.popPage) { if !model.path.isEmpty { model.path.removeLast() } }
                 }
+            }
+            .animation(.timingCurve(0.2, 0.9, 0.3, 1, duration: 0.35), value: depth)
+        }
+        .clipped()
+        .onChange(of: model.path.isEmpty) { _, empty in if empty { createIcon = nil } }
+        #endif
+    }
+
+    @ViewBuilder
+    private func destination(_ route: Route) -> some View {
+        switch route {
+        case .create: NoteScreen(item: nil, initialIcon: createIcon, initialColor: createColor)
+        case let .detail(note): NoteScreen(item: note)
+        case .archive: ArchiveScreen()
+        case .settings: SettingsScreen()
+        case .backup: BackupScreen()
+        case .developerTools: DeveloperToolsScreen()
+        case let .share(content, title): NoteScreen(item: nil, initialContent: content, initialTitle: title, initialIcon: "note")
         }
     }
 
@@ -75,10 +131,10 @@ struct HomeView: View {
                                         onTap: {
                                             if openSwipeId == note.id { openSwipeId = nil } else { model.path.append(.detail(note)) }
                                         },
-                                        onLongPress: { center in
+                                        onLongPress: { frame in
                                             openSwipeId = nil
-                                            Haptics.medium()
-                                            model.menuRequest = MoreMenuRequest(item: note, anchor: center, placement: .atPointer)
+                                            Haptics.longPress()
+                                            model.menuRequest = MoreMenuRequest(item: note, source: frame)
                                         },
                                         onCopy: { copy(note) },
                                         onArchive: { Task { await model.toggleArchived(note) } },
@@ -104,9 +160,16 @@ struct HomeView: View {
 
                 VStack(spacing: 0) { Spacer(); bottomBar }
                     .ignoresSafeArea(.container, edges: .bottom)
+
+                if let popover = colorPopover { colorFilterPopover(popover, size: geo.size) }
+                if filterMenuOpen { filterMenu(size: geo.size) }
             }
+            .coordinateSpace(.named(Self.homeSpace))
+            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { homeOrigin = $0 }
+            .animation(MenuMotion.shared.animation, value: colorPopover?.frame)
+            .animation(MenuMotion.shared.animation, value: filterMenuOpen)
         }
-        .task(id: QueryKey(userId: model.userId, search: searchTerm, category: activeCategory)) {
+        .task(id: QueryKey(userId: model.userId, search: searchTerm, category: activeCategory, color: activeColor, sort: sort)) {
             openSwipeId = nil
             pageKey += 1
             await observeNotes()
@@ -184,17 +247,25 @@ struct HomeView: View {
 
     private var tagsRow: some View {
         HStack(spacing: 0) {
-            TagChip(isActive: activeCategory == nil, dark: dark) {
+            TagChip(
+                isActive: activeCategory == nil, dark: dark,
+                colorFilter: colorFilter(on: nil),
+                onPickColor: { pickColor($0, for: nil) },
+                onOpenColorFilter: { openColorPopover(nil, $0) }
+            ) {
                 clearSearchForChip()
+                // The color filter stays on when switching chips.
                 selectedCategory = nil
             } label: { active in
                 HStack(spacing: 4) {
                     Text("All")
                         .font(.nunito(16, 700))
                         .foregroundStyle(active ? .white : (dark ? .white(0.7) : Palette.charcoal900))
-                    Text("\(totalCount)")
+                    let color = active ? activeColor : nil
+                    Text("\(counts.reduce(0) { $0 + $1.count(in: color) })")
                         .font(.nunito(16))
                         .foregroundStyle(active ? Palette.ocean100 : (dark ? .white(0.38) : Palette.charcoal600))
+                    if let color { ColorFilterDot(color: color, dark: dark, onActive: active) }
                 }
             }
             .padding(.leading, 20)
@@ -204,9 +275,18 @@ struct HomeView: View {
                 .frame(width: 1, height: 22)
                 .padding(.horizontal, 12)
 
-            TagScroller(counts: counts, selected: activeCategory, dark: dark) { category in
+            TagScroller(
+                counts: counts, selected: activeCategory, color: activeColor, dark: dark,
+                onPickColor: { pickColor($0, for: $1) },
+                onOpenColorFilter: { openColorPopover($0, $1) }
+            ) { category in
                 clearSearchForChip()
+                #if os(macOS)
                 selectedCategory = activeCategory == category ? nil : category
+                #else
+                // On iPhone tapping the active chip opens its color filter instead.
+                selectedCategory = category
+                #endif
             }
         }
         .frame(height: 32)
@@ -218,7 +298,7 @@ struct HomeView: View {
         let searching = !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return VStack(spacing: 0) {
             Image("empty_note_blue").resizable().frame(width: 64, height: 72)
-            Text(searching ? "No matching things" : "Nothing is here")
+            Text(searching ? "No matching clues" : "Nothing is here")
                 .font(.nunito(18, 700))
                 .tracking(-0.045)
                 .foregroundStyle(dark ? .white : Palette.ocean900)
@@ -241,7 +321,12 @@ struct HomeView: View {
         GlassEffectContainer(spacing: 16) {
           HStack(spacing: 16) {
             searchBar
-            PrimaryButton(action: { model.path.append(.create) }) {
+            PrimaryButton(action: {
+                // A filter chip picked at the top becomes the new note's icon.
+                createIcon = activeCategory
+                createColor = activeColor ?? counts.first { $0.category == activeCategory }?.color ?? .grey
+                model.path.append(.create)
+            }) {
                 AddRoundedGlyph().fill(.white).frame(width: 36, height: 36)
             }
             .frame(width: 64, height: 64)
@@ -276,9 +361,9 @@ struct HomeView: View {
     private var searchBar: some View {
         let showCancel = searchFocused || !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return HStack(spacing: 0) {
-            ClueIcon.line("search").icon(24, dark ? .white(0.38) : Palette.charcoal500)
+            ClueIcon.line("magnifying-glass").icon(24, dark ? .white(0.38) : Palette.charcoal500)
                 .onTapGesture { searchFocused = true }
-            TextField("", text: $search, prompt: Text("Search things")
+            TextField("", text: $search, prompt: Text("Search clues")
                 .font(.nunito(18, 500))
                 .foregroundStyle(dark ? Color.white(0.38) : Palette.charcoal500))
                 .font(.nunito(18, 500))
@@ -295,12 +380,16 @@ struct HomeView: View {
                         search = ""
                         searchFocused = false
                     }
+            } else {
+                filterButton
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, 16)
+        .padding(.trailing, showCancel ? 16 : 8)
         .padding(.vertical, 12)
         .frame(height: 64)
         .glassCapsule()
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.homeSpace)) } action: { searchBarFrame = $0 }
         .animation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.18), value: searchFocused)
     }
 
@@ -310,10 +399,12 @@ struct HomeView: View {
         let userId = model.userId
         let term = searchTerm
         let category = activeCategory
+        let color = activeColor
+        let sort = sort
         do {
             for try await page in model.store.observe({ db in
                 // Searching reads every active note and ranks them with FuzzySearch.
-                try Item.notePage(userId: userId, category: category, limit: term.isEmpty ? 500 : 100_000).fetchAll(db)
+                try Item.notePage(userId: userId, category: category, color: color, sort: sort, limit: term.isEmpty ? 500 : 100_000).fetchAll(db)
             }) {
                 notes = FuzzySearch.filter(page, query: term)
             }
@@ -347,6 +438,186 @@ struct HomeView: View {
         var userId: String?
         var search: String
         var category: String?
+        var color: IconColor?
+        var sort: NoteSort
+    }
+
+    // MARK: Color filter (long press a chip)
+
+    static let homeSpace = "home"
+
+    /// The color filter on `category`'s chip, or nil.
+    private func colorFilter(on category: String?) -> IconColor? {
+        category == activeCategory ? activeColor : nil
+    }
+
+    /// Applies `color` to the chip; picking its current color, or nil (All), clears it.
+    private func pickColor(_ color: IconColor?, for category: String?) {
+        let current = colorFilter(on: category)
+        clearSearchForChip()
+        selectedCategory = category
+        selectedColor = current == color ? nil : color
+    }
+
+    private func openColorPopover(_ category: String?, _ frame: CGRect) {
+        Haptics.longPress()
+        searchFocused = false
+        colorPopover = (category, frame)
+    }
+
+    /// The screen dims, and "Filter by color" opens under the pressed chip.
+    /// Tapping a color applies it to that chip; All, or the picked one, clears it.
+    @ViewBuilder
+    private func colorFilterPopover(_ popover: (category: String?, frame: CGRect), size: CGSize) -> some View {
+        let current = colorFilter(on: popover.category)
+        // The screen's width less the 16 pt margins (capped for wide Mac windows).
+        let popoverWidth = max(0, min(size.width - 32, 560))
+        let origin = CGPoint(x: min(max(popover.frame.minX, 16), size.width - popoverWidth - 16), y: popover.frame.maxY + 4)
+        // Grows from under the pressed chip.
+        let grow = UnitPoint(
+            x: size.width > 0 ? min(max(popover.frame.midX, origin.x), origin.x + popoverWidth) / size.width : 0.5,
+            y: size.height > 0 ? origin.y / size.height : 0
+        )
+        // The chip stays sharp over the blurred page.
+        FocusBackdrop(
+            hole: popover.frame.offsetBy(dx: homeOrigin.x, dy: homeOrigin.y),
+            cornerRadius: popover.frame.height / 2
+        )
+        .transition(.opacity)
+        Color.clear
+            .contentShape(Rectangle())
+            .ignoresSafeArea()
+            .onTapGesture { colorPopover = nil }
+        VStack(alignment: .leading, spacing: 12) {
+                Text("Filter by color")
+                    .font(.nunito(14, 700))
+                    .foregroundStyle(dark ? .white(0.6) : Palette.charcoal500)
+                    .padding(.horizontal, 4)
+                IconColorDots(selected: current, dark: dark, dotSize: 20, onAll: {
+                    pickColor(nil, for: popover.category)
+                    colorPopover = nil
+                }, tiles: true) { color in
+                    pickColor(color, for: popover.category)
+                    colorPopover = nil
+                }
+            }
+            .padding(12)
+            .frame(width: popoverWidth)
+            .glassRect(16)
+            .offset(x: origin.x, y: origin.y)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .transition(.menuMotion(anchor: grow))
+    }
+}
+
+// MARK: Filter & sort (the search bar's filter button)
+
+extension HomeView {
+    /// Just the icon when no filter is on; a tinted circle when a color filter is.
+    fileprivate var filterButton: some View {
+        let ink = dark ? Color.white(0.6) : Palette.charcoal500
+        return Button(action: openFilterMenu) {
+            ClueIcon.line("sliders")
+                .icon(22, filtersOn ? Palette.primaryOcean : ink)
+                .frame(width: 40, height: 40)
+                .background {
+                    if filtersOn { Circle().fill(Palette.primaryOcean.opacity(dark ? 0.24 : 0.14)) }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Filter and sort")
+        .accessibilityValue([sort.title, activeColor?.name].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    fileprivate func openFilterMenu() {
+        Haptics.selection()
+        searchFocused = false
+        filterMenuOpen = true
+    }
+
+    /// Turns the color filter off; the sort stays as the user set it.
+    fileprivate func clearFilters() {
+        Haptics.selection()
+        selectedColor = nil
+    }
+
+    /// The page blurs, the search bar stays sharp, and the menu opens above it,
+    /// exactly as wide as the bar: Sort by, Color, then Clear filter.
+    @ViewBuilder
+    fileprivate func filterMenu(size: CGSize) -> some View {
+        let bar = searchBarFrame
+        let width = bar.width
+        let x = bar.minX
+        let grow = UnitPoint(
+            x: size.width > 0 ? (bar.maxX - 24) / size.width : 1,
+            y: size.height > 0 ? bar.minY / size.height : 1
+        )
+        FocusBackdrop(hole: bar.offsetBy(dx: homeOrigin.x, dy: homeOrigin.y), cornerRadius: bar.height / 2)
+            .transition(.opacity)
+        Color.clear
+            .contentShape(Rectangle())
+            .ignoresSafeArea()
+            .onTapGesture { filterMenuOpen = false }
+        VStack(spacing: 0) {
+            menuHeader("Sort by")
+            ForEach(NoteSort.allCases) { option in
+                MenuRow(icon: option == sort ? "check" : nil, label: option.title, iconColor: Palette.primaryOcean) {
+                    sortRaw = option.rawValue
+                    filterMenuOpen = false
+                }
+            }
+            MenuGroupSeparator()
+            menuHeader("Color")
+            // Tapping the picked color again (it shows an x) turns the filter off.
+            IconColorDots(selected: activeColor, dark: dark, dotSize: 24, nameSize: 10) { color in
+                pickColor(color == .grey ? nil : color, for: activeCategory)
+                filterMenuOpen = false
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 4)
+            .padding(.bottom, 10)
+            if filtersOn {
+                MenuGroupSeparator()
+                MenuRow(icon: nil, label: "Clear filter", color: Palette.primaryOcean) {
+                    clearFilters()
+                    filterMenuOpen = false
+                }
+            }
+        }
+        .padding(.vertical, 6)
+        .frame(width: width)
+        .glassRect(22)
+        .padding(.leading, x)
+        .padding(.bottom, max(0, size.height - bar.minY + 8))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .transition(.menuMotion(anchor: grow))
+    }
+
+    private func menuHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.nunito(13, 700))
+            .foregroundStyle(dark ? .white(0.5) : Palette.charcoal500)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 2)
+    }
+}
+
+/// The color filter's dot at the end of a chip.
+struct ColorFilterDot: View {
+    var color: IconColor
+    var dark: Bool
+    var onActive: Bool
+
+    var body: some View {
+        Circle()
+            .fill(Palette.iconColor(color, dark: dark))
+            .frame(width: 10, height: 10)
+            .overlay(Circle().strokeBorder(.white.opacity(onActive ? 1 : 0), lineWidth: 1.5).padding(-1.5))
+            .padding(.leading, 2)
+            .accessibilityLabel("\(color.name) only")
     }
 }
 
@@ -355,6 +626,13 @@ struct HomeView: View {
 struct TagChip<Label: View>: View {
     var isActive: Bool
     var dark: Bool
+    /// The chip's color filter, ticked in the Mac's right-click menu.
+    var colorFilter: IconColor? = nil
+    /// The Mac's right-click menu picks a color straight away.
+    var onPickColor: ((IconColor?) -> Void)? = nil
+    /// Tapping the chip while it's active (so a double tap on an inactive one)
+    /// or swiping down opens the color filter popover, given the chip's frame in the home screen.
+    var onOpenColorFilter: ((CGRect) -> Void)? = nil
     var action: () -> Void
     @ViewBuilder var label: (Bool) -> Label
 
@@ -364,9 +642,61 @@ struct TagChip<Label: View>: View {
             .padding(.vertical, 4)
             .glassCapsule(tint: isActive ? Palette.primaryOcean : nil)
             .contentShape(Capsule())
-            .onTapGesture(perform: action)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(HomeView.homeSpace)) } action: { frame = $0 }
+            .onTapGesture {
+                #if os(macOS)
+                action()
+                #else
+                // Active: open the color filter. Inactive: switch to it, so a
+                // quick second tap (a double tap) opens the filter too.
+                if isActive, let onOpenColorFilter { onOpenColorFilter(frame) } else { action() }
+                #endif
+            }
+            // Swiping down on a chip opens its color filter too (Developer Tools
+            // can turn it off). A UIKit pan that only starts downward, so a
+            // sideways swipe still scrolls the chips.
+            #if canImport(UIKit)
+            .gesture(DownSwipe(
+                isEnabled: { onOpenColorFilter != nil && MenuMotion.shared.swipeForColorFilter },
+                onSwipe: { onOpenColorFilter?(frame) }
+            ))
+            #endif
+            #if os(macOS)
+            // Right-click: the Mac's own menu with the color filter.
+            .contextMenu { if let onPickColor { colorMenu(onPickColor) } }
+            #endif
             .animation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.18), value: isActive)
     }
+
+    #if os(macOS)
+    /// Right-click: "Filter by color" with a colored circle per color, like
+    /// Finder tags. The current one is ticked; picking it again clears it.
+    @ViewBuilder
+    private func colorMenu(_ pick: @escaping (IconColor?) -> Void) -> some View {
+        Section("Filter by color") {
+            Toggle("All colors", isOn: Binding(get: { colorFilter == nil }, set: { _ in pick(nil) }))
+            ForEach(IconColor.choices) { color in
+                Toggle(isOn: Binding(get: { colorFilter == color }, set: { _ in pick(color) })) {
+                    SwiftUI.Label { Text(color.name) } icon: { Image(nsImage: Self.swatch(color, dark: dark)) }
+                }
+            }
+        }
+    }
+
+    /// Menus draw images as given, so the circle is drawn in its color.
+    private static func swatch(_ color: IconColor, dark: Bool) -> NSImage {
+        let fill = NSColor(Palette.iconColor(color, dark: dark))
+        let image = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
+            fill.setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 0.5, dy: 0.5)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
+    #endif
+
+    @State private var frame: CGRect = .zero
 }
 
 /// The horizontally scrolling category chips, fading in at the left edge
@@ -374,7 +704,11 @@ struct TagChip<Label: View>: View {
 struct TagScroller: View {
     var counts: [CategoryCount]
     var selected: String?
+    /// The color filter on the selected chip.
+    var color: IconColor?
     var dark: Bool
+    var onPickColor: (IconColor?, String) -> Void
+    var onOpenColorFilter: (String, CGRect) -> Void
     var onSelect: (String) -> Void
     @State private var offset: CGFloat = 0
 
@@ -383,15 +717,20 @@ struct TagScroller: View {
             GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 ForEach(counts, id: \.category) { entry in
-                    TagChip(isActive: selected == entry.category, dark: dark) {
+                    TagChip(isActive: selected == entry.category, dark: dark,
+                            colorFilter: selected == entry.category ? color : nil,
+                            onPickColor: { onPickColor($0, entry.category) },
+                            onOpenColorFilter: { onOpenColorFilter(entry.category, $0) }) {
                         onSelect(entry.category)
                     } label: { active in
+                        let filter = active ? color : nil
                         HStack(spacing: 4) {
                             ClueIcon.item(entry.category)
                                 .icon(20, active ? .white : (dark ? .white(0.7) : Palette.charcoal900))
-                            Text("\(entry.count)")
+                            Text("\(entry.count(in: filter))")
                                 .font(.nunito(16))
                                 .foregroundStyle(active ? Palette.ocean100 : (dark ? .white(0.38) : Palette.charcoal600))
+                            if let filter { ColorFilterDot(color: filter, dark: dark, onActive: active) }
                         }
                     }
                 }
@@ -432,7 +771,8 @@ struct NoteRow: View {
     var isOpen: Bool
     var onOpenChanged: (Bool) -> Void
     var onTap: () -> Void
-    var onLongPress: (CGPoint) -> Void
+    /// iPhone: long press opens our more menu under the card, given its global frame.
+    var onLongPress: (CGRect) -> Void
     var onCopy: () -> Void
     var onArchive: () -> Void
     var onDelete: () -> Void
@@ -450,8 +790,6 @@ struct NoteRow: View {
     @State private var hapticFired = false
     @State private var appeared = false
     @State private var cardFrame: CGRect = .zero
-    @State private var pressed = false
-    @State private var pressTask: Task<Void, Never>?
 
     var body: some View {
         let appear = min(max(progress, 0), 1)
@@ -499,7 +837,7 @@ struct NoteRow: View {
         let hasTitle = !note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let text = (hasTitle ? note.title : note.content).trimmingCharacters(in: .whitespacesAndNewlines)
         return HStack(spacing: 12) {
-            ClueIcon.item(note.icon).icon(20, dark ? .white(0.7) : Palette.primaryOcean)
+            ClueIcon.item(note.icon).icon(20, Palette.iconColor(note.color, dark: dark))
             Text(text)
                 .font(.nunito(NoteTextSizes.scaled(from: 16, textSizeIndex), hasTitle ? 700 : 400))
                 .foregroundStyle(dark ? .white : Palette.ocean900)
@@ -513,19 +851,15 @@ struct NoteRow: View {
         }
         .padding(12)
         .glassRect(16)
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.white.opacity(pressed ? (dark ? 0.08 : 0.35) : 0))
-                .allowsHitTesting(false)
-        }
-        .scaleEffect(pressed ? 1.015 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 16))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardFrame = $0 }
         .onTapGesture(perform: onTap)
-        .onLongPressGesture(minimumDuration: 0.5) {
-            setPressed(false)
-            onLongPress(CGPoint(x: cardFrame.midX, y: cardFrame.midY))
-        } onPressingChanged: { pressingChanged($0) }
+        #if os(macOS)
+        // Right-click: the Mac's own menu.
+        .contextMenu { NoteMenuItems(item: note) }
+        #else
+        .longPressLift { onLongPress(cardFrame) }
+        #endif
         .overlay(alignment: .topTrailing) {
             if !archived { copyHitArea }
         }
@@ -542,7 +876,6 @@ struct NoteRow: View {
         if dragStart == nil {
             dragStart = progress
             hapticFired = progress >= 0.92
-            setPressed(false)
         }
         let next = min(max(dragStart! - translation / Self.extent, 0), 1.22)
         progress = next
@@ -570,22 +903,6 @@ struct NoteRow: View {
                 dragChanged(value.translation.width)
             }
             .onEnded { value in dragEnded(value.translation.width, value.velocity.width) }
-    }
-
-    /// Lights the card up only once the finger has rested on it briefly, so
-    /// a scroll that starts on a card never makes it glow.
-    private func pressingChanged(_ pressing: Bool) {
-        pressTask?.cancel()
-        guard pressing else { setPressed(false); return }
-        pressTask = Task {
-            try? await Task.sleep(for: .milliseconds(100))
-            if !Task.isCancelled { setPressed(true) }
-        }
-    }
-
-    private func setPressed(_ value: Bool) {
-        guard pressed != value else { return }
-        withAnimation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.18)) { pressed = value }
     }
 }
 
