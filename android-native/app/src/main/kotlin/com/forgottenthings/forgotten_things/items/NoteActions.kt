@@ -1,7 +1,8 @@
-// The note operations behind the menus, swipes and the note screen:
-// lib/features/items/widgets/item_more_menu.dart and AppModel.swift.
+// The note operations behind the menus, swipes and the note screen, as in
+// AppModel.swift.
 package com.forgottenthings.forgotten_things.items
 
+import com.forgottenthings.forgotten_things.R
 import androidx.compose.ui.unit.dp
 import com.forgottenthings.clue.core.IconColor
 import android.content.ClipData
@@ -17,9 +18,11 @@ import com.forgottenthings.forgotten_things.ClueApp
 import com.forgottenthings.forgotten_things.Route
 import com.forgottenthings.forgotten_things.ui.ClueUi
 import com.forgottenthings.forgotten_things.ui.Haptics
+import com.forgottenthings.forgotten_things.ui.Sounds
 import com.forgottenthings.forgotten_things.ui.SheetRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
 
 private const val TAG = "Clue"
 private const val UNDO_MS = 4000L
@@ -50,40 +53,55 @@ class NoteActions(val app: ClueApp, val ui: ClueUi, private val context: Context
         if ((ui.navigator.current as? Route.Note)?.id == item.id) ui.navigator.pop()
     }
 
-    fun copy(text: String, message: String = "Copied to clipboard!") {
+    private fun s(id: Int) = context.getString(id)
+
+    fun copy(text: String, message: String? = null) {
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Clue", text))
-        Haptics.copySuccess(view)
-        toasts.show(message)
+        Haptics.copy(view)
+        Sounds.play(Sounds.Effect.Copy)
+        toasts.show(message ?: s(R.string.toast_copied_to_clipboard))
     }
 
-    /** Saves a new note or the changes to `item`. Empty content does nothing. */
-    fun save(item: Item?, title: String, content: String, icon: String?, color: IconColor = IconColor.Grey) {
-        if (content.trim().isEmpty()) return
-        val failure = "Couldn’t save on this device. Your draft is still here. Check available storage and try again."
-        write(failure, {
-            val uid = userId
-            if (item == null) {
-                val now = System.currentTimeMillis()
-                app.store.save(
-                    Item(
-                        userId = uid, title = title, content = content, icon = icon, iconColor = color.stored,
-                        createdAt = now, updatedAt = now,
-                        syncStatus = if (uid == null) ItemSyncStatus.Synced else ItemSyncStatus.PendingInsert,
-                    )
-                )
-            } else if (item.title != title || item.content != content || item.icon != icon || item.color != color) {
-                app.store.edit(item.id, uid) { it.copy(title = title, content = content, icon = icon).withColor(color) }
-            }
-        }) {
-            ui.navigator.pop()
-            toasts.show("Saved!")
+    /**
+     * The note screen's auto-save: inserts the note the first time ([isNew]),
+     * then changes only its title, text and icon, so a pin or color picked
+     * meanwhile is kept. The upload waits [upload] after the last save.
+     * Returns false if it couldn't save on this device.
+     */
+    suspend fun autosave(note: Item, isNew: Boolean, upload: Duration): Boolean = try {
+        val uid = userId
+        if (isNew) {
+            app.store.save(note.copy(userId = uid, syncStatus = if (uid == null) ItemSyncStatus.Synced else ItemSyncStatus.PendingInsert))
+        } else {
+            app.store.edit(note.id, uid) { it.copy(title = note.title, content = note.content, icon = note.icon) }
+        }
+        if (uid != null) app.engine.scheduleSync(upload)
+        true
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Log.e(TAG, "autosave", error)
+        false
+    }
+
+    /** Removes a note the note screen made this visit whose text was then cleared. */
+    suspend fun discardNewNote(note: Item) {
+        try {
+            if (note.userId == null) app.store.deleteGuestItem(note.id) else app.store.softDelete(note.id)
+            if (userId != null) app.engine.scheduleSync()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e(TAG, "discard new note", error)
         }
     }
 
+    fun showSaveFailure() = toasts.show(s(R.string.error_save_note), isSuccess = false)
+
     fun setPinned(item: Item, pinned: Boolean) =
-        write("Couldn’t save the pin on this device. Try again.", {
+        write(s(R.string.error_save_pin), {
             app.store.edit(item.id, userId) { it.copy(isPinned = pinned) }
-        }) { toasts.show(if (pinned) "Moved to top!" else "Removed from top.") }
+        }) { toasts.show(s(if (pinned) R.string.toast_pinned else R.string.toast_unpinned)) }
 
     /** Recolors a note's icon straight from the long-press menu. */
     fun setIconColor(item: Item, color: IconColor, failed: () -> Unit = {}) {
@@ -97,18 +115,19 @@ class NoteActions(val app: ClueApp, val ui: ClueUi, private val context: Context
             } catch (error: Exception) {
                 Log.e(TAG, "icon color", error)
                 failed()
-                toasts.show("Couldn’t save the color on this device. Try again.", isSuccess = false)
+                toasts.show(s(R.string.error_save_color), isSuccess = false)
             }
         }
     }
 
     fun toggleArchived(item: Item) {
         val archive = item.archivedAt == null
-        val failure = if (archive) "Couldn’t archive the note on this device. Try again."
-        else "Couldn’t restore the note from the archive. Try again."
+        val failure = if (archive) s(R.string.error_archive_note)
+        else s(R.string.error_unarchive_note)
         write(failure, { app.store.setArchived(item.id, userId, archive) }) {
             leave(item)
-            toasts.show(if (archive) "Archived" else "Moved back to notes", actionLabel = "Undo", durationMs = UNDO_MS) {
+            Haptics.success(view)
+            toasts.show(s(if (archive) R.string.toast_archived else R.string.toast_unarchived), actionLabel = s(R.string.action_undo), durationMs = UNDO_MS) {
                 write(failure, { app.store.setArchived(item.id, userId, !archive) })
             }
         }
@@ -122,12 +141,14 @@ class NoteActions(val app: ClueApp, val ui: ClueUi, private val context: Context
     }
 
     private fun delete(item: Item) {
-        val failure = "Couldn’t delete the note on this device. Try again."
+        val failure = s(R.string.error_delete_note)
         write(failure, {
             if (item.userId == null) app.store.deleteGuestItem(item.id) else app.store.softDelete(item.id)
         }) {
             leave(item)
-            toasts.show("Item deleted", actionLabel = "Undo", durationMs = UNDO_MS) {
+            Haptics.warning(view)
+            Sounds.play(Sounds.Effect.Delete)
+            toasts.show(s(R.string.toast_item_deleted), actionLabel = s(R.string.action_undo), durationMs = UNDO_MS) {
                 write(failure, {
                     // A guest note is gone from the database, so put the original back.
                     if (item.userId == null) app.store.save(item) else app.store.restoreDeleted(item, userId)
@@ -139,7 +160,7 @@ class NoteActions(val app: ClueApp, val ui: ClueUi, private val context: Context
     fun share(item: Item) {
         val text = listOf(item.title.trim(), item.content.trim()).filter { it.isNotEmpty() }.joinToString("\n\n")
         if (text.isEmpty()) {
-            toasts.show("Nothing to share!", isSuccess = false)
+            toasts.show(s(R.string.toast_nothing_to_share), isSuccess = false)
             return
         }
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
@@ -161,7 +182,7 @@ class NoteActions(val app: ClueApp, val ui: ClueUi, private val context: Context
 
     /** A long press on a card: the medium haptic, then the menu just under the card. */
     fun longPressMenu(item: Item, x: Float, y: Float, card: androidx.compose.ui.geometry.Rect? = null) {
-        Haptics.longPress(view)
+        Haptics.menuOpen(view)
         showMenu(item, MenuPlacement.At(x, y, card), focus = card)
     }
 }

@@ -19,19 +19,26 @@ final class AppModel {
     enum Phase: Equatable { case loading, ready, failed(String) }
 
     private(set) var phase: Phase = .loading
-    private(set) var userId: String?
+    private(set) var userId: String? {
+        didSet { if userId != oldValue { chipOrder = Self.loadChipOrder(for: userId) } }
+    }
+    /// The home chips' order for this account (or the guest), synced.
+    private(set) var chipOrder = SavedChipOrder()
     private(set) var syncState: SyncState = .idle
     var guestMode: Bool {
         didSet { UserDefaults.standard.set(guestMode, forKey: AppSettings.guestModeKey) }
     }
 
     let toasts = ToastCenter()
-    /// Screens pushed over home, like the Flutter navigator stack.
+    /// Screens pushed over home, as a back stack.
     var path: [Route] = []
     /// The note waiting on the delete confirmation sheet.
     var deleteRequest: Item?
     /// The open more menu, if any.
     var menuRequest: MoreMenuRequest?
+    /// The clue a new note screen just created, set as it closes, so home
+    /// can rise its card into the list.
+    var newNoteId: String?
     var noteTextSizeIndex: Int {
         didSet { UserDefaults.standard.set(noteTextSizeIndex, forKey: AppSettings.noteTextSizeKey) }
     }
@@ -41,7 +48,14 @@ final class AppModel {
     var biometricsEnabled: Bool {
         didSet { UserDefaults.standard.set(biometricsEnabled, forKey: AppSettings.biometricsKey) }
     }
-    /// 0 system, 1 light, 2 dark, as the Flutter app stores it.
+    /// The copy and delete sounds, on this device only.
+    var soundsEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(soundsEnabled, forKey: Sounds.enabledKey)
+            if soundsEnabled { Sounds.preload() }
+        }
+    }
+    /// 0 system, 1 light, 2 dark (the stored value).
     var themeMode: Int {
         didSet { UserDefaults.standard.set(themeMode, forKey: AppSettings.themeModeKey) }
     }
@@ -49,6 +63,7 @@ final class AppModel {
     let store: ItemStore
     let auth: ClueAuth
     let engine: SyncEngine
+    private let settingsBackend: SupabaseSettingsBackend
     private let client: SupabaseClient
     private let network = NetworkMonitor()
     private let events: AsyncStream<SyncEvent>
@@ -62,11 +77,12 @@ final class AppModel {
         } catch {
             log.error("Could not open the notes database: \(error.localizedDescription, privacy: .public)")
             store = ItemStore(try! ClueDatabase.inMemory())
-            phase = .failed("Clue couldn't open its notes database.")
+            phase = .failed(String(localized: "Clue couldn't open its notes database."))
         }
         let (events, continuation) = AsyncStream.makeStream(of: SyncEvent.self)
         let network = network
         self.client = client
+        self.settingsBackend = SupabaseSettingsBackend(client: client)
         self.auth = auth
         self.store = store
         self.events = events
@@ -83,6 +99,8 @@ final class AppModel {
         self.themeMode = defaults.integer(forKey: AppSettings.themeModeKey)
         self.toastFromBottom = defaults.object(forKey: AppSettings.toastFromBottomKey) as? Bool ?? true
         self.biometricsEnabled = defaults.bool(forKey: AppSettings.biometricsKey)
+        self.soundsEnabled = defaults.object(forKey: Sounds.enabledKey) as? Bool ?? true
+        self.chipOrder = Self.loadChipOrder(for: nil)
     }
 
     /// The database lives in the App Group container so the widget and share
@@ -122,6 +140,7 @@ final class AppModel {
         Task { await watchWidget() }
         #if os(macOS)
         Task { await watchMenuBar() }
+        setupQuickPaste()
         #endif
         Task { await watchAuth() }
         network.onReconnect = { [engine] in Task { await engine.sync() } }
@@ -188,6 +207,8 @@ final class AppModel {
                 syncState = state
             case let .synced(eventUser, at):
                 UserDefaults.standard.set(at, forKey: AppSettings.lastSyncedKey(eventUser))
+                // Settings ride along with each finished pass.
+                if eventUser == userId { Task { await syncChipOrder() } }
             default:
                 break
             }
@@ -200,30 +221,106 @@ final class AppModel {
         Task { await engine.sync() }
     }
 
-    // MARK: Notes
+    // MARK: Chip order
 
-    /// Saves a new note. Returns false, with an error toast, if it failed.
-    func createNote(title: String, content: String, icon: String?, color: IconColor = .grey) async -> Bool {
-        let now = Date()
-        let note = Item(
-            userId: userId, title: title, content: content, icon: icon, iconColor: color.stored,
-            createdAt: now, updatedAt: now,
-            syncStatus: userId == nil ? .synced : .pendingInsert
-        )
-        return await save { try await self.store.save(note) }
+    /// Saves a new order for the visible chips and sends it to the account.
+    /// Puts back an earlier order exactly (Cancel while arranging).
+    func restoreChipOrder(_ order: [String]) {
+        guard order != chipOrder.order else { return }
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        chipOrder = SavedChipOrder(order: order, updatedAt: max(now, chipOrder.updatedAt + 1), pending: userId != nil)
+        Self.saveChipOrder(chipOrder, for: userId)
+        Task { await syncChipOrder() }
     }
 
-    func updateNote(_ original: Item, title: String, content: String, icon: String?, color: IconColor) async -> Bool {
-        if original.title == title, original.content == content, original.icon == icon, original.color == color {
-            return true
+    func setChipOrder(visible: [String]) {
+        let merged = ChipOrder.merge(visible: visible, into: chipOrder.order)
+        guard merged != chipOrder.order else { return }
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        // Never older than what's here, even if this device's clock is behind.
+        chipOrder = SavedChipOrder(order: merged, updatedAt: max(now, chipOrder.updatedAt + 1), pending: userId != nil)
+        Self.saveChipOrder(chipOrder, for: userId)
+        Task { await syncChipOrder() }
+    }
+
+    /// Back to alphabetical (Developer Tools).
+    func resetChipOrder() {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        chipOrder = SavedChipOrder(order: [], updatedAt: max(now, chipOrder.updatedAt + 1), pending: userId != nil)
+        Self.saveChipOrder(chipOrder, for: userId)
+        Task { await syncChipOrder() }
+    }
+
+    /// Sends a pending change, or picks up a newer order from another device.
+    /// The newest change wins; a failure leaves the change pending for the
+    /// next pass.
+    func syncChipOrder() async {
+        guard let owner = userId else { return }
+        let local = chipOrder
+        do {
+            let remote = local.pending
+                ? try await settingsBackend.saveChipOrder(local.order, updatedAt: local.updatedAt)
+                : try await settingsBackend.fetchChipOrder(userId: owner)
+            // The account changed, or the order changed again, while waiting.
+            guard userId == owner, chipOrder == local else { return }
+            if let remote, remote.updatedAt >= local.updatedAt {
+                chipOrder = SavedChipOrder(order: remote.order, updatedAt: remote.updatedAt)
+            } else if local.pending {
+                chipOrder.pending = false
+            } else {
+                return
+            }
+            Self.saveChipOrder(chipOrder, for: owner)
+        } catch {
+            log.error("Chip order sync failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    private static func chipOrderKey(_ userId: String?) -> String { "clue.chipOrder.\(userId ?? "guest")" }
+
+    private static func loadChipOrder(for userId: String?) -> SavedChipOrder {
+        guard let data = UserDefaults.standard.data(forKey: chipOrderKey(userId)),
+              let saved = try? JSONDecoder().decode(SavedChipOrder.self, from: data) else { return SavedChipOrder() }
+        return saved
+    }
+
+    private static func saveChipOrder(_ order: SavedChipOrder, for userId: String?) {
+        guard let data = try? JSONEncoder().encode(order) else { return }
+        UserDefaults.standard.set(data, forKey: chipOrderKey(userId))
+    }
+
+    // MARK: Notes
+
+    /// The note screen's auto-save: inserts the note the first time
+    /// (`isNew`), then changes only its title, text and icon, so a pin or
+    /// color picked meanwhile is kept. The upload waits `upload` after the
+    /// last save. Returns false if it couldn't save on this device.
+    func autosaveNote(_ note: Item, isNew: Bool, upload: Duration) async -> Bool {
         let owner = userId
-        return await save {
-            try await self.store.edit(id: original.id, userId: owner) { item in
-                item.title = title
-                item.content = content
-                item.icon = icon
-                item.color = color
+        return await save(upload: upload) {
+            if isNew {
+                var new = note
+                new.userId = owner
+                new.syncStatus = owner == nil ? .synced : .pendingInsert
+                try await self.store.save(new)
+            } else {
+                try await self.store.edit(id: note.id, userId: owner) { item in
+                    item.title = note.title
+                    item.content = note.content
+                    item.icon = note.icon
+                }
+            }
+        }
+    }
+
+    /// Removes a note the note screen made this visit whose text was then
+    /// cleared: a guest note for good, an account note as a deletion.
+    func discardNewNote(_ note: Item) async {
+        await save {
+            if note.userId == nil {
+                try await self.store.deleteGuestItem(id: note.id)
+            } else {
+                try await self.store.softDelete(id: note.id)
             }
         }
     }
@@ -233,7 +330,7 @@ final class AppModel {
         guard note.color != color else { return true }
         let owner = userId
         let saved = await save { try await self.store.setIconColor(id: note.id, userId: owner, color: color) }
-        if !saved { toasts.show("Couldn’t save the color on this device. Try again.", isSuccess: false) }
+        if !saved { toasts.show(String(localized: "Couldn’t save the color on this device. Try again."), isSuccess: false) }
         return saved
     }
 
@@ -243,9 +340,9 @@ final class AppModel {
             try await self.store.edit(id: note.id, userId: owner) { $0.isPinned = pinned }
         }
         if saved {
-            toasts.show(pinned ? "Moved to top!" : "Removed from top.")
+            toasts.show(pinned ? String(localized: "Pinned!") : String(localized: "Unpinned."))
         } else {
-            toasts.show("Couldn’t save the pin on this device. Try again.", isSuccess: false)
+            toasts.show(String(localized: "Couldn’t save the pin on this device. Try again."), isSuccess: false)
         }
         return saved
     }
@@ -266,12 +363,14 @@ final class AppModel {
             }
         }
         guard saved else {
-            toasts.show("Couldn’t delete the note on this device. Try again.", isSuccess: false)
+            toasts.show(String(localized: "Couldn’t delete the note on this device. Try again."), isSuccess: false)
             return
         }
         path.removeAll()
+        Haptics.warning()
+        Sounds.play(.delete)
         let owner = userId
-        toasts.show("Item deleted", actionLabel: "Undo", duration: .seconds(4)) { [weak self] in
+        toasts.show(String(localized: "Item deleted"), actionLabel: String(localized: "Undo"), duration: .seconds(4)) { [weak self] in
             guard let self else { return }
             Task { _ = await self.save { try await self.store.restoreDeleted(note, userId: owner) } }
         }
@@ -284,12 +383,13 @@ final class AppModel {
         let owner = userId
         let saved = await save { try await self.store.setArchived(id: note.id, userId: owner, archived: archive) }
         guard saved else {
-            toasts.show(archive ? "Couldn’t archive the note on this device. Try again."
-                                : "Couldn’t restore the note from the archive. Try again.", isSuccess: false)
+            toasts.show(archive ? String(localized: "Couldn’t archive the note on this device. Try again.")
+                                : String(localized: "Couldn’t restore the note from the archive. Try again."), isSuccess: false)
             return
         }
         path.removeAll()
-        toasts.show(archive ? "Archived" : "Moved back to notes", actionLabel: "Undo", duration: .seconds(4)) { [weak self] in
+        Haptics.success()
+        toasts.show(archive ? String(localized: "Archived") : String(localized: "Moved back to notes"), actionLabel: String(localized: "Undo"), duration: .seconds(4)) { [weak self] in
             guard let self else { return }
             Task { _ = await self.save { try await self.store.setArchived(id: note.id, userId: owner, archived: !archive) } }
         }
@@ -297,10 +397,10 @@ final class AppModel {
 
     /// Runs a local write and schedules an upload. Returns whether it saved.
     @discardableResult
-    private func save(_ change: @escaping () async throws -> Void) async -> Bool {
+    private func save(upload: Duration = SyncEngine.editDelay, _ change: @escaping () async throws -> Void) async -> Bool {
         do {
             try await change()
-            if userId != nil { await engine.scheduleSync() }
+            if userId != nil { await engine.scheduleSync(after: upload) }
             return true
         } catch {
             log.error("Could not save: \(error.localizedDescription, privacy: .public)")
@@ -356,38 +456,15 @@ final class AppModel {
         let user = client.auth.currentUser
         let provider = user?.appMetadata["provider"]?.stringValue ?? user?.identities?.first?.provider
         return switch provider {
-        case "google": "Signed in by google"
-        case "apple": "Signed in by apple"
-        case "email": "Signed in by email"
-        default: "Signed in"
+        case "google": String(localized: "Signed in by google")
+        case "apple": String(localized: "Signed in by apple")
+        case "email": String(localized: "Signed in by email")
+        default: String(localized: "Signed in")
         }
     }
 
     func lastSyncedAt(_ userId: String) -> Date? {
         UserDefaults.standard.object(forKey: AppSettings.lastSyncedKey(userId)) as? Date
-    }
-
-    /// Leaves guest mode so the sign-in screen shows.
-    func goToSignIn() {
-        path.removeAll()
-        guestMode = false
-    }
-
-    /// Moves the chosen guest notes into the signed-in account.
-    func importGuestNotes(_ ids: Set<String>) async {
-        guard let userId else { return }
-        do {
-            let count = try await store.importGuestItems(ids, into: userId)
-            await engine.scheduleSync()
-            let message = switch count {
-            case 0: "The selected notes are no longer available."
-            case 1: "1 note moved to your account."
-            default: "\(count) notes moved to your account."
-            }
-            toasts.show(message, isSuccess: count > 0)
-        } catch {
-            toasts.show("Couldn’t move the selected notes.", isSuccess: false)
-        }
     }
 
     /// Signs out on this device. With `removeLocalData`, also deletes this
@@ -400,7 +477,7 @@ final class AppModel {
         do {
             if removeLocalData {
                 guard try await store.removeLocalAccountData(userId: account, approvedPending: approvedPending) else {
-                    toasts.show("Unsynced changes increased. Review them before removing local notes.", isSuccess: false)
+                    toasts.show(String(localized: "Unsynced changes increased. Review them before removing local notes."), isSuccess: false)
                     return
                 }
             }
@@ -411,12 +488,12 @@ final class AppModel {
             userId = auth.currentUserId
             syncState = .idle
             path.removeAll()
-            toasts.show(removeLocalData ? "Signed out and removed local notes." : "Signed out. Local notes kept.")
+            toasts.show(removeLocalData ? String(localized: "Signed out and removed local notes.") : String(localized: "Signed out. Local notes kept."))
         } catch {
             log.error("Sign-out failed: \(error.localizedDescription, privacy: .public)")
             toasts.show(auth.currentUserId == account
-                        ? "Couldn’t finish signing out. Try again."
-                        : "Signed out. Some local data couldn’t be cleared.", isSuccess: false)
+                        ? String(localized: "Couldn’t finish signing out. Try again.")
+                        : String(localized: "Signed out. Some local data couldn’t be cleared."), isSuccess: false)
         }
     }
 
@@ -432,6 +509,7 @@ enum Route: Hashable {
     case create
     case detail(Item)
     case archive
+    case menu
     case settings
     case backup
     case developerTools
@@ -439,7 +517,7 @@ enum Route: Hashable {
 
     static func == (a: Route, b: Route) -> Bool {
         switch (a, b) {
-        case (.create, .create), (.archive, .archive), (.settings, .settings), (.backup, .backup),
+        case (.create, .create), (.archive, .archive), (.menu, .menu), (.settings, .settings), (.backup, .backup),
              (.developerTools, .developerTools): true
         case let (.share(x, _), .share(y, _)): x == y
         case let (.detail(x), .detail(y)): x.id == y.id
@@ -454,6 +532,7 @@ enum Route: Hashable {
         case .settings: hasher.combine(2)
         case .backup: hasher.combine(3)
         case .developerTools: hasher.combine(4)
+        case .menu: hasher.combine(5)
         case let .share(content, _): hasher.combine(content)
         case let .detail(item): hasher.combine(item.id)
         }

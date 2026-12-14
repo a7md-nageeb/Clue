@@ -1,5 +1,5 @@
-// The Flutter surfaces: GlassCardDecoration, the button gloss painters and
-// BoxShadow, drawn on the Compose canvas.
+// Clue's surfaces: the glass card, the button gloss and box shadows, drawn
+// on the Compose canvas.
 package com.forgottenthings.forgotten_things.ui
 
 import androidx.compose.ui.draw.clip
@@ -35,7 +35,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** A Flutter `BoxShadow`. Values are logical pixels, as in Dart. */
+/** A box shadow. Values are logical pixels (dp). */
 data class BoxShadow(val color: Color, val blur: Float, val spread: Float = 0f, val dx: Float = 0f, val dy: Float = 0f)
 
 object Shadows {
@@ -54,8 +54,8 @@ fun DrawScope.roundRect(radius: Dp, inset: Float = 0f): RoundRect {
 private fun RoundRect.path() = Path().apply { addRoundRect(this@path) }
 
 /**
- * Draws Flutter box shadows behind the content. Blur is converted the way
- * Flutter does (sigma = blur × 0.57735 + 0.5) by the platform's mask blur.
+ * Draws box shadows behind the content. Blur radius becomes a mask-blur
+ * sigma of blur × 0.57735 + 0.5, the mapping the design was tuned with.
  */
 fun Modifier.boxShadows(radius: Dp, vararg shadows: BoxShadow) = drawBehind {
     drawIntoCanvas { canvas ->
@@ -108,7 +108,7 @@ fun DrawScope.primaryGloss(radius: Dp) {
     }
 }
 
-/** Two blurred 1 px rims shifted ±1 px, as the Flutter painters draw them. */
+/** Two blurred 1 px rims shifted ±1 px. */
 fun DrawScope.softRim(shape: RoundRect, color: Color, blur: Float) {
     drawIntoCanvas { canvas ->
         val paint = Paint().apply {
@@ -141,7 +141,7 @@ fun Modifier.secondarySurface(dark: Boolean, radius: Dp = 200.dp) =
         drawPath(roundRect(radius, 0.5.dp.toPx()).path(), white(if (dark) 0.08f else 0.96f), style = Stroke(1.dp.toPx()))
     }
 
-/** Flutter's `Color.lerp`, alpha included. */
+/** Linear blend of two colors, alpha included. */
 fun lerp(a: Color, b: Color, t: Float) = Color(
     red = a.red + (b.red - a.red) * t,
     green = a.green + (b.green - a.green) * t,
@@ -154,7 +154,7 @@ fun Modifier.drawOver(draw: DrawScope.() -> Unit) = drawWithContent { drawConten
 
 
 /**
- * A Flutter `BoxShadow(blurStyle: BlurStyle.inner)`: the shadow of
+ * An inner shadow: the shadow of
  * everything outside the shape, offset, drawn only inside it.
  */
 fun DrawScope.innerShadow(shape: RoundRect, shadow: BoxShadow) {
@@ -179,7 +179,7 @@ fun DrawScope.innerShadow(shape: RoundRect, shadow: BoxShadow) {
     }
 }
 
-/** A filled rounded surface with a 1 px `Border.all` and optional outer and inner shadows, as a Flutter `BoxDecoration`. `topOnly` rounds just the top corners, for sheets. */
+/** A filled rounded surface with a 1 px `Border.all` and optional outer and inner shadows. `topOnly` rounds just the top corners, for sheets. */
 fun Modifier.boxDecoration(
     radius: Dp,
     color: Color,

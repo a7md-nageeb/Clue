@@ -1,11 +1,10 @@
-// Feeds the home-screen widget and handles its links, like the Flutter
-// app's widget_snapshot.dart, widget_updater.dart and AppDelegate.swift.
+// Feeds the home-screen widget and handles its links.
 import ClueKit
 import Foundation
 import WidgetKit
 
 /// Writes `widget_data/snapshot.json` in the App Group, the file the widget
-/// reads. The format is unchanged from the Flutter app.
+/// reads. ClueWidget/WidgetData.swift decodes it; keep the two in step.
 enum WidgetBridge {
     static let kind = "ClueWidget"
     private static let privacyKey = "widget_notes_private"
@@ -84,6 +83,7 @@ extension AppModel {
         return
         #endif
         while !Task.isCancelled {
+            AutoFillBridge.publish(userId: userId, guestMode: guestMode, locked: biometricsEnabled)
             let visible = biometricsEnabled == false && (userId != nil || guestMode)
             let owner = userId
             guard visible else {
@@ -92,10 +92,20 @@ extension AppModel {
                 continue
             }
             let notes = Task {
+                // A burst of changes (auto-save while typing) reloads the
+                // widget once, with the latest notes.
+                var publish: Task<Void, Never>?
+                defer { publish?.cancel() }
                 do {
                     for try await page in store.observe({ db in try Item.notePage(userId: owner, limit: 500).fetchAll(db) }) {
-                        try? await Task.sleep(for: .milliseconds(200))
-                        WidgetBridge.publish(page)
+                        publish?.cancel()
+                        publish = Task {
+                            try? await Task.sleep(for: .milliseconds(500))
+                            // Still showing this account's notes: not locked or switched meanwhile.
+                            guard !Task.isCancelled, !biometricsEnabled, userId == owner, owner != nil || guestMode
+                            else { return }
+                            WidgetBridge.publish(page)
+                        }
                     }
                 } catch {}
             }
@@ -138,19 +148,20 @@ extension AppModel {
         let text = note.content.isEmpty ? (title.isEmpty ? note.content : title) : note.content
         guard !text.isEmpty else { return }
         Clipboard.copy(text)
-        Haptics.copySuccess()
-        toasts.show("Copied to clipboard!")
+        Haptics.copy()
+        Sounds.play(.copy)
+        toasts.show(String(localized: "Copied to clipboard!"))
     }
 
     /// Opens the new-note screen with shared text, like `_showSharedLinkSheet`.
     func openPendingShare() {
         guard phase == .ready, userId != nil || guestMode, let link = WidgetBridge.takePendingShare() else { return }
-        var title = "Shared Link"
+        var title = String(localized: "Shared Link")
         if let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)),
            url.scheme != nil, let host = url.host(), !host.isEmpty {
             title = host
         }
-        Haptics.heavy()
+        Haptics.confirm()
         path = [.share(content: link, title: title)]
     }
 }

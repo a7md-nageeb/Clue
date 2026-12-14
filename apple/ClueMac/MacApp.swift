@@ -1,9 +1,9 @@
-// Mac-only app behaviour, from macos/Runner: the Dock icon policy, launch
+// Mac-only app behaviour: the Dock icon policy, launch
 // at login, and keeping Clue running when its window closes.
 import AppKit
 import ServiceManagement
 
-/// "Menu bar only" hides Clue from the Dock, from AppAppearanceController.swift.
+/// "Menu bar only" hides Clue from the Dock.
 enum AppAppearanceController {
     static let preferencesKey = "clue.menuBarOnly"
     /// The Flutter app's copy of the setting, read once on the first launch.
@@ -95,7 +95,7 @@ enum AppAppearanceController {
     }
 }
 
-/// "Start at startup", from MainFlutterWindow.swift.
+/// "Start at startup".
 enum LaunchAtLogin {
     static var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
 
@@ -114,7 +114,7 @@ enum LaunchAtLogin {
     }
 }
 
-/// From macos/Runner/AppDelegate.swift.
+/// The Mac app's launch, reopen and window-close handling.
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         AppAppearanceController.adoptFlutterSetting()

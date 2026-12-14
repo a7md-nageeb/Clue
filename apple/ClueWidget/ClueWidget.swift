@@ -193,7 +193,7 @@ struct ClueWidgetView: View {
       Spacer(minLength: 0)
 
       if !WidgetDataStore.notesArePrivate, entry.totalCount > 0 {
-        Text(entry.totalCount == 1 ? "1 note" : "\(entry.totalCount) notes")
+        Text("\(entry.totalCount) notes")
           .font(.nunito(13, 600))
           .foregroundStyle(theme.secondaryText)
       }
@@ -263,8 +263,8 @@ struct ClueWidgetView: View {
     }
     .buttonStyle(.plain)
     .accessibilityLabel(
-      icon.map { "Show \(count) \(WidgetDataStore.displayName(for: $0)) items" }
-        ?? "Show all \(count) items"
+      icon.map { String(localized: "Show \(count) \(WidgetDataStore.displayName(for: $0)) items") }
+        ?? String(localized: "Show all \(count) items")
     )
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }

@@ -18,11 +18,16 @@ object Biometrics {
         if (!available(activity)) return onResult(false)
         val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onResult(true)
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = onResult(false)
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                val cancelled = errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
+                    errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON || errorCode == BiometricPrompt.ERROR_CANCELED
+                if (!cancelled) com.forgottenthings.forgotten_things.ui.Haptics.error(activity.window.decorView)
+                onResult(false)
+            }
         })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Clue")
+                .setTitle(activity.getString(R.string.app_name))
                 .setSubtitle(reason)
                 .setAllowedAuthenticators(ALLOWED)
                 .build()

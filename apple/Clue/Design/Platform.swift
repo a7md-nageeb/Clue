@@ -188,5 +188,48 @@ struct DownSwipe: UIGestureRecognizerRepresentable {
         }
     }
 }
+
+/// Hold, then drag, as UIKit's long press. It fails as soon as the finger
+/// moves before the hold is up, so the scroll view around it scrolls instead;
+/// SwiftUI's own long press and drag inside a ScrollView keep it from
+/// scrolling at all. Reports how far the finger has moved sideways on screen.
+struct HoldDrag: UIGestureRecognizerRepresentable {
+    var hold: TimeInterval
+    var onBegan: () -> Void
+    var onChanged: (CGFloat) -> Void
+    var onEnded: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = max(0.01, hold)
+        press.allowableMovement = 10
+        return press
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        recognizer.minimumPressDuration = max(0.01, hold)
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        let x = recognizer.location(in: nil).x
+        switch recognizer.state {
+        case .began:
+            context.coordinator.startX = x
+            onBegan()
+        case .changed:
+            onChanged(x - context.coordinator.startX)
+        case .ended, .cancelled, .failed:
+            onEnded()
+        default:
+            break
+        }
+    }
+
+    final class Coordinator {
+        var startX: CGFloat = 0
+    }
+}
 #endif
 

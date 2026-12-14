@@ -1,6 +1,8 @@
-// lib/features/items/views/archive_screen.dart, with PageHeaderGlass's Android look.
+// The archive, with the pinned page header's Android look.
 package com.forgottenthings.forgotten_things.items
 
+import com.forgottenthings.forgotten_things.ui.mirrorInRtl
+import androidx.compose.ui.res.stringResource
 import com.forgottenthings.forgotten_things.ui.iconColor
 import com.forgottenthings.forgotten_things.ui.pageHeaderGlass
 import dev.chrisbanes.haze.rememberHazeState
@@ -94,10 +96,10 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
                 Icon(R.drawable.ic_line_archive, 48.dp, if (dark) Palette.white60 else Palette.primaryOcean)
                 Spacer(Modifier.height(16.dp))
-                BasicText("Nothing archived yet", style = nunito(18f, 700, if (dark) Color.White else Palette.ocean900))
+                BasicText(stringResource(R.string.archive_empty_title), style = nunito(18f, 700, if (dark) Color.White else Palette.ocean900))
                 Spacer(Modifier.height(8.dp))
                 BasicText(
-                    "Archived notes stay here until you move them back",
+                    stringResource(R.string.archive_empty_message),
                     style = nunito(16f, 400, if (dark) Palette.white60 else Palette.charcoal500).copy(textAlign = TextAlign.Center),
                 )
             }
@@ -132,10 +134,10 @@ fun ArchiveScreen(notes: NoteActions, onOpen: (Item) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SecondaryButton({ notes.ui.navigator.pop() }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.black)
+                Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.black, Modifier.mirrorInRtl())
             }
             BasicText(
-                "Archive",
+                stringResource(R.string.archive_page_title),
                 Modifier.weight(1f),
                 style = nunito(24f, 700, if (dark) Color.White else Palette.ocean900, letterSpacing = (-0.06).sp).copy(textAlign = TextAlign.Center),
             )

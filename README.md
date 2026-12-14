@@ -1,27 +1,14 @@
-# forgotten_things
+# Clue
 
-A new Flutter project.
+A micro-reminder app: short notes you can copy in a tap, synced through Supabase.
 
-## macOS app
+| Folder | What it is |
+|---|---|
+| `apple/` | iOS and macOS apps (SwiftUI), widget, share and AutoFill extensions. Shared code in `apple/ClueKit`. Open `apple/Clue.xcodeproj`. |
+| `android-native/` | Android app (Kotlin, Jetpack Compose). Open the folder in Android Studio. Release signing reads `android-native/signing/key.properties` (not committed; see `key.properties.example`). |
+| `supabase/` | Database schema, migrations and tests. |
+| `assets/` | Shared icon SVGs, sounds and logos the native apps are built from. |
+| `docs/native-migration/` | Sync protocol, shared test fixtures, icon tooling and platform plans. |
 
-Run the macOS app from the project root:
-
-```sh
-flutter run -d macos
-```
-
-Xcode workspace: `macos/Runner.xcworkspace`
-
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The original Flutter app is kept in git history at the tag `flutter-final`
+(`git worktree add ../clue-flutter flutter-final` to look at it).

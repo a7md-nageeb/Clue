@@ -58,15 +58,18 @@ class ClueAuth(val client: SupabaseClient) {
 
     val email: String? get() = client.auth.currentUserOrNull()?.email
 
-    /** "Signed in by google", as the Flutter settings card words it. */
-    val providerLabel: String
+    /** "Signed in by google", as the settings card words it. */
+    @get:androidx.annotation.StringRes
+    val providerLabel: Int
         get() {
             val user = client.auth.currentUserOrNull()
             val provider = (user?.appMetadata?.get("provider") as? JsonPrimitive)?.contentOrNull
                 ?: user?.identities?.firstOrNull()?.provider
             return when (provider) {
-                "google", "apple", "email" -> "Signed in by $provider"
-                else -> "Signed in"
+                "google" -> R.string.signed_in_by_google
+                "apple" -> R.string.signed_in_by_apple
+                "email" -> R.string.signed_in_by_email
+                else -> R.string.signed_in
             }
         }
 

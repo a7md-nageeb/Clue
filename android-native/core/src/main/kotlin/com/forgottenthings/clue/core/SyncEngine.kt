@@ -56,6 +56,8 @@ class SyncEngine(
     companion object {
         const val PAGE_SIZE = 200
         val EDIT_DELAY: Duration = 350.milliseconds
+        /** For saves made while typing, so a note uploads about once per editing session. */
+        val TYPING_DELAY: Duration = 5.seconds
         val PULL_INTERVAL: Duration = 300.seconds
         internal val RETRY_DELAYS = listOf(2, 4, 8, 16, 32, 60)
     }
@@ -91,11 +93,11 @@ class SyncEngine(
         pullJob = null; editJob = null; retryJob = null
     }
 
-    /** Syncs shortly after the last of a burst of edits. */
-    fun scheduleSync() = launch {
+    /** Syncs [after] the last of a burst of edits. Each call restarts the wait. */
+    fun scheduleSync(after: Duration = EDIT_DELAY) = launch {
         editJob?.cancel()
         editJob = launch {
-            delay(EDIT_DELAY)
+            delay(after)
             syncPass()
         }
     }

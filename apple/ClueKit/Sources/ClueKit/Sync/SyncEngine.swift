@@ -27,6 +27,9 @@ public enum SyncEvent: Sendable, Equatable {
 public actor SyncEngine {
     public static let pageSize = 200
     public static let editDelay: Duration = .milliseconds(350)
+    /// For saves made while typing, so a note uploads about once per
+    /// editing session rather than after every pause.
+    public static let typingDelay: Duration = .seconds(5)
     public static let pullInterval: Duration = .seconds(300)
     static let retryDelays: [Int] = [2, 4, 8, 16, 32, 60]
 
@@ -84,11 +87,12 @@ public actor SyncEngine {
         retryTask = nil
     }
 
-    /// Syncs shortly after the last of a burst of edits.
-    public func scheduleSync() {
+    /// Syncs `delay` after the last of a burst of edits. Each call restarts
+    /// the wait.
+    public func scheduleSync(after delay: Duration = SyncEngine.editDelay) {
         editTask?.cancel()
         editTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.editDelay)
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             await self?.sync()
         }

@@ -9,11 +9,18 @@ struct ClueApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
     #endif
 
-    init() { Nunito.register() }
+    init() {
+        Nunito.register()
+        #if os(iOS)
+        // No pull-to-refresh spinner on Home: the logo winds back while
+        // pulling and breathes while it loads.
+        UIRefreshControl.appearance().tintColor = .clear
+        #endif
+    }
 
     var body: some Scene {
         #if os(macOS)
-        // One window, like MainFlutterWindow: 380 × 680, never narrower than
+        // One window: 380 × 680, never narrower than
         // 380 × 400. Closing it leaves Clue in the menu bar.
         Window("Clue", id: "main") {
             root
@@ -39,7 +46,10 @@ struct ClueApp: App {
             .environment(model)
             .environment(model.toasts)
             .preferredColorScheme(model.themeMode == 1 ? .light : model.themeMode == 2 ? .dark : nil)
-            .task { await model.launch() }
+            .task {
+                Sounds.preload()
+                await model.launch()
+            }
             .onOpenURL { url in
                 #if canImport(UIKit)
                 if ClueAuth.handleGoogleURL(url) { return }

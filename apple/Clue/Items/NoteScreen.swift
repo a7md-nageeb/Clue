@@ -1,4 +1,4 @@
-// New note (create_item_sheet.dart) and note detail (item_detail_sheet.dart).
+// New note and note detail.
 // They share one layout: header, icon and title row, then the text area.
 import ClueKit
 import SwiftUI
@@ -9,24 +9,28 @@ struct NoteScreen: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.popPage) private var popPage
 
     @State private var title: String
     @State private var content: String
+    /// The cursor in the text, so list formatting can move it.
+    @State private var contentSelection: TextSelection?
     @State private var icon: String?
     @State private var color: IconColor
-    /// The color already saved on the device. Colors save as soon as they're
-    /// picked, so a color change alone never needs Save.
-    @State private var savedColor: IconColor
     @State private var isPinned: Bool
     @State private var showTitle: Bool
     @State private var textSizeIndex: Int?
     @State private var showingIconPicker = false
     @State private var moreButtonFrame: CGRect = .zero
     @State private var showingTextSize = false
-    @State private var saving = false
+    /// Saves as you go; there's no Save button.
+    @State private var draft: NoteDraft
     @FocusState private var focus: Field?
+    /// A new note shows its full toolbar once saved, but not mid-typing:
+    /// nothing should move while the keyboard is up.
+    @State private var revealedDetail = false
 
     private enum Field { case title, content }
 
@@ -39,21 +43,41 @@ struct NoteScreen: View {
         let title = item?.title ?? initialTitle ?? ""
         _title = State(initialValue: title)
         _content = State(initialValue: item?.content ?? initialContent ?? "")
-        _icon = State(initialValue: item?.icon ?? initialIcon)
+        // A saved note without an icon is a "note": it shows that icon picked.
+        _icon = State(initialValue: item.map { $0.icon ?? "note" } ?? initialIcon)
         _color = State(initialValue: item?.color ?? initialColor)
-        _savedColor = State(initialValue: item?.color ?? initialColor)
         _isPinned = State(initialValue: item?.isPinned ?? false)
         _showTitle = State(initialValue: item != nil || !title.isEmpty)
+        _draft = State(initialValue: NoteDraft(item: item))
     }
 
     private var dark: Bool { scheme == .dark }
-    private var isDetail: Bool { item != nil }
+    /// A saved note: an existing one, or a new one once it has text and
+    /// typing stops. It gets text size, the more menu and Copy Text.
+    private var isDetail: Bool { item != nil || revealedDetail }
     private var sizeIndex: Int { textSizeIndex ?? model.noteTextSizeIndex }
+    /// Done shows while typing.
+    private var isEditing: Bool { focus != nil }
 
-    /// Detail only: Save appears once something is focused or changed.
-    private var isEditing: Bool {
-        guard let item else { return true }
-        return focus != nil || title != item.title || content != item.content || icon != item.icon || color != savedColor
+    /// What auto-save writes.
+    private var values: NoteDraft.Values {
+        NoteDraft.Values(
+            title: showTitle ? title.trimmingCharacters(in: .whitespacesAndNewlines) : "",
+            content: content.trimmingCharacters(in: .whitespacesAndNewlines),
+            // No icon picked: saved as the default note icon.
+            icon: icon ?? "note",
+            color: color
+        )
+    }
+
+    private func leave() {
+        dismiss.page(popPage)
+    }
+
+    /// Done: closes the keyboard and saves at once.
+    private func done() {
+        focus = nil
+        Task { await draft.flush(values, model: model) }
     }
 
 
@@ -70,8 +94,8 @@ struct NoteScreen: View {
             textArea.padding(.top, 12)
             // Below the card rather than inside it, so no rounded shape sits
             // in another, and as wide as the cards above it.
-            if isDetail {
-                copyButton
+            if isDetail || isEditing {
+                bottomRow
                     .padding(.top, 16)
             }
         }
@@ -94,16 +118,37 @@ struct NoteScreen: View {
             TextSizeSheet(index: Binding(get: { sizeIndex }, set: { textSizeIndex = $0 }))
         }
         .onAppear {
-            if !isDetail {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focus = .content }
+            // Focus as the page opens, so the keyboard rises with the zoom in
+            // one motion instead of after it.
+            if item == nil { focus = .content }
+        }
+        .onChange(of: draft.saved != nil && !isEditing) { _, ready in
+            if ready, !revealedDetail {
+                withAnimation(.easeOut(duration: 0.2)) { revealedDetail = true }
             }
         }
+        .onChange(of: values) { _, new in draft.changed(new, model: model) }
+        // A new clue with text: home holds its card back and rises it in
+        // once this page is gone, however it's left (back button or swipe).
+        .onChange(of: values.content.isEmpty, initial: true) { _, empty in
+            if item == nil { model.newNoteId = empty ? nil : draft.id }
+        }
+        .onDisappear { draft.leave(values, model: model) }
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            Task { await draft.flush(values, model: model) }
+        }
+        #else
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { Task { await draft.flush(values, model: model) } }
+        }
+        #endif
     }
 
     // MARK: Header
 
     #if os(iOS)
-    /// Save, text size and more, as system bar buttons beside the back button.
+    /// Text size and more, as system bar buttons beside the back button.
     @ToolbarContentBuilder
     private var toolbarItems: some ToolbarContent {
         let ink = dark ? Color.white : Palette.charcoal900
@@ -130,46 +175,25 @@ struct NoteScreen: View {
                 .accessibilityLabel("More")
             }
         }
-        if isEditing {
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { Task { await save() } } label: {
-                    Text("Save").font(.nunito(16, 700))
-                }
-                .buttonStyle(.glassProminent)
-                .tint(Palette.primaryOcean)
-            }
-        }
     }
     #endif
 
     private var header: some View {
         HStack(spacing: 0) {
-            SecondaryButton(action: { dismiss.page(popPage) }) {
+            SecondaryButton(action: leave) {
                 ClueIcon.line("arrow-left").icon(24, dark ? .white : Palette.charcoal900)
+                    .flipsForRightToLeftLayoutDirection(true)
             }
             .frame(width: 48, height: 48)
             Spacer()
-            HStack(spacing: 12) {
-                if isEditing { saveButton }
-                if isDetail {
+            if isDetail {
+                HStack(spacing: 12) {
                     textSizeButton
                     moreButton
                 }
             }
         }
         .frame(height: 48)
-        .animation(.easeOut(duration: 0.18), value: isEditing)
-    }
-
-    private var saveButton: some View {
-        PrimaryButton(action: { Task { await save() } }) {
-            HStack(spacing: 6) {
-                ClueIcon.line("check").icon(24, Palette.ocean50)
-                Text("Save").font(.nunito(16, 700)).foregroundStyle(Palette.charcoal50)
-            }
-        }
-        .frame(width: 96, height: 48)
     }
 
     private var textSizeButton: some View {
@@ -196,40 +220,56 @@ struct NoteScreen: View {
         .accessibilityLabel("More")
     }
 
+    /// Saves first, so Share, Archive and Delete's Undo all see what's typed.
     private func openMenu() {
-        guard let current = menuItem else { return }
         focus = nil
-        model.menuRequest = MoreMenuRequest(
-            item: current,
-            source: moreButtonFrame,
-            sourceRadius: 24,
-            alignTrailing: true,
-            titleOverride: title,
-            contentOverride: content,
-            onPinnedChanged: { isPinned = $0 },
-            onColorChanged: { color = $0; savedColor = $0 }
-        )
+        Task {
+            await draft.flush(values, model: model)
+            guard let current = menuItem else { return }
+            model.menuRequest = MoreMenuRequest(
+                item: current,
+                source: moreButtonSource,
+                sourceRadius: 24,
+                alignTrailing: true,
+                onPinnedChanged: { isPinned = $0; draft.noteSaved(pinned: $0) },
+                onColorChanged: { color = $0; draft.noteSaved(color: $0) }
+            )
+        }
     }
 
-    /// The note as shown, with its unsaved pin and color.
+    /// What stays sharp over the menu's blur. On iPhone ⋯ is a bar button and
+    /// we only measure its icon, so this grows to the whole 44 pt glass
+    /// circle; otherwise just the middle stays sharp and the button looks
+    /// stuck mid-press.
+    private var moreButtonSource: CGRect {
+        #if os(iOS)
+        let side: CGFloat = 44
+        guard moreButtonFrame.width < side else { return moreButtonFrame }
+        return CGRect(x: moreButtonFrame.midX - side / 2, y: moreButtonFrame.midY - side / 2, width: side, height: side)
+        #else
+        return moreButtonFrame
+        #endif
+    }
+
+    /// The note as saved, with the pin and color shown.
     private var menuItem: Item? {
-        guard var current = item else { return nil }
+        guard var current = draft.saved else { return nil }
         current.isPinned = isPinned
         current.color = color
         return current
     }
 
     /// Shows `new` at once and, for a saved clue, saves it straight away like
-    /// the long-press menu does. A new clue keeps it until it's saved.
+    /// the long-press menu does. A new clue keeps it until it has text.
     private func applyColor(_ new: IconColor) {
         color = new
-        guard var current = item, new != savedColor else { return }
-        let previous = savedColor
+        guard var current = draft.saved, new != current.color else { return }
+        let previous = current.color
+        draft.noteSaved(color: new)
         current.color = previous
-        savedColor = new
         Task {
             if !(await model.setIconColor(current, new)) {
-                savedColor = previous
+                draft.noteSaved(color: previous)
                 color = previous
             }
         }
@@ -250,13 +290,13 @@ struct NoteScreen: View {
                 HStack(spacing: 16) {
                     chip(
                         icon: icon.map { ClueIcon.item($0) } ?? ClueIcon.line("star"),
-                        label: icon.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? "Add Icon",
+                        label: icon.map { Text(verbatim: $0.prefix(1).uppercased() + $0.dropFirst()) } ?? Text("Add Icon"),
                         filled: icon != nil,
                         action: openIconPicker
                     )
                     chip(
                         icon: nil,
-                        label: title.isEmpty ? "Add Title" : title,
+                        label: title.isEmpty ? Text("Add Title") : Text(verbatim: title),
                         filled: !title.isEmpty,
                         action: {
                             showTitle = true
@@ -270,7 +310,7 @@ struct NoteScreen: View {
         .animation(.timingCurve(0.33, 1, 0.68, 1, duration: 0.24), value: showTitle)
     }
 
-    private func chip(icon: Image?, label: String, filled: Bool, action: @escaping () -> Void) -> some View {
+    private func chip(icon: Image?, label: Text, filled: Bool, action: @escaping () -> Void) -> some View {
         // A picked icon shows in the text color, so it stays visible in dark mode.
         // The icon itself takes the note's color.
         let textColor = filled ? (scheme == .dark ? Color.white : Palette.ocean900) : Palette.primaryOcean
@@ -278,7 +318,7 @@ struct NoteScreen: View {
         return HStack(spacing: 8) {
             // The placeholder star is part of the button, so it's blue like its label.
             if let icon { icon.icon(24, filled ? Palette.iconColor(color, dark: dark) : Palette.primaryOcean) }
-            Text(label).font(.nunito(16, 700)).foregroundStyle(textColor).lineLimit(1)
+            label.font(.nunito(16, 700)).foregroundStyle(textColor).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 48)
@@ -294,7 +334,7 @@ struct NoteScreen: View {
             // No icon yet: the blue placeholder star; the note's color only once one is picked.
             .icon(24, icon == nil ? Palette.primaryOcean : Palette.iconColor(color, dark: dark))
             .frame(width: 48, height: 48)
-            .glassRect(12, interactive: true)
+            .fieldSurface(12)
             .contentShape(shape)
             .onTapGesture(perform: openIconPicker)
     }
@@ -308,9 +348,10 @@ struct NoteScreen: View {
             .foregroundStyle(dark ? .white : Palette.ocean900)
             .capitalization(.sentences)
             .focused($focus, equals: .title)
+            .textDirection(of: title)
             .padding(.horizontal, 12)
             .frame(height: 48)
-            .glassRect(12)
+            .fieldSurface(12)
     }
 
     private func openIconPicker() {
@@ -326,13 +367,16 @@ struct NoteScreen: View {
         let shape = RoundedRectangle(cornerRadius: 16)
         let active = focus == .content
         return VStack(alignment: .leading, spacing: 12) {
-            TextEditor(text: $content)
+            TextEditor(text: $content, selection: $contentSelection)
+                .onChange(of: content) { old, new in formatList(old, new) }
                 .font(.nunito(size, 500))
                 .tracking(-0.25)
                 .lineSpacing(lineGap)
                 .foregroundStyle(dark ? .white : Palette.ocean900)
                 .scrollContentBackground(.hidden)
                 .focused($focus, equals: .content)
+                .textDirection(of: content)
+                .background(ListIndenter(text: content, size: size))
                 // UITextView's own insets: 5 pt sides, 8 pt top.
                 .padding(.horizontal, -5)
                 .padding(.top, -8)
@@ -348,7 +392,7 @@ struct NoteScreen: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glassRect(16)
+        .fieldSurface(16)
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(Palette.primaryOcean.opacity(active ? 0.35 : 0), lineWidth: 1)
@@ -357,8 +401,22 @@ struct NoteScreen: View {
         .animation(.easeOut(duration: 0.18), value: active)
     }
 
+    /// Carries on or ends a list as it's typed (see ListFormatting).
+    private func formatList(_ old: String, _ new: String) {
+        var cursor: Int?
+        if case .selection(let range)? = contentSelection?.indices, range.isEmpty,
+           range.lowerBound <= new.endIndex {
+            cursor = new.distance(from: new.startIndex, to: range.lowerBound)
+        }
+        guard let edit = ListFormatting.apply(old: old, new: new, cursor: cursor) else { return }
+        content = edit.text
+        contentSelection = TextSelection(insertionPoint: edit.text.index(edit.text.startIndex, offsetBy: edit.cursor))
+    }
+
+    /// Under the text: the wide Copy Text, or while typing a small Copy
+    /// Text (once the note is saved) with Done across from it.
     @ViewBuilder
-    private var copyButton: some View {
+    private var bottomRow: some View {
         if !isEditing {
             PrimaryButton(action: copyText) {
                 HStack(spacing: 8) {
@@ -369,51 +427,40 @@ struct NoteScreen: View {
             }
             .frame(height: 56)
         } else {
-            SecondaryButton(action: copyText) {
-                HStack(spacing: 8) {
-                    ClueIcon.line("copy").icon(20, dark ? .white : Palette.ocean900)
-                    Text("Copy Text").font(.nunito(14, 700)).foregroundStyle(dark ? .white : Palette.ocean900)
+            HStack(spacing: 12) {
+                if isDetail {
+                    smallButton(icon: "copy", label: "Copy Text", action: copyText)
                 }
-                .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 16))
+                Spacer(minLength: 0)
+                smallButton(icon: nil, label: "Done", action: done)
             }
-            .fixedSize()
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Copy Text and Done while typing: secondary, the same height.
+    private func smallButton(icon: String?, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        SecondaryButton(action: action) {
+            HStack(spacing: 8) {
+                if let icon { ClueIcon.line(icon).icon(20, dark ? .white : Palette.ocean900) }
+                Text(label).font(.nunito(14, 700)).foregroundStyle(dark ? .white : Palette.ocean900)
+                    // As tall as the icon, so both buttons match.
+                    .frame(minHeight: 20)
+            }
+            .padding(EdgeInsets(top: 8, leading: icon == nil ? 16 : 12, bottom: 8, trailing: 16))
+        }
+        .fixedSize()
     }
 
     private func copyText() {
         guard !content.isEmpty else { return }
         Clipboard.copy(content)
-        Haptics.copySuccess()
-        model.toasts.show("Copied to clipboard!")
-    }
-
-    // MARK: Save
-
-    private func save() async {
-        guard !saving else { return }
-        let body = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { return }
-        saving = true
-        defer { saving = false }
-        let heading = showTitle ? title.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        let saved = if let item {
-            await model.updateNote(item, title: heading, content: body, icon: icon, color: color)
-        } else {
-            await model.createNote(title: heading, content: body, icon: icon, color: color)
-        }
-        if saved {
-            dismiss.page(popPage)
-            model.toasts.show("Saved!")
-        } else {
-            model.toasts.show(
-                "Couldn’t save on this device. Your draft is still here. Check available storage and try again.",
-                isSuccess: false)
-        }
+        Haptics.copy()
+        Sounds.play(.copy)
+        model.toasts.show(String(localized: "Copied to clipboard!"))
     }
 }
 
-// MARK: Icon picker (IconPickerSheet in edit_item_screen.dart)
+// MARK: Icon picker
 
 /// A labelled run of icons in the picker's grid.
 struct IconSection: Identifiable {
@@ -456,6 +503,11 @@ struct IconPickerSheet: View {
             + Self.groups.map(\.name)
     }
 
+    /// A tab's shown name; the tab ids stay English.
+    private static func tabTitle(_ tab: String) -> String {
+        tab == suggestedTab ? String(localized: "Suggested") : IconCatalog.localizedCategoryName(tab)
+    }
+
     private var activeTab: String {
         if let selectedTab, tabs.contains(selectedTab) { return selectedTab }
         return tabs[0]
@@ -476,11 +528,8 @@ struct IconPickerSheet: View {
                     .font(.nunito(24, 700))
                     .foregroundStyle(dark ? .white : Palette.charcoal900)
                 Spacer()
-                SecondaryButton(action: { dismiss() }) {
-                    ClueIcon.line("x").icon(24, dark ? .white : Palette.ocean900)
-                }
-                .frame(width: 48, height: 48)
             }
+            .frame(height: 48)
             .padding(.horizontal, 20)
             .padding(.top, 16 + 5 + 16)
 
@@ -572,7 +621,7 @@ struct IconPickerSheet: View {
                 HStack(spacing: 8) {
                     ForEach(tabs, id: \.self) { tab in
                         let active = tab == activeTab
-                        Text(tab)
+                        Text(Self.tabTitle(tab))
                             .font(.nunito(16, 700))
                             .foregroundStyle(active ? .white : (dark ? .white(0.7) : Palette.charcoal900))
                             .padding(.horizontal, 12)
@@ -584,7 +633,7 @@ struct IconPickerSheet: View {
                 }
                 .padding(.horizontal, 20)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             // The chips' glass (and its press stretch) draws past the 32 pt row.
             .scrollClipDisabled()
             .frame(height: 32)
@@ -607,8 +656,9 @@ struct IconPickerSheet: View {
         let top = Array(suggested.prefix(6))
         let shown = Set(top)
         let rest = recent.filter { !shown.contains($0) }
-        return (top.isEmpty ? [] : [IconSection(title: "Suggestions", icons: top)])
-            + (rest.isEmpty ? [] : [IconSection(title: "Recently used", icons: rest)])
+        // The tab already says Suggested, so the first run has no label.
+        return (top.isEmpty ? [] : [IconSection(title: nil, icons: top)])
+            + (rest.isEmpty ? [] : [IconSection(title: String(localized: "Recently used"), icons: rest)])
     }
 
     /// Icons in sections, each with an optional label across the grid.
@@ -694,7 +744,7 @@ struct IconPickerSheet: View {
     }
 }
 
-// MARK: Text size (note_text_size_sheet.dart)
+// MARK: Text size
 
 struct TextSizeSheet: View {
     @Binding var index: Int
@@ -761,7 +811,10 @@ private struct DiscreteSizeSlider: View {
     private let height: CGFloat = 52
     private let tickGap: CGFloat = 6
     private let steps = 5
-    private static let labels = ["Smallest", "Smaller", "Default", "Larger", "Largest"]
+    private static var labels: [String] {
+        [String(localized: "Smallest"), String(localized: "Smaller"), String(localized: "Default"),
+         String(localized: "Larger"), String(localized: "Largest")]
+    }
 
     var body: some View {
         GeometryReader { geo in

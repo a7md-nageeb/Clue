@@ -2,11 +2,14 @@ package com.forgottenthings.forgotten_things
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.geometry.Rect
 
-/** The screens, in the order the Flutter app pushes them. */
+/** The screens, in the order the app pushes them. */
 sealed interface Route {
     data object Home : Route
     data object Archive : Route
+    data object Menu : Route
     data object Settings : Route
     data object Backup : Route
     data object DeveloperTools : Route
@@ -19,7 +22,7 @@ sealed interface Route {
     ) : Route
 }
 
-/** A plain back stack, like Flutter's Navigator. */
+/** A plain back stack. */
 @Stable
 class Navigator {
     val stack = mutableStateListOf<Route>(Route.Home)
@@ -29,7 +32,22 @@ class Navigator {
     var wentBack = false
         private set
 
-    fun push(route: Route) { wentBack = false; stack.add(route) }
-    fun pop() { if (canPop) { wentBack = true; stack.removeAt(stack.lastIndex) } }
+    /**
+     * Where a page opened with [push]'s `from` grows out of. Going back
+     * forgets it, so the page slides out like any other instead of
+     * shrinking back into the button.
+     */
+    val origins = mutableStateMapOf<Route, Rect>()
+
+    fun push(route: Route, from: Rect? = null) {
+        wentBack = false
+        if (from != null) origins[route] = from else origins.remove(route)
+        stack.add(route)
+    }
+    fun pop() {
+        if (!canPop) return
+        wentBack = true
+        origins.remove(stack.removeAt(stack.lastIndex))
+    }
     fun popToHome() { while (canPop) pop() }
 }

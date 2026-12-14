@@ -1,6 +1,8 @@
-// IconPickerSheet in lib/features/items/views/edit_item_screen.dart.
+// The icon picker sheet.
 package com.forgottenthings.forgotten_things.items
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.res.stringResource
 import com.forgottenthings.forgotten_things.ui.cardSurface
 import com.forgottenthings.forgotten_things.ui.secondarySurface
 import com.forgottenthings.forgotten_things.ui.iconColor
@@ -92,6 +94,25 @@ import kotlinx.coroutines.launch
 /** Suggestions and recently used icons together. */
 private const val SUGGESTED = "Suggested"
 
+/** The group names from icon-tags.json, shown in the app's language. Unknown names stay as they are. */
+private val groupNames = mapOf(
+    SUGGESTED to R.string.icon_group_suggested,
+    "Passwords & codes" to R.string.icon_group_passwords,
+    "Money & cards" to R.string.icon_group_money,
+    "Travel" to R.string.icon_group_travel,
+    "Home & places" to R.string.icon_group_home,
+    "Health" to R.string.icon_group_health,
+    "Shopping" to R.string.icon_group_shopping,
+    "Work & study" to R.string.icon_group_work,
+    "Devices" to R.string.icon_group_devices,
+    "Food" to R.string.icon_group_food,
+    "Nature" to R.string.icon_group_nature,
+    "People" to R.string.icon_group_people,
+    "Symbols" to R.string.icon_group_symbols,
+    "Arrows & shapes" to R.string.icon_group_arrows,
+    "Brands" to R.string.icon_group_brands,
+)
+
 /** A labelled run of icons in the picker's grid; no title for a plain grid. */
 private class IconSection(val title: String?, val icons: List<String>)
 val IconPickerScrim = Color(0x1F1A1A1A)
@@ -124,12 +145,14 @@ fun IconPicker(
     val suggestedIcons = remember(suggested) { suggested.filter { it in IconCatalog.allSet } }
     // Suggested opens first when it has any: up to six icons matching the
     // note's words on top, then recently used.
-    val suggestedSections = remember(recentIcons, suggestedIcons) {
+    val recentlyUsed = stringResource(R.string.icon_recently_used)
+    val suggestedSections = remember(recentIcons, suggestedIcons, recentlyUsed) {
         val top = suggestedIcons.take(6)
         val rest = recentIcons.filter { it !in top }
         listOfNotNull(
-            top.takeIf { it.isNotEmpty() }?.let { IconSection("Suggestions", it) },
-            rest.takeIf { it.isNotEmpty() }?.let { IconSection("Recently used", it) },
+            // The tab already says Suggested, so the first run has no label.
+            top.takeIf { it.isNotEmpty() }?.let { IconSection(null, it) },
+            rest.takeIf { it.isNotEmpty() }?.let { IconSection(recentlyUsed, it) },
         )
     }
     val tabs = remember(suggestedSections) {
@@ -166,10 +189,7 @@ fun IconPicker(
         )
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("Select icon", Modifier.weight(1f), style = nunito(24f, 700, if (dark) Color.White else Palette.charcoal900))
-            SecondaryButton(onClose, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                Icon(R.drawable.ic_line_x, 24.dp, if (dark) Color.White else Palette.ocean900)
-            }
+            BasicText(stringResource(R.string.icon_picker_title), Modifier.weight(1f).height(48.dp).wrapContentHeight(), style = nunito(24f, 700, if (dark) Color.White else Palette.charcoal900))
         }
         Spacer(Modifier.height(16.dp))
         // Color first, then the icon search.
@@ -184,7 +204,7 @@ fun IconPicker(
             Icon(R.drawable.ic_line_magnifying_glass, 24.dp, if (dark) Palette.white60 else Palette.ocean900)
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) BasicText("Search 700+ icons...", style = nunito(16f, 500, if (dark) Palette.white38 else Color(0x590F2343)))
+                if (query.isEmpty()) BasicText(stringResource(R.string.icon_search_hint), style = nunito(16f, 500, if (dark) Palette.white38 else Color(0x590F2343)))
                 BasicTextField(
                     query, { query = it },
                     Modifier.fillMaxWidth(),
@@ -214,7 +234,7 @@ fun IconPicker(
             HorizontalPager(pager, Modifier.weight(1f)) { page -> IconGrid(pages[page], tint, bottom, pick) }
         } else if (results.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                BasicText("No icons match your search", style = nunito(16f, 500, if (dark) Palette.white60 else Palette.charcoal400))
+                BasicText(stringResource(R.string.icon_no_results), style = nunito(16f, 500, if (dark) Palette.white60 else Palette.charcoal400))
             }
         } else {
             Box(Modifier.weight(1f)) { IconGrid(listOf(IconSection(null, results)), tint, bottom, pick) }
@@ -236,7 +256,7 @@ private fun TabChip(label: String, active: Boolean, onTap: () -> Unit) {
             .tap(onTap = onTap)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = nunito(16f, 700, text)) }
+    ) { BasicText(groupNames[label]?.let { stringResource(it) } ?: label, style = nunito(16f, 700, text)) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

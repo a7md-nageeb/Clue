@@ -1,4 +1,4 @@
-// Design tokens copied from the Flutter app: lib/core/theme/app_theme.dart.
+// Design tokens: colors, fonts and text metrics.
 package com.forgottenthings.forgotten_things.ui
 
 import androidx.compose.runtime.Composable
@@ -58,7 +58,7 @@ object Palette {
 
     fun background(dark: Boolean) = if (dark) darkBackground else lightBackground
 
-    // Flutter's Colors.white70 and friends.
+    // White at fixed opacities.
     val white70 = Color.White.copy(alpha = 0.70f)
     val white60 = Color.White.copy(alpha = 0.60f)
     val white38 = Color.White.copy(alpha = 0.38f)
@@ -73,7 +73,27 @@ val Nunito = FontFamily(
     Font(R.font.nunito_bold, FontWeight.Bold),
 )
 
-/** Nunito at a Flutter `FontWeight`: 400, 500 or 700 are bundled. */
+/** Rubik, one variable font: each weight is a point on its "wght" axis. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun rubik(weight: FontWeight) = Font(
+    R.font.rubik_variable, weight,
+    variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+        androidx.compose.ui.text.font.FontVariation.weight(weight.weight),
+    ),
+)
+
+/** Rubik for the Arabic app: it has Arabic letters, which Nunito lacks. */
+val Rubik = FontFamily(rubik(FontWeight.Normal), rubik(FontWeight.Medium), rubik(FontWeight.Bold))
+
+/** The language the app is showing; set by MainActivity from its resources. */
+object AppLanguage {
+    var isArabic = false
+}
+
+/**
+ * Nunito at a numeric weight: 400, 500 or 700 are bundled. The Arabic
+ * app uses Rubik at the same weight instead, so its letters match.
+ */
 fun nunito(
     size: Float,
     weight: Int = 400,
@@ -81,7 +101,7 @@ fun nunito(
     height: Float? = null,
     letterSpacing: TextUnit = TextUnit.Unspecified,
 ) = TextStyle(
-    fontFamily = Nunito,
+    fontFamily = if (AppLanguage.isArabic) Rubik else Nunito,
     fontSize = size.sp,
     fontWeight = when {
         weight < 500 -> FontWeight.Normal

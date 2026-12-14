@@ -11,7 +11,7 @@ import kotlinx.serialization.json.long
 import java.io.File
 import kotlin.test.assertEquals
 
-/** docs/native-migration/fixtures, the cases Flutter and Swift are tested against too. */
+/** docs/native-migration/fixtures, the cases every Clue client must pass. */
 object Fixtures {
     val directory = File(System.getProperty("clue.fixtures") ?: "../../docs/native-migration/fixtures")
 

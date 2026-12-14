@@ -42,7 +42,6 @@ struct WidgetSnapshot: Codable {
 enum WidgetDataStore {
   static let appGroupId = "group.com.forgottenthings.forgottenThings"
   static let filterKey = "widget_filter_icon"
-  static let pendingCopyKey = "widget_pending_copy"
   private static let privacyKey = "widget_notes_private"
 
   /// The app sets this to false only while notes may be shown: someone is
@@ -58,11 +57,6 @@ enum WidgetDataStore {
     if enabled, let snapshot = dataDirectory?.appendingPathComponent("snapshot.json") {
       try? FileManager.default.removeItem(at: snapshot)
     }
-  }
-
-  static func clearLegacyPendingCopy() {
-    defaults.removeObject(forKey: pendingCopyKey)
-    defaults.synchronize()
   }
 
   static var dataDirectory: URL? {
@@ -157,19 +151,11 @@ enum WidgetDataStore {
     UIImage(named: "line/copy")
   }
 
-  private static let aliases: [String: [String]] = [
-    "hotel": ["hotel", "bed"],
-    "parking": ["parking", "car"],
-    "wifi": ["wifi", "radio-waves"],
-    "lock": ["lock", "lock-locked"],
-    "seat": ["seat", "ticket"],
-    "code": ["code", "qr-code"],
-    "note": ["note", "sticky-note"],
-  ]
-
-  /// A note icon with the app's aliases and its fallback to "note".
+  /// A note icon, with its fallback to "note". The app writes current icon
+  /// names into the snapshot; names saved earlier go through
+  /// `WidgetSnapshot.current` first.
   static func iconImage(named icon: String) -> UIImage? {
-    for name in (aliases[icon] ?? [icon]) + ["note"] {
+    for name in [icon, "note"] {
       if let image = UIImage(named: "item/\(name)") { return image }
     }
     return nil

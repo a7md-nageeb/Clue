@@ -1,5 +1,4 @@
-// Runs docs/native-migration/fixtures, the same cases the Flutter app is
-// tested against in test/sync_fixtures_test.dart.
+// Runs docs/native-migration/fixtures, the cases every Clue client must pass.
 import Foundation
 import GRDB
 import Testing

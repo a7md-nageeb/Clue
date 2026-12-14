@@ -1,5 +1,5 @@
-// Feeds the home-screen widgets: writes the snapshot.json they read, as
-// lib/core/widgets/widget_snapshot.dart did, then asks them to redraw.
+// Feeds the home-screen widgets: writes the snapshot.json they read,
+// then asks them to redraw.
 package com.forgottenthings.forgotten_things
 
 import android.content.Context

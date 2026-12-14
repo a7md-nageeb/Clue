@@ -30,13 +30,19 @@ import androidx.core.content.edit
 import kotlin.math.PI
 
 object MenuMotion {
-    const val DEFAULT_SCALE = 0.85f
-    const val DEFAULT_BLUR = 8f
-    const val DEFAULT_DURATION = 0.3f
-    const val DEFAULT_BOUNCE = 0.15f
-    const val DEFAULT_LONG_PRESS = 0.3f
-    const val DEFAULT_PAGE_BLUR = 4f
-    const val DEFAULT_PAGE_DIM = 0.05f
+    const val DEFAULT_SCALE = 0.66f
+    const val DEFAULT_BLUR = 14f
+    const val DEFAULT_DURATION = 0.4f
+    const val DEFAULT_BOUNCE = 0.2f
+    const val DEFAULT_LONG_PRESS = 0.24f
+    const val DEFAULT_PAGE_BLUR = 5f
+    const val DEFAULT_PAGE_DIM = 0.06f
+    const val DEFAULT_JIGGLE_ANGLE = 1.6f
+    const val DEFAULT_JIGGLE_ROCK = 0.14f
+    const val DEFAULT_JIGGLE_BOB = 0.6f
+    const val DEFAULT_JIGGLE_BOUNCE = 0.18f
+    const val DEFAULT_JIGGLE_VARIANCE = 0.025f
+    const val DEFAULT_JIGGLE_HOLD = 0.15f
 
     private var prefs: SharedPreferences? = null
 
@@ -54,6 +60,51 @@ object MenuMotion {
     var pageBlur by mutableFloatStateOf(DEFAULT_PAGE_BLUR)
     /** How dark the page behind an open menu gets, 0 to 0.4 (black's opacity). */
     var pageDim by mutableFloatStateOf(DEFAULT_PAGE_DIM)
+    /** The tabs' jiggle while arranging: how far each tab rocks either way, in degrees. */
+    var jiggleAngle by mutableFloatStateOf(DEFAULT_JIGGLE_ANGLE)
+        private set
+    /** Seconds for one rock from one side to the other. */
+    var jiggleRock by mutableFloatStateOf(DEFAULT_JIGGLE_ROCK)
+        private set
+    /** How far each tab bobs up and down, in dp. */
+    var jiggleBob by mutableFloatStateOf(DEFAULT_JIGGLE_BOB)
+        private set
+    /** Seconds for one bob from top to bottom. */
+    var jiggleBounce by mutableFloatStateOf(DEFAULT_JIGGLE_BOUNCE)
+        private set
+    /** How much each tab's timing differs from the others, ± seconds. */
+    var jiggleVariance by mutableFloatStateOf(DEFAULT_JIGGLE_VARIANCE)
+        private set
+    /** While arranging, how long a tab is held before it can be dragged; a quicker swipe scrolls. Seconds. */
+    var jiggleHold by mutableFloatStateOf(DEFAULT_JIGGLE_HOLD)
+        private set
+
+    fun updateJiggle(
+        angle: Float = jiggleAngle,
+        rock: Float = jiggleRock,
+        bob: Float = jiggleBob,
+        bounce: Float = jiggleBounce,
+        variance: Float = jiggleVariance,
+        hold: Float = jiggleHold,
+    ) {
+        jiggleAngle = angle
+        jiggleRock = rock
+        jiggleBob = bob
+        jiggleBounce = bounce
+        jiggleVariance = variance
+        jiggleHold = hold
+        prefs?.edit {
+            putFloat("menu.jiggleAngle", angle)
+            putFloat("menu.jiggleRock", rock)
+            putFloat("menu.jiggleBob", bob)
+            putFloat("menu.jiggleBounce", bounce)
+            putFloat("menu.jiggleVariance", variance)
+            putFloat("menu.jiggleHold", hold)
+        }
+    }
+
+    fun resetJiggle() = updateJiggle(DEFAULT_JIGGLE_ANGLE, DEFAULT_JIGGLE_ROCK, DEFAULT_JIGGLE_BOB, DEFAULT_JIGGLE_BOUNCE, DEFAULT_JIGGLE_VARIANCE, DEFAULT_JIGGLE_HOLD)
+
     /** Swiping down on a filter chip opens its color filter, like a long press. */
     var swipeForColorFilter by androidx.compose.runtime.mutableStateOf(true)
         private set
@@ -74,6 +125,12 @@ object MenuMotion {
         pageBlur = p.getFloat("menu.backdropBlur", DEFAULT_PAGE_BLUR)
         pageDim = p.getFloat("menu.pageDim", DEFAULT_PAGE_DIM)
         swipeForColorFilter = p.getBoolean("menu.swipeForColorFilter", true)
+        jiggleAngle = p.getFloat("menu.jiggleAngle", DEFAULT_JIGGLE_ANGLE)
+        jiggleRock = p.getFloat("menu.jiggleRock", DEFAULT_JIGGLE_ROCK)
+        jiggleBob = p.getFloat("menu.jiggleBob", DEFAULT_JIGGLE_BOB)
+        jiggleBounce = p.getFloat("menu.jiggleBounce", DEFAULT_JIGGLE_BOUNCE)
+        jiggleVariance = p.getFloat("menu.jiggleVariance", DEFAULT_JIGGLE_VARIANCE)
+        jiggleHold = p.getFloat("menu.jiggleHold", DEFAULT_JIGGLE_HOLD)
     }
 
     fun update(

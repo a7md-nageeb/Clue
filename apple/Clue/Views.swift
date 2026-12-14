@@ -1,5 +1,5 @@
 // The root: launch splash, app lock and the switch between sign-in and
-// home, matching lib/main.dart and lib/core/widgets/brand_splash.dart.
+// home.
 import ClueKit
 import LocalAuthentication
 import SwiftUI
@@ -26,28 +26,84 @@ struct RootView: View {
             }
         }
         .modifier(AppLockGate())
+        // Settles from 103% as the splash lifts, so it feels like moving into
+        // the app. Larger, not smaller, so the screen edges never show
+        // through. A transform only: nothing lays out again.
+        .scaleEffect(1 + 0.03 * (1 - SplashState.shared.exit))
         .overlay { BrandSplash() }
     }
 }
 
-/// The ocean splash with the logo, held 900 ms and faded over 420 ms.
+/// Whether the launch splash has started to lift. The splash plays the logo's
+/// intro, so the intro screen behind it starts with the logo finished.
+@MainActor @Observable
+final class SplashState {
+    static let shared = SplashState()
+    var lifted = false
+    /// iOS restored the window and the splash didn't play: its screenshot
+    /// of the list was just on screen, so the list shows without a stagger.
+    var skipped = false
+    /// How far the splash's exit has gone, 0 to 1; 1 when there's no splash.
+    var exit = 1.0
+}
+
+/// The ocean splash: the logo plays its intro, holds a beat, then zooms
+/// through: the logo grows, blurs and fades, and 60 ms later the blue fades
+/// while the app behind settles from 103%. About 480 ms in all. Only the small
+/// logo is blurred (blurring the solid blue would show nothing), so it stays
+/// cheap. With Reduce Motion it's the plain 420 ms fade.
+///
+/// Not when iOS restores the window: after stopping Clue in the background
+/// (for memory, or a relaunch from Xcode), iOS shows its last screenshot of
+/// the app while it starts again, and a splash on top of that would flash
+/// home → splash → home. Scene storage comes back in exactly that case and is
+/// cleared when the app is swiped away, so it remembers that the splash played.
 struct BrandSplash: View {
+    @SceneStorage("brandSplashPlayed") private var played = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visible = true
     @State private var opacity = 1.0
+    @State private var logoOut = false
 
     var body: some View {
-        if visible {
-            ZStack {
-                Palette.primaryOcean
-                Image("clue_logo").resizable().scaledToFit().frame(height: 72).padding(.horizontal, 48)
+        ZStack {
+            if visible && !played {
+                ZStack {
+                    Palette.primaryOcean
+                    AnimatedClueLogo(height: 72).padding(.horizontal, 48)
+                        .scaleEffect(logoOut ? 1.14 : 1)
+                        .blur(radius: logoOut ? 10 : 0)
+                        .opacity(logoOut ? 0 : 1)
+                }
+                .ignoresSafeArea()
+                .opacity(opacity)
+                .allowsHitTesting(false)
+                .task {
+                    let splash = SplashState.shared
+                    if !reduceMotion { splash.exit = 0 }
+                    try? await Task.sleep(for: AnimatedClueLogo.duration + .milliseconds(300))
+                    splash.lifted = true
+                    let done = {
+                        visible = false
+                        played = true
+                    }
+                    if reduceMotion {
+                        withAnimation(.easeInOut(duration: 0.42)) { opacity = 0 } completion: { done() }
+                        return
+                    }
+                    withAnimation(.easeIn(duration: 0.38)) { logoOut = true }
+                    withAnimation(.easeInOut(duration: 0.42).delay(0.06)) {
+                        opacity = 0
+                        splash.exit = 1
+                    } completion: { done() }
+                }
             }
-            .ignoresSafeArea()
-            .opacity(opacity)
-            .allowsHitTesting(false)
-            .task {
-                try? await Task.sleep(for: .milliseconds(900))
-                withAnimation(.easeInOut(duration: 0.42)) { opacity = 0 } completion: { visible = false }
-            }
+        }
+        // A restored window skips the splash; let the intro screen go on.
+        .onAppear {
+            guard played else { return }
+            SplashState.shared.skipped = true
+            SplashState.shared.lifted = true
         }
     }
 }
@@ -100,7 +156,7 @@ struct AppLockGate: ViewModifier {
             }
         }
         #if os(macOS)
-        // Like main.dart on desktop: lock as soon as Clue loses focus, and
+        // On the Mac: lock as soon as Clue loses focus, and
         // unlock from the button rather than prompting on every return.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
             appActive = false
@@ -175,7 +231,8 @@ struct AppLockGate: ViewModifier {
         prompting = true
         let started = generation
         let context = LAContext()
-        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Please authenticate to access your micro-reminders.") { success, _ in
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: String(localized: "Please authenticate to access your micro-reminders.")) { success, error in
+            let cancelled = [LAError.userCancel, .systemCancel, .appCancel].contains((error as? LAError)?.code)
             Task { @MainActor in
                 authenticating = false
                 let ok = success && started == generation
@@ -184,6 +241,7 @@ struct AppLockGate: ViewModifier {
                 #else
                 if scenePhase == .active { prompting = false }
                 #endif
+                if !ok, !cancelled { Haptics.error() }
                 withAnimation(.easeOut(duration: ok ? 0.25 : 0.15)) {
                     unlocked = ok
                     failed = !ok

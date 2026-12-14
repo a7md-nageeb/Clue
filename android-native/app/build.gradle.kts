@@ -6,18 +6,18 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Release builds use the Flutter app's upload key from android/key.properties
-// (never committed), so the native app installs over the Flutter one.
-// A relative storeFile is resolved from android/, as in the Flutter build.
-val flutterAndroidDir = rootProject.file("../android")
-val releasePropertiesFile = File(flutterAndroidDir, "key.properties")
+// Release builds use the upload key from android-native/signing/key.properties
+// (never committed). It is the Flutter app's key, so updates install over it.
+// A relative storeFile is resolved from android-native/signing/.
+val signingDir = rootProject.file("signing")
+val releasePropertiesFile = File(signingDir, "key.properties")
 val releaseProperties = Properties().apply {
     if (releasePropertiesFile.isFile) releasePropertiesFile.inputStream().use { load(it) }
 }
 val requiredSigningProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
 val missingSigningProperties = requiredSigningProperties.filter { releaseProperties.getProperty(it).isNullOrBlank() }
 val releaseKeyStore = releaseProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }?.let {
-    File(it).takeIf(File::isAbsolute) ?: File(flutterAndroidDir, it)
+    File(it).takeIf(File::isAbsolute) ?: File(signingDir, it)
 }
 
 val validateReleaseSigning = tasks.register("validateReleaseSigning") {
@@ -25,9 +25,9 @@ val validateReleaseSigning = tasks.register("validateReleaseSigning") {
     description = "Checks that the release keystore is configured before building a release."
     doLast {
         check(releasePropertiesFile.isFile && missingSigningProperties.isEmpty()) {
-            "Release signing needs android/key.properties with ${requiredSigningProperties.joinToString()}."
+            "Release signing needs android-native/signing/key.properties with ${requiredSigningProperties.joinToString()}."
         }
-        check(releaseKeyStore?.isFile == true) { "The keystore in android/key.properties does not exist." }
+        check(releaseKeyStore?.isFile == true) { "The keystore in android-native/signing/key.properties does not exist." }
     }
 }
 tasks.configureEach {
@@ -38,14 +38,16 @@ android {
     // Same package and namespace as the Flutter app, so it installs as an
     // update and existing home-screen widgets keep their component names.
     namespace = "com.forgottenthings.forgotten_things"
+    // Lists English and Arabic for Android 13+'s per-app language setting.
+    androidResources { generateLocaleConfig = true }
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.forgottenthings.forgotten_things"
         minSdk = 26
         targetSdk = 37
-        versionCode = 26
-        versionName = "0.8.8"
+        versionCode = 42
+        versionName = "0.8.24"
     }
 
     signingConfigs {
@@ -102,4 +104,5 @@ dependencies {
     implementation(libs.googleid)
     implementation(libs.biometric)
     implementation(libs.fragment)
+    implementation(libs.billing)
 }

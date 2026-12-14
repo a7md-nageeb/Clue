@@ -3,8 +3,7 @@ import Foundation
 import Network
 import Supabase
 
-/// Mac sign-in through the browser, like auth_service.dart's
-/// `_signInWithGoogleBrowser` and macos_oauth_callback.dart: Supabase
+/// Mac sign-in through the browser: Supabase
 /// redirects to a listener on 127.0.0.1, which is already an allowed
 /// redirect URL, so no custom URL scheme has to be registered.
 extension ClueAuth {

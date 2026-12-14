@@ -1,7 +1,15 @@
-// The launch splash and the app lock: lib/core/widgets/brand_splash.dart
-// and _AppLockGate in lib/main.dart.
+// The launch splash and the app lock.
 package com.forgottenthings.forgotten_things
 
+import android.animation.ValueAnimator
+import android.os.Build
+import androidx.compose.animation.core.EaseIn
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,7 +18,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -36,12 +43,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.forgottenthings.forgotten_things.ui.AnimatedClueLogo
+import com.forgottenthings.forgotten_things.ui.CLUE_LOGO_INTRO_MS
 import com.forgottenthings.forgotten_things.ui.Clue
 import com.forgottenthings.forgotten_things.ui.Icon
 import com.forgottenthings.forgotten_things.ui.Palette
@@ -49,22 +57,71 @@ import com.forgottenthings.forgotten_things.ui.PrimaryButton
 import com.forgottenthings.forgotten_things.ui.nunito
 import kotlinx.coroutines.delay
 
-/** The ocean splash with the logo, held 900 ms and faded over 420 ms. Cold launches only. */
+/**
+ * Whether the launch splash has started to lift. The splash plays the logo's
+ * intro, so the intro screen behind it starts with the logo finished.
+ * MainActivity lowers it on cold launches.
+ */
+object SplashState {
+    var lifted by mutableStateOf(true)
+    /** How far the splash's exit has gone, 0 to 1; 1 when there's no splash. */
+    var exit by mutableFloatStateOf(1f)
+}
+
+/**
+ * The ocean splash: the logo plays its intro, holds a beat, then zooms
+ * through: the logo grows, blurs and fades, and 60 ms later the blue fades
+ * while the app behind settles from 103% (see MainActivity). About 480 ms in
+ * all. Only the small logo is blurred (blurring the solid blue would show
+ * nothing), and only on Android 12+, where blur is a cheap GPU effect. With
+ * animations turned off it's the plain 420 ms fade. Cold launches only.
+ * BrandSplash in Views.swift works the same way.
+ */
 @Composable
 fun BrandSplash() {
     var visible by rememberSaveable { mutableStateOf(true) }
     if (!visible) return
     val opacity = remember { Animatable(1f) }
+    val logoOut = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(900)
-        opacity.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
+        val motion = ValueAnimator.areAnimatorsEnabled()
+        if (motion) SplashState.exit = 0f
+        delay(CLUE_LOGO_INTRO_MS + 300)
+        SplashState.lifted = true
+        if (!motion) {
+            opacity.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
+        } else {
+            coroutineScope {
+                launch { logoOut.animateTo(1f, tween(380, easing = EaseIn)) }
+                launch {
+                    opacity.animateTo(0f, tween(420, delayMillis = 60, easing = FastOutSlowInEasing)) {
+                        SplashState.exit = 1f - value
+                    }
+                }
+            }
+        }
+        SplashState.exit = 1f
         visible = false
     }
     Box(
         Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }.background(Palette.primaryOcean),
         contentAlignment = Alignment.Center,
     ) {
-        Image(painterResource(R.drawable.clue_logo), null, Modifier.padding(horizontal = 48.dp).height(72.dp))
+        AnimatedClueLogo(
+            height = 72.dp,
+            modifier = Modifier
+                .graphicsLayer {
+                    val p = logoOut.value
+                    scaleX = 1f + 0.14f * p
+                    scaleY = scaleX
+                    alpha = 1f - p
+                    if (p > 0f && Build.VERSION.SDK_INT >= 31) {
+                        val radius = 10.dp.toPx() * p
+                        renderEffect = BlurEffect(radius, radius, TileMode.Decal)
+                    }
+                }
+                .padding(horizontal = 48.dp),
+        )
     }
 }
 
@@ -100,7 +157,7 @@ fun AppLockGate(app: ClueApp, content: @Composable () -> Unit) {
         authenticating = true
         prompting = true
         val started = generation
-        Biometrics.authenticate(activity, "Unlock Clue to access your saved items.") { success ->
+        Biometrics.authenticate(activity, activity.getString(R.string.biometric_unlock_app)) { success ->
             authenticating = false
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) prompting = false
             unlocked = success && started == generation
@@ -167,10 +224,10 @@ fun AppLockGate(app: ClueApp, content: @Composable () -> Unit) {
                     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(R.drawable.ic_lock_rounded, 64.dp, ink)
                         Spacer(Modifier.height(16.dp))
-                        BasicText("Clue is locked", style = nunito(22f, 500, ink))
+                        BasicText(stringResource(R.string.lock_title), style = nunito(22f, 500, ink))
                         Spacer(Modifier.height(24.dp))
                         PrimaryButton(::authenticate, padding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)) {
-                            BasicText("Unlock Clue", style = nunito(16f, 700, Palette.charcoal50))
+                            BasicText(stringResource(R.string.lock_unlock_app), style = nunito(16f, 700, Palette.charcoal50))
                         }
                     }
                 }

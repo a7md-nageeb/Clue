@@ -16,9 +16,8 @@ class ItemStore(val database: ClueDatabase) {
     suspend fun item(id: String): Item? = database.read { it.item(id) }
 
     /**
-     * Changes one of `userId`'s notes and queues it for upload, like the
-     * Flutter app's `_editItem`. Deleted notes and other accounts' notes are
-     * left alone.
+     * Changes one of `userId`'s notes and queues it for upload.
+     * Deleted notes and other accounts' notes are left alone.
      */
     suspend fun edit(id: String, userId: String?, now: Long = System.currentTimeMillis(), change: (Item) -> Item) =
         database.write { db ->

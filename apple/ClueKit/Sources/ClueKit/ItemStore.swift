@@ -21,8 +21,8 @@ public final class ItemStore: Sendable {
         try await writer.read { db in try Item.fetchOne(db, key: id) }
     }
 
-    /// Changes one of `userId`'s notes and queues it for upload, like the
-    /// Flutter app's `_editItem`. Deleted notes and other accounts' notes
+    /// Changes one of `userId`'s notes and queues it for upload.
+    /// Deleted notes and other accounts' notes
     /// are left alone.
     public func edit(
         id: String,

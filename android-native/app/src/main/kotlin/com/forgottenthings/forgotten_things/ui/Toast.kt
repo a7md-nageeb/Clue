@@ -1,4 +1,4 @@
-// lib/core/widgets/custom_toast.dart
+// Toasts.
 package com.forgottenthings.forgotten_things.ui
 
 import android.os.Build
@@ -69,9 +69,11 @@ private const val BOTTOM_CLEARANCE = 96
 @Composable
 fun ToastHost(center: ToastCenter, fromBottom: Boolean, haze: HazeState) {
     val toast = center.current ?: return
+    val view = androidx.compose.ui.platform.LocalView.current
     val progress = remember(toast.id) { Animatable(0f) }
     var leaving by remember(toast.id) { mutableStateOf(false) }
     LaunchedEffect(toast.id) {
+        if (!toast.isSuccess) Haptics.error(view)
         progress.animateTo(1f, tween(350, easing = toastCurve))
         delay(toast.durationMs)
         leaving = true

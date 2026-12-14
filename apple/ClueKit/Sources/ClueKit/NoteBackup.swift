@@ -1,7 +1,7 @@
 import Foundation
 
-/// The `clue-notes` version 1 backup file, the same format the Flutter app
-/// exports (lib/core/database/note_backup.dart), so backups move both ways.
+/// The `clue-notes` version 1 backup file. Every Clue client reads and
+/// writes it, and it still reads files the old Flutter app exported.
 public enum NoteBackup {
     public enum Failure: Error, Equatable {
         case unsupportedFormat

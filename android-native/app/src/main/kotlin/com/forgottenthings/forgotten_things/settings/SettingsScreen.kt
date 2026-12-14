@@ -1,10 +1,17 @@
-// lib/features/settings/views/settings_screen.dart and its widgets on
-// Android: account, backup, cloud sync, app lock, theme, toasts, text size
-// and sign out.
+// Settings on Android: backup, cloud sync, app lock, theme, toasts and text size. The
+// account, sign out, tips and the version line live in the menu (MenuScreen.kt).
 package com.forgottenthings.forgotten_things.settings
 
+import com.forgottenthings.forgotten_things.ui.mirrorInRtl
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.forgottenthings.forgotten_things.auth.SignInSheet
 import androidx.compose.ui.semantics.semantics
 import com.forgottenthings.forgotten_things.ui.cardSurface
+import androidx.compose.ui.draw.clip
+import com.forgottenthings.forgotten_things.ui.noteCardShadow
+import com.forgottenthings.forgotten_things.ui.noteCard
 import com.forgottenthings.forgotten_things.ui.pageHeaderGlass
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
@@ -78,7 +85,6 @@ import com.forgottenthings.clue.core.Item
 import com.forgottenthings.clue.core.NoteBackup
 import com.forgottenthings.clue.core.SyncState
 import com.forgottenthings.clue.core.backup
-import com.forgottenthings.clue.core.guestNotes
 import com.forgottenthings.clue.core.pendingCount
 import com.forgottenthings.forgotten_things.Biometrics
 import com.forgottenthings.forgotten_things.BuildConfig
@@ -108,7 +114,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val signOutCoral = Color(0xFF992929)
 val SheetScrim = Color(0x1F1A1A1A)
 
 internal class Colors(dark: Boolean) {
@@ -125,16 +130,9 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val userId by app.userId.collectAsState()
-    val syncState by app.syncState.collectAsState()
     val biometrics by app.settings.biometricsEnabled.collectAsState()
     val themeMode by app.settings.themeMode.collectAsState()
     val textSize by app.settings.noteTextSizeIndex.collectAsState()
-    val pending by remember(userId) {
-        userId?.let { id -> app.store.observe { it.pendingCount(id) } } ?: kotlinx.coroutines.flow.flowOf(0)
-    }.collectAsState(initial = null)
-    val guestNotes by remember(userId) {
-        if (userId == null) kotlinx.coroutines.flow.flowOf(emptyList()) else app.store.observe { it.guestNotes() }
-    }.collectAsState(initial = emptyList())
 
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -144,12 +142,15 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
 
     fun setBiometrics(on: Boolean) {
         if (!on) return app.settings.setBiometricsEnabled(false)
-        Biometrics.authenticate(activity, "Please authenticate to enable biometric app lock.") { ok ->
+        Biometrics.authenticate(activity, activity.getString(R.string.biometric_enable_lock)) { ok ->
             if (ok) app.settings.setBiometricsEnabled(true)
-            else ui.toasts.show("Biometrics setup failed or not supported.", isSuccess = false)
+            else ui.toasts.show(activity.getString(R.string.error_biometrics_setup), isSuccess = false)
         }
     }
 
+    val devPrefs = remember { activity.getSharedPreferences("clue_dev", android.content.Context.MODE_PRIVATE) }
+    // Set by seven taps on the version line in the menu.
+    val devToolsUnlocked = remember { devPrefs.getBoolean("developerTools.unlocked", false) }
     Box(Modifier.fillMaxSize().background(if (dark) Palette.darkSurface else Palette.charcoal50)) {
         Column(
             Modifier.fillMaxSize().hazeSource(haze)
@@ -158,103 +159,85 @@ fun SettingsScreen(app: ClueApp, ui: ClueUi) {
                 .verticalScroll(scroll)
                 .padding(start = 20.dp, top = top + 84.dp, end = 20.dp, bottom = 32.dp + bottom),
         ) {
-            AccountCard(app, ui, userId) { account -> scope.launch { confirmSignOut(app, ui, account) } }
-            if (userId != null && guestNotes.isNotEmpty()) {
-                BasicText(
-                    "Import guest notes",
-                    Modifier.tap { showGuestImport(app, ui, guestNotes) }.padding(horizontal = 12.dp, vertical = 10.dp),
-                    style = nunito(14f, 600, Palette.primaryOcean),
-                )
+            Section(stringResource(R.string.settings_appearance)) {
+                ThemeModeControl(themeMode) { app.settings.setThemeMode(it) }
             }
 
-            Section("Backup") {
+            Section(stringResource(R.string.settings_backup)) {
                 SettingsCard(height = 72) {
                     Row(Modifier.fillMaxWidth().tap { ui.navigator.push(Route.Backup) }, verticalAlignment = Alignment.CenterVertically) {
                         Icon(R.drawable.ic_line_history, 24.dp, c.muted)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            BasicText("Backup & Restore", style = nunito(16f, 600, c.text))
-                            BasicText("Export or recover your notes", style = nunito(16f, 400, c.secondary))
+                            BasicText(stringResource(R.string.backup_restore_title), style = nunito(16f, 600, c.text))
+                            BasicText(stringResource(R.string.backup_restore_subtitle), style = nunito(16f, 400, c.secondary))
                         }
                         Icon(R.drawable.ic_line_arrow_right, 24.dp, c.muted)
                     }
                 }
             }
 
-            val account = userId
-            if (account != null) {
-                Section("Cloud sync") {
-                    SettingsCard(height = 72) {
-                        SettingsRow("cloud", "Sync data", syncSubtitle(app, account, syncState, pending)) {
-                            SecondaryButton({ scope.launch { app.engine.sync() } }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                                Icon(R.drawable.ic_line_arrows_rotate_cw_horizontal, 24.dp, c.text)
-                            }
-                        }
-                    }
+            // How to reach the text-selection picker (autofill/ProcessTextActivity).
+            Section(stringResource(R.string.settings_insert_clues)) {
+                SettingsCard {
+                    SettingsRow(R.drawable.ic_line_text_cursor, stringResource(R.string.settings_clue_any_app), stringResource(R.string.settings_clue_any_app_detail)) {}
                 }
             }
 
-            Section("Security") {
+            Section(stringResource(R.string.settings_security)) {
                 SettingsCard {
-                    SettingsRow(R.drawable.ic_line_corners_fingerprint, "Biometric app lock", "Locks Clue and hides notes from widgets") {
+                    SettingsRow(R.drawable.ic_line_corners_fingerprint, stringResource(R.string.settings_biometric_lock), stringResource(R.string.settings_biometric_lock_detail)) {
                         SettingsToggle(biometrics, ::setBiometrics)
                     }
                 }
             }
 
-            Section("Appearance") {
-                ThemeModeControl(themeMode) { app.settings.setThemeMode(it) }
-            }
-
-            Section("Text Size") {
+            Section(stringResource(R.string.text_size)) {
                 SettingsCard(height = 76) {
                     NoteTextSizeControl(textSize, showBackground = false) { app.settings.setNoteTextSizeIndex(it) }
                 }
             }
 
-            Section("Developer") {
+            if (devToolsUnlocked) Section(stringResource(R.string.settings_developer)) {
                 SettingsCard(height = 72) {
                     Row(Modifier.fillMaxWidth().tap { ui.navigator.push(Route.DeveloperTools) }, verticalAlignment = Alignment.CenterVertically) {
                         Icon(R.drawable.ic_line_code, 24.dp, c.muted)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            BasicText("Developer Tools", style = nunito(16f, 600, c.text))
-                            BasicText("Animations and toast placement", style = nunito(16f, 400, c.secondary))
+                            BasicText(stringResource(R.string.settings_developer_tools), style = nunito(16f, 600, c.text))
+                            BasicText(stringResource(R.string.settings_developer_tools_detail), style = nunito(16f, 400, c.secondary))
                         }
                         Icon(R.drawable.ic_line_arrow_right, 24.dp, c.muted)
                     }
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
-            BasicText(
-                "Ahmed Nageeb · v${BuildConfig.VERSION_NAME.removeSuffix("-native")}",
-                Modifier.fillMaxWidth(),
-                style = nunito(11f, 600, if (dark) white(0.38f) else Palette.ocean900.copy(alpha = 0.45f)).copy(textAlign = TextAlign.Center),
-            )
         }
 
-        PageHeader("Settings", top, borderOpacity, haze) { ui.navigator.pop() }
+        PageHeader(stringResource(R.string.settings_title), top, borderOpacity, haze) { ui.navigator.pop() }
     }
 }
 
-private fun syncSubtitle(app: ClueApp, userId: String, state: SyncState, pending: Int?): String {
+internal fun syncSubtitle(app: ClueApp, userId: String, state: SyncState, pending: Int?): String {
     val label = when {
-        pending == 1 -> "1 note to sync"
-        pending != null && pending > 1 -> "$pending notes to sync"
+        pending != null && pending >= 1 -> app.resources.getQuantityString(R.plurals.notes_to_sync, pending, pending)
         else -> null
     }
     return when (state) {
-        SyncState.Syncing -> "Syncing..."
-        SyncState.Offline -> label?.let { "Offline · $it" } ?: "Offline"
-        SyncState.Error -> label?.let { "Sync failed · $it" } ?: "Sync failed"
-        SyncState.Pending -> label ?: "Sync pending"
+        SyncState.Syncing -> app.getString(R.string.sync_syncing)
+        SyncState.Offline -> label?.let { app.getString(R.string.sync_offline_detail, it) } ?: app.getString(R.string.sync_offline)
+        SyncState.Error -> label?.let { app.getString(R.string.sync_failed_detail, it) } ?: app.getString(R.string.sync_failed)
+        SyncState.Pending -> label ?: app.getString(R.string.sync_pending)
         SyncState.Idle, SyncState.Synced -> when {
             label != null -> label
-            pending == null -> "Checking sync status..."
+            pending == null -> app.getString(R.string.sync_checking)
             else -> app.settings.lastSyncedAt(userId)?.let {
-                "Last synced " + SimpleDateFormat("h:mm a", Locale.US).format(Date(it)).lowercase()
-            } ?: "Waiting for first sync"
+                app.getString(R.string.sync_last_synced, SimpleDateFormat(
+                    // English keeps "3:45 pm"; Arabic gets its own time format.
+                    android.text.format.DateFormat.getBestDateTimePattern(app.resources.configuration.locales[0], "hmma"),
+                    app.resources.configuration.locales[0],
+                ).format(Date(it)).lowercase())
+            } ?: app.getString(R.string.sync_waiting)
         }
     }
 }
@@ -269,11 +252,15 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
     Column(content = content)
 }
 
+/** The home note cards' surface (shadow, fill and rim) in light and dark, for Settings and Menu cards. */
+internal fun Modifier.homeCardSurface(dark: Boolean): Modifier =
+    noteCardShadow(dark).clip(RoundedCornerShape(16.dp)).noteCard(dark)
+
 @Composable
 fun SettingsCard(height: Int? = null, content: @Composable () -> Unit) {
     Box(
         Modifier.fillMaxWidth().then(if (height != null) Modifier.height(height.dp) else Modifier)
-            .cardSurface(Clue.dark) { glassCard(false) }.padding(12.dp),
+            .homeCardSurface(Clue.dark).padding(12.dp),
         contentAlignment = Alignment.CenterStart,
     ) { content() }
 }
@@ -306,8 +293,9 @@ private val toggleInner = listOf(
 /** The ocean pill switch. */
 @Composable
 fun SettingsToggle(on: Boolean, onChange: (Boolean) -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
     val position by animateFloatAsState(if (on) 1f else 0f, tween(200, easing = com.forgottenthings.forgotten_things.ui.EaseOutCubic), label = "toggle")
-    Box(Modifier.size(48.dp, 28.dp).tap { onChange(!on) }) {
+    Box(Modifier.size(48.dp, 28.dp).tap { com.forgottenthings.forgotten_things.ui.Haptics.toggle(view, !on); onChange(!on) }) {
         Box(
             Modifier.fillMaxSize().graphicsLayer { alpha = 1 - position }
                 .boxDecoration(200.dp, Palette.charcoal200.copy(alpha = 0.8f), shadows = listOf(BoxShadow(Color(0x0A000000), 2f, 1f)), innerShadows = toggleInner),
@@ -324,20 +312,20 @@ fun SettingsToggle(on: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 /**
- * theme_mode_control.dart, as a compact segmented control: an inset track
+ * The theme picker, a compact segmented control: an inset track
  * with a sliding ocean pill, radii nested 10 → 7 around the 3dp inset.
  */
 @Composable
 private fun ThemeModeControl(mode: Int, onChange: (Int) -> Unit) {
     val dark = Clue.dark
     val c = Colors(dark)
-    val options = listOf(Triple(0, "System", R.drawable.ic_line_desktop), Triple(1, "Light", R.drawable.ic_line_sun), Triple(2, "Dark", R.drawable.ic_line_crescent))
+    val options = listOf(Triple(0, stringResource(R.string.theme_system), R.drawable.ic_line_desktop), Triple(1, stringResource(R.string.theme_light), R.drawable.ic_line_sun), Triple(2, stringResource(R.string.theme_dark), R.drawable.ic_line_crescent))
     SettingsCard {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(R.drawable.ic_line_palette, 24.dp, c.muted)
                 Spacer(Modifier.width(12.dp))
-                BasicText("Theme", style = nunito(16f, 600, c.text))
+                BasicText(stringResource(R.string.theme_title), style = nunito(16f, 600, c.text))
             }
             Spacer(Modifier.height(10.dp))
             val track = RoundedCornerShape(10.dp)
@@ -372,35 +360,7 @@ private fun ThemeModeControl(mode: Int, onChange: (Int) -> Unit) {
     }
 }
 
-/**
- * The account, laid out like every other card: a plain icon, then Sign in
- * (guest) or Sign out (signed in) on the right, the same size.
- */
-@Composable
-private fun AccountCard(app: ClueApp, ui: ClueUi, userId: String?, onSignOut: (String) -> Unit) {
-    val dark = Clue.dark
-    SettingsCard {
-        if (userId != null) {
-            SettingsRow("person-check", app.auth.email ?: "No email", app.auth.providerLabel) {
-                // Sized like Sign in: the label plus 12 × 8 padding.
-                SecondaryButton({ onSignOut(userId) }, padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                    BasicText("Sign out", style = nunito(16f, 700, if (dark) Palette.coral else signOutCoral))
-                }
-            }
-        } else {
-            SettingsRow("person-plus", "Guest", "Link account to sync") {
-                PrimaryButton({
-                    ui.navigator.popToHome()
-                    app.settings.setGuestMode(false)
-                }, padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                    BasicText("Sign in", style = nunito(16f, 700, Palette.charcoal50))
-                }
-            }
-        }
-    }
-}
-
-// Backup (note_backup_actions.dart)
+// Backup
 
 /** PageHeaderGlass, Android: back button and centred title over a bar that blurs in on scroll. */
 @Composable
@@ -414,7 +374,7 @@ internal fun PageHeader(title: String, top: androidx.compose.ui.unit.Dp, borderO
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SecondaryButton(onBack, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-            Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.black)
+            Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.black, Modifier.mirrorInRtl())
         }
         BasicText(
             title, Modifier.weight(1f),
@@ -432,13 +392,14 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
     val dark = Clue.dark
     val c = Colors(dark)
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val userId by app.userId.collectAsState()
     val notes by remember(userId) { app.store.observe { it.backup(userId) } }.collectAsState(initial = null)
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<BackupStatus?>(null) }
-    val destination = if (userId == null) "Guest on this device" else app.auth.email ?: "Your account"
+    val destination = if (userId == null) stringResource(R.string.backup_guest_destination) else app.auth.email ?: stringResource(R.string.backup_your_account)
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -451,9 +412,9 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
                 }
-                BackupStatus("Backup saved. Keep the file somewhere you can find it later.", false)
+                BackupStatus(resources.getString(R.string.backup_saved), false)
             } catch (error: Exception) {
-                BackupStatus("Couldn’t export your notes. Check available storage and try again.", true)
+                BackupStatus(resources.getString(R.string.error_backup_export), true)
             }
             busy = false
         }
@@ -472,17 +433,17 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
                     scope.launch {
                         status = try {
                             app.restoreBackup(picked)
-                            BackupStatus(if (picked.size == 1) "1 note restored." else "${picked.size} notes restored.", false)
+                            BackupStatus(resources.getQuantityString(R.plurals.notes_restored, picked.size, picked.size), false)
                         } catch (error: Exception) {
-                            BackupStatus("Couldn’t restore the backup. Check the file and available storage, then try again.", true)
+                            BackupStatus(resources.getString(R.string.error_backup_restore), true)
                         }
                         busy = false
                     }
                 }
             } catch (error: NoteBackup.Failure) {
-                status = BackupStatus("This file isn’t a supported Clue backup.", true)
+                status = BackupStatus(resources.getString(R.string.error_backup_unsupported), true)
             } catch (error: Exception) {
-                status = BackupStatus("Couldn’t read the backup. Check the file and try again.", true)
+                status = BackupStatus(resources.getString(R.string.error_backup_read), true)
             }
         }
     }
@@ -515,10 +476,10 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     val list = notes
-                    val label = if (list == null) "Your notes" else {
-                        val count = if (list.size == 1) "1 note" else "${list.size} notes"
+                    val label = if (list == null) stringResource(R.string.backup_your_notes) else {
+                        val count = pluralStringResource(R.plurals.notes_count, list.size, list.size)
                         val archived = list.count { it.archivedAt != null }
-                        if (archived > 0) "$count · $archived archived" else count
+                        if (archived > 0) stringResource(R.string.backup_count_archived, count, archived) else count
                     }
                     BasicText(label, style = nunito(18f, 700, c.text))
                     BasicText(destination, style = nunito(14f, 500, c.secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -529,8 +490,8 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
             status?.let { BackupBanner(it) }
 
             BackupCard(
-                R.drawable.ic_line_arrow_down, Palette.ocean300, "Export backup",
-                "Save every active and archived note to a file you can keep in Drive, Files or anywhere else.",
+                R.drawable.ic_line_arrow_down, Palette.ocean300, stringResource(R.string.backup_export_title),
+                stringResource(R.string.backup_export_detail),
             ) {
                 PrimaryButton(
                     { if (!busy) exporter.launch("clue-backup-${System.currentTimeMillis()}.json") },
@@ -539,13 +500,13 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(R.drawable.ic_line_arrow_down, 20.dp, Palette.ocean50)
                         Spacer(Modifier.width(8.dp))
-                        BasicText("Export notes", style = nunito(16f, 700, Palette.ocean50))
+                        BasicText(stringResource(R.string.backup_export_button), style = nunito(16f, 700, Palette.ocean50))
                     }
                 }
             }
             BackupCard(
-                R.drawable.ic_line_history, Palette.teal, "Restore backup",
-                "Add the notes from a Clue backup file. Restored notes are added as new copies, so nothing here is replaced.",
+                R.drawable.ic_line_history, Palette.teal, stringResource(R.string.backup_restore_card_title),
+                stringResource(R.string.backup_restore_detail),
             ) {
                 SecondaryButton(
                     { if (!busy) importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
@@ -554,7 +515,7 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(R.drawable.ic_line_history, 20.dp, c.text)
                         Spacer(Modifier.width(8.dp))
-                        BasicText("Choose backup file", style = nunito(16f, 700, c.text))
+                        BasicText(stringResource(R.string.backup_choose_file), style = nunito(16f, 700, c.text))
                     }
                 }
             }
@@ -562,12 +523,12 @@ fun BackupScreen(app: ClueApp, ui: ClueUi) {
                 Icon(R.drawable.ic_line_lock_locked, 18.dp, c.secondary)
                 Spacer(Modifier.width(10.dp))
                 BasicText(
-                    "Backup files hold your note text as plain, readable text. Keep them somewhere private.",
+                    stringResource(R.string.backup_privacy_note),
                     style = nunito(13f, 400, c.secondary),
                 )
             }
         }
-        PageHeader("Backup & Restore", top, borderOpacity, haze) { ui.navigator.pop() }
+        PageHeader(stringResource(R.string.backup_restore_title), top, borderOpacity, haze) { ui.navigator.pop() }
     }
 }
 
@@ -635,7 +596,7 @@ private fun ConfirmSheet(
         body()
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SecondaryButton(onCancel, Modifier.weight(1f).height(48.dp)) {
-                BasicText("Cancel", style = nunito(16f, 700, if (dark) Color.White else Palette.ocean900))
+                BasicText(stringResource(R.string.action_cancel), style = nunito(16f, 700, if (dark) Color.White else Palette.ocean900))
             }
             PrimaryButton(onConfirm, Modifier.weight(1f).height(48.dp), color = confirmColor, padding = PaddingValues(horizontal = 12.dp)) {
                 BasicText(confirm, style = nunito(16f, 700, Palette.charcoal50), maxLines = 1)
@@ -662,14 +623,14 @@ private fun CheckRow(checked: Boolean, label: String, sublabel: String? = null, 
     }
 }
 
-private suspend fun confirmSignOut(app: ClueApp, ui: ClueUi, userId: String) {
+internal suspend fun confirmSignOut(app: ClueApp, ui: ClueUi, userId: String) {
     val count = try { app.store.pendingCount(userId) } catch (_: Exception) { 0 }
     ui.showSheet(SheetRequest(scrim = SheetScrim) { dismiss ->
         var remove by remember { mutableStateOf(false) }
         val c = Colors(Clue.dark)
         ConfirmSheet(
-            title = "Sign out",
-            confirm = if (remove) "Sign out and remove" else "Sign out",
+            title = stringResource(R.string.action_sign_out),
+            confirm = stringResource(if (remove) R.string.sign_out_and_remove else R.string.action_sign_out),
             confirmColor = if (remove) Palette.coral else Palette.ocean300,
             onCancel = dismiss,
             onConfirm = {
@@ -682,15 +643,14 @@ private suspend fun confirmSignOut(app: ClueApp, ui: ClueUi, userId: String) {
                 }
             },
         ) {
-            CheckRow(remove, "Remove this account’s notes from this device") { remove = !remove }
+            CheckRow(remove, stringResource(R.string.sign_out_remove_local)) { remove = !remove }
             if (remove) {
                 BasicText(
                     when (count) {
-                        0 -> "You can download your synced notes again after signing in."
-                        1 -> "One note has unsynced changes. Removing local data permanently discards those changes."
-                        else -> "$count notes have unsynced changes. Removing local data permanently discards those changes."
+                        0 -> stringResource(R.string.sign_out_no_unsynced)
+                        else -> pluralStringResource(R.plurals.sign_out_unsynced, count, count)
                     },
-                    style = nunito(14f, 400, if (count == 0) c.secondary else Palette.coral600),
+                    style = nunito(14f, 400, if (count == 0) c.secondary else if (Clue.dark) Palette.coral else Palette.coral600),
                 )
             }
         }
@@ -698,55 +658,14 @@ private suspend fun confirmSignOut(app: ClueApp, ui: ClueUi, userId: String) {
 }
 
 private fun confirmRestore(app: ClueApp, ui: ClueUi, notes: List<Item>, onRestore: (List<Item>) -> Unit) {
-    val destination = if (app.userId.value == null) "Guest on this device" else app.auth.email ?: "your signed-in account"
+    val destination = if (app.userId.value == null) app.getString(R.string.backup_guest_destination)
+    else app.auth.email ?: app.getString(R.string.backup_signed_in_account)
     ui.showSheet(SheetRequest(scrim = SheetScrim) { dismiss ->
-        ConfirmSheet("Restore backup", "Restore", onCancel = dismiss, onConfirm = { dismiss(); onRestore(notes) }) {
+        ConfirmSheet(stringResource(R.string.backup_restore_card_title), stringResource(R.string.action_restore), onCancel = dismiss, onConfirm = { dismiss(); onRestore(notes) }) {
             BasicText(
-                "Add ${notes.size} notes to $destination as new copies? Archived notes keep their archive status. Restoring the same backup again creates additional copies.",
+                pluralStringResource(R.plurals.restore_confirm, notes.size, notes.size, destination),
                 style = nunito(16f, 500, Colors(Clue.dark).text),
             )
-        }
-    })
-}
-
-/** guest_note_import_dialog.dart */
-private fun showGuestImport(app: ClueApp, ui: ClueUi, notes: List<Item>) {
-    val destination = app.auth.email ?: "account ${app.userId.value.orEmpty()}"
-    ui.showSheet(SheetRequest(scrim = SheetScrim) { dismiss ->
-        var selected by remember { mutableStateOf(emptySet<String>()) }
-        val allSelected = selected.size == notes.size
-        val c = Colors(Clue.dark)
-        ConfirmSheet(
-            title = "Import guest notes",
-            confirm = if (selected.size == 1) "Move 1 note" else "Move ${selected.size} notes",
-            onCancel = dismiss,
-            onConfirm = {
-                if (selected.isEmpty()) return@ConfirmSheet
-                val ids = selected
-                dismiss()
-                app.scope.launch {
-                    val (message, ok) = app.importGuestNotes(ids)
-                    ui.toasts.show(message, isSuccess = ok)
-                }
-            },
-        ) {
-            BasicText("Selected notes will move from this device to $destination.", style = nunito(14f, 400, c.secondary))
-            BasicText(
-                if (allSelected) "Clear selection" else "Select all",
-                Modifier.tap { selected = if (allSelected) emptySet() else notes.map { it.id }.toSet() },
-                style = nunito(14f, 600, Palette.primaryOcean),
-            )
-            Column(
-                Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                for (note in notes) {
-                    val label = note.title.trim().ifEmpty { note.content.trim() }.ifEmpty { "Untitled note" }
-                    CheckRow(note.id in selected, label, if (note.archivedAt != null) "Archived" else null) {
-                        selected = if (note.id in selected) selected - note.id else selected + note.id
-                    }
-                }
-            }
         }
     })
 }

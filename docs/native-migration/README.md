@@ -23,7 +23,7 @@ React Native/Expo becomes the better choice only if web turns into a first-class
 ### Phase 0: Lock down the contract (in progress; Flutter keeps shipping)
 
 - [x] Sync protocol spec: [sync-protocol.md](sync-protocol.md)
-- [x] Shared fixtures in [fixtures/](fixtures/), checked against the Flutter code by `test/sync_fixtures_test.dart`
+- [x] Shared fixtures in [fixtures/](fixtures/), checked against the Flutter code by `test/sync_fixtures_test.dart` (now only at the tag `flutter-final`)
 - [x] Inventory of on-device state to migrate: [local-state.md](local-state.md)
 - [x] Settle the decisions above
 - [ ] Check the items marked "verify" in local-state.md on real devices
@@ -68,9 +68,15 @@ Compose, Room, `supabase-kt`, Credential Manager for Google sign-in, biometrics,
 - Test the data import on devices that have guest notes, unsynced edits and pending deletes.
 - Staged rollout: iOS and macOS first while Flutter still ships Android. Retire Flutter once the Compose app reaches parity.
 
+### Phase 6: Windows
+
+WinUI 3 and C#, decided 2026-12-13. Plan: [windows.md](windows.md).
+
 ## Repo layout
 
 Build in new `apple/` and `android-native/` folders on a long-running branch while Flutter ships from `main`. When the Apple apps ship, stop building `ios/` and `macos/` from Flutter but keep `lib/` and `android/` until the Compose app replaces them. Keep `supabase/` and these docs.
+
+Done 2026-12-14: the Flutter app is removed from the tree and kept at the git tag `flutter-final`. Leftovers in the native apps: [flutter-cleanup.md](flutter-cleanup.md).
 
 ## Main risks
 

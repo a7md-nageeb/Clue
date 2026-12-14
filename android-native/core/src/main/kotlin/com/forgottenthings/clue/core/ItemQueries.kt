@@ -140,6 +140,23 @@ data class CategoryCount(
  * Active note count per category, ordered by category name, with the count
  * per color. `color` is the color of the category's most recently edited note.
  */
+/**
+ * The names of each tab's clues, newest first: the title, or the start of
+ * the text when there's no title. For the Edit order list.
+ */
+fun Db.clueNamesByCategory(userId: String?): Map<String, List<String>> {
+    val names = LinkedHashMap<String, MutableList<String>>()
+    query(
+        "SELECT coalesce(icon, 'note') AS category, title, content FROM items " +
+            "WHERE deleted_at IS NULL AND archived_at IS NULL AND user_id IS ? ORDER BY updated_at DESC",
+        userId,
+    ) { Triple(it.string("category"), it.stringOrNull("title") ?: "", it.stringOrNull("content") ?: "") }.forEach { (category, title, content) ->
+        val name = title.trim().ifEmpty { content.trim().take(40) }
+        if (name.isNotEmpty()) names.getOrPut(IconRenames.current(category)) { mutableListOf() } += name
+    }
+    return names
+}
+
 fun Db.categoryCounts(userId: String?): List<CategoryCount> {
     data class Group(val category: String, val color: IconColor, val n: Int, val latest: Long)
     val groups = query(

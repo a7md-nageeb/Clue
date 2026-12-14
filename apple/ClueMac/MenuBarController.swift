@@ -1,6 +1,4 @@
-// The menu bar list of notes, from macos/Runner/MenuBarController.swift.
-// The Flutter app sent the notes over a method channel; here the app model
-// pushes them in directly.
+// The menu bar list of notes. The app model pushes the notes in directly.
 import AppKit
 import ClueKit
 
@@ -31,6 +29,8 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     var onRefreshRequested: (() -> Void)?
     var onOpenRequested: (() -> Void)?
+    /// Opens the app on a new, empty clue.
+    var onNewClueRequested: (() -> Void)?
 
     private override init() {
         super.init()
@@ -59,11 +59,11 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         if let icon = NSImage(named: "MenuBarIcon") {
             icon.isTemplate = true
             icon.size = NSSize(width: 14, height: 16)
-            icon.accessibilityDescription = "Clue"
+            icon.accessibilityDescription = String(localized: "Clue", table: "ClueMac")
             button.image = icon
             button.imageScaling = .scaleProportionallyDown
         } else {
-            button.title = "Clue"
+            button.title = String(localized: "Clue", table: "ClueMac")
         }
     }
 
@@ -85,7 +85,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         menu.delegate = self
 
         if protected || notes.isEmpty {
-            let empty = NSMenuItem(title: protected ? "Open Clue to view notes" : "No items", action: nil, keyEquivalent: "")
+            let empty = NSMenuItem(title: protected ? String(localized: "Open Clue to view notes", table: "ClueMac") : String(localized: "No items", table: "ClueMac"), action: nil, keyEquivalent: "")
             empty.isEnabled = false
             menu.addItem(empty)
         } else {
@@ -95,25 +95,38 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         }
 
         menu.addItem(.separator())
-        let refresh = NSMenuItem(title: "Refresh", action: #selector(refreshMenu), keyEquivalent: "")
+        let refresh = NSMenuItem(title: String(localized: "Refresh", table: "ClueMac"), action: #selector(refreshMenu), keyEquivalent: "")
         refresh.target = self
-        refresh.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "Refresh")
+        refresh.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: String(localized: "Refresh", table: "ClueMac"))
         menu.addItem(refresh)
 
         menu.addItem(.separator())
-        let open = NSMenuItem(title: "Open Clue", action: #selector(openMainWindow), keyEquivalent: "")
+        // Drawn by us, like Quit, so ⌘N lines up with ⌘Q and the chevrons.
+        let newClue = NSMenuItem(title: String(localized: "New Clue", table: "ClueMac"), action: #selector(startNewClue), keyEquivalent: "")
+        newClue.target = self
+        let newClueRow = MenuBarLabelRowView(icon: nil, title: String(localized: "New Clue", table: "ClueMac"), detail: "⌘N", hasChevron: false)
+        newClueRow.onClick = { [weak self] in self?.startNewClue() }
+        newClue.view = newClueRow
+        menu.addItem(newClue)
+        // The real ⌘N, hidden so it takes no width.
+        let newClueKey = NSMenuItem(title: String(localized: "New Clue", table: "ClueMac"), action: #selector(startNewClue), keyEquivalent: "n")
+        newClueKey.target = self
+        newClueKey.isHidden = true
+        newClueKey.allowsKeyEquivalentWhenHidden = true
+        menu.addItem(newClueKey)
+        let open = NSMenuItem(title: String(localized: "Open Clue", table: "ClueMac"), action: #selector(openMainWindow), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
         // Drawn by us so ⌘Q lines up with the group rows' chevrons; AppKit
         // would put it in a column of its own, far from them.
-        let quit = NSMenuItem(title: "Quit Clue", action: #selector(quitApp), keyEquivalent: "")
+        let quit = NSMenuItem(title: String(localized: "Quit Clue", table: "ClueMac"), action: #selector(quitApp), keyEquivalent: "")
         quit.target = self
-        let quitRow = MenuBarLabelRowView(icon: nil, title: "Quit Clue", detail: "⌘Q", hasChevron: false)
+        let quitRow = MenuBarLabelRowView(icon: nil, title: String(localized: "Quit Clue", table: "ClueMac"), detail: "⌘Q", hasChevron: false)
         quitRow.onClick = { NSApp.terminate(nil) }
         quit.view = quitRow
         menu.addItem(quit)
         // The real ⌘Q, hidden so it takes no width.
-        let quitKey = NSMenuItem(title: "Quit Clue", action: #selector(quitApp), keyEquivalent: "q")
+        let quitKey = NSMenuItem(title: String(localized: "Quit Clue", table: "ClueMac"), action: #selector(quitApp), keyEquivalent: "q")
         quitKey.target = self
         quitKey.isHidden = true
         quitKey.allowsKeyEquivalentWhenHidden = true
@@ -128,7 +141,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     private func makeSearchItem() -> NSMenuItem {
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 30))
-        searchField.placeholderString = "Search clues"
+        searchField.placeholderString = String(localized: "Search clues", table: "ClueMac")
         searchField.sendsSearchStringImmediately = true
         searchField.sendsWholeSearchString = false
         searchField.focusRingType = .none
@@ -186,7 +199,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         if !term.isEmpty { shown = FuzzySearch.filter(shown, query: term) }
 
         if shown.isEmpty {
-            let empty = NSMenuItem(title: "No matching clues", action: nil, keyEquivalent: "")
+            let empty = NSMenuItem(title: String(localized: "No matching clues", table: "ClueMac"), action: nil, keyEquivalent: "")
             empty.isEnabled = false
             add(empty)
             return
@@ -200,7 +213,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         // Top: the pinned clues, as in the app.
         let pinned = shown.filter(\.isPinned)
         if !pinned.isEmpty {
-            add(.sectionHeader(title: "Top"))
+            add(.sectionHeader(title: String(localized: "Top", table: "ClueMac", comment: "Menu bar section: pinned clues")))
             for note in pinned { add(row(for: note)) }
         }
 
@@ -209,7 +222,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
             .sorted { lastUsed($0) > lastUsed($1) }
             .prefix(Self.recentCount)
         if !recent.isEmpty {
-            add(.sectionHeader(title: "Recent"))
+            add(.sectionHeader(title: String(localized: "Recent", table: "ClueMac")))
             for note in recent { add(row(for: note)) }
         }
 
@@ -220,13 +233,18 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
             if groups[note.category] == nil { order.append(note.category) }
             groups[note.category, default: []].append(note)
         }
-        add(.sectionHeader(title: "All clues"))
+        add(.sectionHeader(title: String(localized: "All clues", table: "ClueMac")))
         // Each group is drawn by us: its icon, the names of the clues in it
         // (the icon's own name, like "Retro TV", means little to the user),
         // then its count 6 pt from the chevron. Hovering opens its clues to
         // the side, as usual.
         for category in order {
             let notes = groups[category] ?? []
+            // A group of one is just that clue's row, ready to copy.
+            if notes.count == 1 {
+                add(row(for: notes[0]))
+                continue
+            }
             let names = notes.map { displayTitle(for: $0.title, content: $0.content) }.joined(separator: ", ")
             let group = NSMenuItem(title: names, action: nil, keyEquivalent: "")
             group.view = MenuBarLabelRowView(
@@ -299,6 +317,8 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         guard !protected, let note = sender.representedObject as? Item, let menu = statusItem?.menu,
               sender.menu === menu || sender.menu?.supermenu === menu else { return }
         Clipboard.copy(note.content)
+        // A clicked row already played it when it copied.
+        if (sender.view as? MenuBarItemRowView)?.isConfirming != true { Sounds.play(.copy) }
         // Recent puts it first next time.
         lastCopied[note.id] = Date()
         if lastCopied.count > 50 {
@@ -310,6 +330,13 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     @objc private func refreshMenu() {
         DispatchQueue.main.async { [weak self] in self?.onRefreshRequested?() }
+    }
+
+    @objc private func startNewClue() {
+        DispatchQueue.main.async { [weak self] in
+            AppAppearanceController.showMainWindow()
+            self?.onNewClueRequested?()
+        }
     }
 
     @objc private func openMainWindow() {
@@ -341,9 +368,14 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
 extension AppModel {
     /// Keeps the menu bar list in step with the notes, the account and app
-    /// lock, like menubar_sync_listener.dart.
+    /// lock.
     func watchMenuBar() async {
         MenuBarController.shared.onRefreshRequested = { [engine] in Task { await engine.sync() } }
+        // On top of whatever page is open, so an unsaved edit isn't lost.
+        MenuBarController.shared.onNewClueRequested = { [weak self] in
+            guard let self, path.last != .create else { return }
+            path.append(.create)
+        }
         while !Task.isCancelled {
             let protected = biometricsEnabled
             let owner = userId

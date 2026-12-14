@@ -1,6 +1,8 @@
-// lib/features/items/widgets/note_text_size_sheet.dart
+// The note text size sheet.
 package com.forgottenthings.forgotten_things.items
 
+import androidx.compose.ui.res.stringResource
+import com.forgottenthings.forgotten_things.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -63,9 +65,8 @@ fun TextSizeSheet(initial: Int, onChange: (Int) -> Unit) {
         Modifier.fillMaxWidth().sheetSurface().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp + inset),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(36.dp, 4.dp).background(if (dark) white(0.18f) else Palette.charcoal200, RoundedCornerShape(2.dp)))
-        Spacer(Modifier.height(20.dp))
-        BasicText("Text Size", Modifier.fillMaxWidth(), style = nunito(16f, 700, if (dark) white(0.5f) else Palette.charcoal400))
+        Spacer(Modifier.height(16.dp))
+        BasicText(stringResource(R.string.text_size), Modifier.fillMaxWidth(), style = nunito(16f, 700, if (dark) white(0.5f) else Palette.charcoal400))
         Spacer(Modifier.height(12.dp))
         NoteTextSizeControl(index, showBackground = true) {
             index = it
@@ -85,11 +86,11 @@ fun NoteTextSizeControl(index: Int, showBackground: Boolean, onChange: (Int) -> 
             .padding(horizontal = if (showBackground) 16.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText("A", style = nunito(14f, 700, letters))
+        BasicText(stringResource(R.string.text_size_sample), style = nunito(14f, 700, letters))
         Spacer(Modifier.width(16.dp))
         StepSlider(index, Modifier.weight(1f), onChange)
         Spacer(Modifier.width(16.dp))
-        BasicText("A", style = nunito(22f, 700, letters))
+        BasicText(stringResource(R.string.text_size_sample), style = nunito(22f, 700, letters))
     }
 }
 
@@ -110,6 +111,10 @@ private fun StepSlider(value: Int, modifier: Modifier, onChange: (Int) -> Unit) 
     }
 
     var constraintsWidth by remember { mutableFloatStateOf(0f) }
+    // Drawn and touched in screen positions, so it stays left to right in Arabic.
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+    ) {
     Box(
         modifier
             .height(52.dp)
@@ -143,5 +148,6 @@ private fun StepSlider(value: Int, modifier: Modifier, onChange: (Int) -> Unit) 
                 .boxShadows(200.dp, Shadows.hairline, BoxShadow(Color(0x1A141414), 4f, dy = 1f))
                 .background(thumb, RoundedCornerShape(200.dp)),
         )
+    }
     }
 }

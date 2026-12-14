@@ -1,6 +1,6 @@
 import Foundation
 
-/// Project settings shared with the Flutter app (lib/core/constants/supabase_constants.dart).
+/// Supabase project settings, the same on every Clue client.
 /// The publishable key is meant to ship in clients; row-level security protects the data.
 enum AppConfig {
     static let supabaseURL = URL(string: "https://csvescnsdvgwagxfzsje.supabase.co")!

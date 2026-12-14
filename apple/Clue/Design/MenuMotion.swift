@@ -8,13 +8,19 @@ import SwiftUI
 final class MenuMotion {
     static let shared = MenuMotion()
 
-    static let defaultScale = 0.85
-    static let defaultBlur = 8.0
-    static let defaultDuration = 0.3
-    static let defaultBounce = 0.15
-    static let defaultLongPress = 0.3
-    static let defaultPageBlur = 4.0
-    static let defaultPageDim = 0.05
+    static let defaultScale = 0.66
+    static let defaultBlur = 14.0
+    static let defaultDuration = 0.4
+    static let defaultBounce = 0.2
+    static let defaultLongPress = 0.24
+    static let defaultPageBlur = 5.0
+    static let defaultPageDim = 0.06
+    static let defaultJiggleAngle = 1.6
+    static let defaultJiggleRock = 0.14
+    static let defaultJiggleBob = 0.6
+    static let defaultJiggleBounce = 0.18
+    static let defaultJiggleVariance = 0.025
+    static let defaultJiggleHold = 0.15
 
     /// The size a menu starts at, from 0.5 (half) to 1 (no scaling).
     var scale: Double { didSet { save(scale, "scale") } }
@@ -33,6 +39,20 @@ final class MenuMotion {
     var pageBlur: Double { didSet { save(pageBlur, "backdropBlur") } }
     /// How dark the page behind an open menu gets, 0 to 0.4 (black's opacity).
     var pageDim: Double { didSet { save(pageDim, "pageDim") } }
+    /// The tabs' jiggle while arranging (see Jiggle in HomeView.swift): how far
+    /// each tab rocks either way, in degrees.
+    var jiggleAngle: Double { didSet { save(jiggleAngle, "jiggleAngle") } }
+    /// Seconds for one rock from one side to the other.
+    var jiggleRock: Double { didSet { save(jiggleRock, "jiggleRock") } }
+    /// How far each tab bobs up and down, in points.
+    var jiggleBob: Double { didSet { save(jiggleBob, "jiggleBob") } }
+    /// Seconds for one bob from top to bottom.
+    var jiggleBounce: Double { didSet { save(jiggleBounce, "jiggleBounce") } }
+    /// How much each tab's timing differs from the others, ± seconds.
+    var jiggleVariance: Double { didSet { save(jiggleVariance, "jiggleVariance") } }
+    /// While arranging, how long a tab is held before it can be dragged; a
+    /// quicker swipe scrolls the row instead. Seconds.
+    var jiggleHold: Double { didSet { save(jiggleHold, "jiggleHold") } }
     /// Swiping down on a filter chip opens its color filter, like a long press.
     var swipeForColorFilter: Bool {
         didSet { UserDefaults.standard.set(swipeForColorFilter, forKey: Self.key("swipeForColorFilter")) }
@@ -50,6 +70,21 @@ final class MenuMotion {
         pageBlur = d.object(forKey: Self.key("backdropBlur")) as? Double ?? Self.defaultPageBlur
         pageDim = d.object(forKey: Self.key("pageDim")) as? Double ?? Self.defaultPageDim
         swipeForColorFilter = d.object(forKey: Self.key("swipeForColorFilter")) as? Bool ?? true
+        jiggleAngle = d.object(forKey: Self.key("jiggleAngle")) as? Double ?? Self.defaultJiggleAngle
+        jiggleRock = d.object(forKey: Self.key("jiggleRock")) as? Double ?? Self.defaultJiggleRock
+        jiggleBob = d.object(forKey: Self.key("jiggleBob")) as? Double ?? Self.defaultJiggleBob
+        jiggleBounce = d.object(forKey: Self.key("jiggleBounce")) as? Double ?? Self.defaultJiggleBounce
+        jiggleVariance = d.object(forKey: Self.key("jiggleVariance")) as? Double ?? Self.defaultJiggleVariance
+        jiggleHold = d.object(forKey: Self.key("jiggleHold")) as? Double ?? Self.defaultJiggleHold
+    }
+
+    func resetJiggle() {
+        jiggleAngle = Self.defaultJiggleAngle
+        jiggleRock = Self.defaultJiggleRock
+        jiggleBob = Self.defaultJiggleBob
+        jiggleBounce = Self.defaultJiggleBounce
+        jiggleVariance = Self.defaultJiggleVariance
+        jiggleHold = Self.defaultJiggleHold
     }
 
     func reset() {
@@ -167,6 +202,8 @@ struct FocusBackdrop: View {
                     .compositingGroup()
             }
         }
+        // The hole is in screen positions, which run left to right even in Arabic.
+        .environment(\.layoutDirection, .leftToRight)
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }

@@ -1,5 +1,5 @@
 // Backup & Restore, opened from Settings: export the notes to a
-// `clue-notes` file, or add the notes from one (note_backup_actions.dart).
+// `clue-notes` file, or add the notes from one.
 import ClueKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -22,7 +22,7 @@ struct BackupScreen: View {
     private var text: Color { dark ? .white : Palette.charcoal900 }
     private var secondary: Color { dark ? .white(0.58) : Palette.charcoal500 }
     private var destination: String {
-        model.userId == nil ? "Guest on this device" : model.accountEmail ?? "Your account"
+        model.userId == nil ? String(localized: "Guest on this device") : model.accountEmail ?? String(localized: "Your account")
     }
 
     var body: some View {
@@ -90,13 +90,14 @@ struct BackupScreen: View {
     }
 
     private var countsLabel: String {
-        guard let counts else { return "Your notes" }
-        let notes = counts.notes == 1 ? "1 note" : "\(counts.notes) notes"
-        return counts.archived > 0 ? "\(notes) · \(counts.archived) archived" : notes
+        guard let counts else { return String(localized: "Your notes") }
+        // One plural-ready key: English one reads "1 note".
+        let notes = String(localized: "\(counts.notes) notes")
+        return counts.archived > 0 ? String(localized: "\(notes) · \(counts.archived) archived") : notes
     }
 
     private func actionCard<Button: View>(
-        icon: String, tint: Color, title: String, detail: String, @ViewBuilder button: () -> Button
+        icon: String, tint: Color, title: LocalizedStringKey, detail: LocalizedStringKey, @ViewBuilder button: () -> Button
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
@@ -115,7 +116,7 @@ struct BackupScreen: View {
         .background(GlassCard(radius: 20))
     }
 
-    private func buttonLabel(_ title: String, icon: String, color: Color) -> some View {
+    private func buttonLabel(_ title: LocalizedStringKey, icon: String, color: Color) -> some View {
         HStack(spacing: 8) {
             ClueIcon.line(icon).icon(20, color)
             Text(title).font(.nunito(16, 700)).foregroundStyle(color)
@@ -170,9 +171,9 @@ struct BackupScreen: View {
                 .appending(path: "clue-backup-\(Int64(Date().timeIntervalSince1970 * 1_000_000)).json")
             try data.write(to: url, options: .atomic)
             presentShareSheet(url)
-            status = Status(text: "Backup ready. Save the file somewhere you can find it later.", failed: false)
+            status = Status(text: String(localized: "Backup ready. Save the file somewhere you can find it later."), failed: false)
         } catch {
-            status = Status(text: "Couldn’t export your notes. Check available storage and try again.", failed: true)
+            status = Status(text: String(localized: "Couldn’t export your notes. Check available storage and try again."), failed: true)
         }
     }
 
@@ -185,9 +186,9 @@ struct BackupScreen: View {
             pendingRestore = try NoteBackup.decode(data, userId: model.userId)
             status = nil
         } catch is NoteBackup.Failure {
-            status = Status(text: "This file isn’t a supported Clue backup.", failed: true)
+            status = Status(text: String(localized: "This file isn’t a supported Clue backup."), failed: true)
         } catch {
-            status = Status(text: "Couldn’t read the backup. Check the file and try again.", failed: true)
+            status = Status(text: String(localized: "Couldn’t read the backup. Check the file and try again."), failed: true)
         }
     }
 
@@ -196,10 +197,10 @@ struct BackupScreen: View {
         defer { busy = false }
         do {
             try await model.restoreBackup(notes)
-            status = Status(text: notes.count == 1 ? "1 note restored." : "\(notes.count) notes restored.", failed: false)
+            status = Status(text: String(localized: "\(notes.count) notes restored."), failed: false)
             await loadCounts()
         } catch {
-            status = Status(text: "Couldn’t restore the backup. Check the file and available storage, then try again.", failed: true)
+            status = Status(text: String(localized: "Couldn’t restore the backup. Check the file and available storage, then try again."), failed: true)
         }
     }
 }

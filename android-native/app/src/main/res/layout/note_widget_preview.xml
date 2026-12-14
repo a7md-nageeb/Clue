@@ -48,7 +48,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="Tap to copy"
+        android:text="@string/widget_tap_to_copy"
         android:textColor="@color/widget_text_secondary"
         android:textSize="12sp" />
 </LinearLayout>

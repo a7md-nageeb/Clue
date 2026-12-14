@@ -1,6 +1,8 @@
-// lib/features/items/widgets/item_more_menu.dart and delete_item_sheet.dart.
+// The note more menu and the delete confirmation sheet.
 package com.forgottenthings.forgotten_things.items
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.res.stringResource
 import com.forgottenthings.forgotten_things.ui.MenuLayer
 import com.forgottenthings.forgotten_things.ui.menuPanel
 import androidx.compose.ui.geometry.Offset
@@ -58,6 +60,9 @@ import com.forgottenthings.forgotten_things.ui.DangerButton
 import com.forgottenthings.forgotten_things.ui.Icon
 import com.forgottenthings.forgotten_things.ui.ItemIcon
 import com.forgottenthings.forgotten_things.ui.Palette
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.forgottenthings.forgotten_things.ui.PrimaryButton
 import com.forgottenthings.forgotten_things.ui.SecondaryButton
 import com.forgottenthings.forgotten_things.ui.boxDecoration
 import com.forgottenthings.forgotten_things.ui.boxShadows
@@ -114,10 +119,12 @@ fun MoreMenu(
                 left to top
             }
         }
+        // Placed from screen positions (left to right); in Arabic the offset counts from the right.
+        val ox = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) width - x - menuWidth else x
         MenuLayer(Offset(if (placement is MenuPlacement.At) placement.x.coerceIn(x, x + menuWidth) else x + menuWidth, y)) {
             Column(
                 Modifier
-                    .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                    .offset { IntOffset(ox.roundToInt(), y.roundToInt()) }
                     .width(MENU_WIDTH.dp)
                     .onSizeChanged { menuHeight = it.height.toFloat() }
                     .menuPanel(MENU_RADIUS.dp)
@@ -128,7 +135,7 @@ fun MoreMenu(
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 fun run(action: () -> Unit) { dismiss(); action() }
-                // Laid out like Apple's menus: colors, then Share, Move to Top and
+                // Laid out like Apple's menus: colors, then Share, Pin Clue and
                 // Archive, then Delete in red, with a band between the groups.
                 // Recolors at once, then closes; tapping the picked color again goes back to Default.
                 IconColorDots(
@@ -143,19 +150,20 @@ fun MoreMenu(
                     }
                 }
                 MenuGroupSeparator()
-                MenuRow(R.drawable.ic_line_arrow_from_bracket_up, "Share") { run { notes.share(item) } }
+                MenuRow(R.drawable.ic_line_arrow_from_bracket_up, stringResource(R.string.action_share)) { run { notes.share(item) } }
                 if (item.archivedAt == null) {
                     MenuRow(
-                        if (item.isPinned) R.drawable.ic_line_arrow_from_line_down else R.drawable.ic_line_arrow_to_line_up,
-                        if (item.isPinned) "Remove from Top" else "Move to Top",
+                        // Line thumbtack to pin; the filled one shows it's pinned.
+                        if (item.isPinned) R.drawable.ic_item_thumbtack else R.drawable.ic_line_thumbtack,
+                        stringResource(if (item.isPinned) R.string.action_unpin_clue else R.string.action_pin_clue),
                     ) { run { notes.setPinned(item, !item.isPinned) } }
                 }
                 MenuRow(
                     if (item.archivedAt == null) R.drawable.ic_line_archive else R.drawable.ic_line_inbox,
-                    if (item.archivedAt == null) "Archive" else "Unarchive",
+                    stringResource(if (item.archivedAt == null) R.string.action_archive else R.string.action_unarchive),
                 ) { run { notes.toggleArchived(item) } }
                 MenuGroupSeparator()
-                MenuRow(R.drawable.ic_line_bin, "Delete", color = Palette.deleteRed) {
+                MenuRow(R.drawable.ic_line_bin, stringResource(R.string.action_delete), color = Palette.deleteRed) {
                     run { notes.confirmDelete(item) }
                 }
             }
@@ -208,13 +216,27 @@ val DeleteSheetScrim = Color(0x1F1A1A1A)
  * tinted, like iOS's sheet material, with a 28 pt top radius.
  */
 @Composable
-fun Modifier.sheetSurface(): Modifier {
+fun Modifier.sheetSurface(backdrop: Modifier = Modifier): Modifier {
     val dark = Clue.dark
     val haze = LocalRootHaze.current
     return this
         .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
         .then(if (haze != null) Modifier.glassBlur(haze) { overlayGlass(dark) } else Modifier)
         .glassCard(dark, radius = 0.dp, color = if (dark) white(0.04f) else white(0.3f))
+        // Drawn edge to edge, under the handle (the Support sheet's sky).
+        .then(backdrop)
+        // The grab handle: swipe down to close.
+        .drawWithContent {
+            drawContent()
+            val w = 48.dp.toPx(); val h = 5.dp.toPx()
+            drawRoundRect(
+                if (dark) white(0.18f) else Palette.ocean900.copy(alpha = 0.12f),
+                topLeft = androidx.compose.ui.geometry.Offset((size.width - w) / 2, 10.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(w, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2),
+            )
+        }
+        .padding(top = 12.dp)
 }
 
 /** Blurred, tinted glass for sheets and menus. */
@@ -245,9 +267,9 @@ fun DeleteSheet(item: Item, onCancel: () -> Unit, onDelete: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) { Icon(R.drawable.ic_line_bin, 24.dp, Palette.coral) }
         Spacer(Modifier.height(12.dp))
-        BasicText("Delete Item", style = nunito(18f, 800, text, height = 26f / 18f, letterSpacing = (-0.25).sp))
+        BasicText(stringResource(R.string.delete_item_title), style = nunito(18f, 800, text, height = 26f / 18f, letterSpacing = (-0.25).sp))
         Spacer(Modifier.height(4.dp))
-        BasicText("Are you sure you want to delete this item?", style = nunito(18f, 500, text, height = 26f / 18f))
+        BasicText(stringResource(R.string.delete_item_message), style = nunito(18f, 500, text, height = 26f / 18f))
         Spacer(Modifier.height(24.dp))
         Row(
             Modifier.fillMaxWidth().cardSurface(dark) { glassCard(false) }.padding(12.dp),
@@ -255,17 +277,64 @@ fun DeleteSheet(item: Item, onCancel: () -> Unit, onDelete: () -> Unit) {
         ) {
             ItemIcon(item.icon, 20.dp, Palette.iconColor(item.color, dark))
             Spacer(Modifier.width(12.dp))
-            val label = item.title.trim().ifEmpty { item.content.trim() }.ifEmpty { "Untitled" }
+            val label = item.title.trim().ifEmpty { item.content.trim() }.ifEmpty { stringResource(R.string.untitled) }
             BasicText(label, Modifier.weight(1f), style = nunito(16f, 700, text, height = 24f / 16f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SecondaryButton(onCancel, Modifier.weight(1f).height(48.dp), padding = PaddingValues(12.dp)) {
-                BasicText("Cancel", style = nunito(16f, 700, text))
+                BasicText(stringResource(R.string.action_cancel), style = nunito(16f, 700, text))
             }
             DangerButton(onDelete, Modifier.weight(1f).height(48.dp)) {
-                BasicText("Delete", style = nunito(16f, 700, Palette.charcoal50))
+                BasicText(stringResource(R.string.action_delete), style = nunito(16f, 700, Palette.charcoal50))
             }
         }
+    }
+}
+
+/**
+ * The app's bottom sheet panel, as in the delete confirmation: the shared
+ * sheet surface with 16 pt padding and room for the navigation bar.
+ */
+@Composable
+fun ClueSheet(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .sheetSurface()
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = maxOf(48.dp, 16.dp + inset)),
+        content = content,
+    )
+}
+
+/**
+ * The top of a bottom sheet, as in the unsaved-changes one: a washed icon
+ * circle and a close button, then the title and a line under it. With no
+ * icon, the title sits beside the close button.
+ */
+@Composable
+fun ClueSheetHeader(@androidx.annotation.DrawableRes icon: Int?, title: String, message: String) {
+    val dark = Clue.dark
+    val text = if (dark) Color.White else Palette.ocean900
+    val titleStyle = nunito(18f, 800, text, height = 26f / 18f, letterSpacing = (-0.25).sp)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = if (icon == null) Alignment.CenterVertically else Alignment.Top) {
+            if (icon != null) Box(
+                Modifier.size(48.dp).boxDecoration(
+                    radius = 200.dp,
+                    color = if (dark) Palette.primaryOcean.copy(alpha = 0.16f) else Palette.ocean50,
+                    innerShadows = listOf(BoxShadow(white(if (dark) 0.08f else 0.75f), 4f, dy = 2f), BoxShadow(Color(0x14000000), 4f, dy = -2f)),
+                ),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, 24.dp, Palette.primaryOcean) }
+            else BasicText(title, style = titleStyle)
+        }
+        if (icon != null) {
+            Spacer(Modifier.height(12.dp))
+            BasicText(title, style = titleStyle)
+        }
+        Spacer(Modifier.height(4.dp))
+        BasicText(message, style = nunito(18f, 500, text, height = 26f / 18f))
     }
 }

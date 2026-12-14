@@ -1,8 +1,24 @@
-// lib/features/auth/views/auth_screen.dart on Android: the logo on ocean,
+// Sign-in on Android: the logo on ocean,
 // then a sheet with Google, email and guest. Email slides in sideways.
-// Apple Sign-In is iOS and macOS only, as in the Flutter app.
+// Apple Sign-In is iOS and macOS only.
 package com.forgottenthings.forgotten_things.auth
 
+import com.forgottenthings.forgotten_things.ui.mirrorInRtl
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import com.forgottenthings.forgotten_things.ui.Clue
+import com.forgottenthings.forgotten_things.items.ClueSheetHeader
+import com.forgottenthings.forgotten_things.items.ClueSheet
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.input.pointer.pointerInput
 import android.app.Activity
 import android.util.Log
 import androidx.activity.compose.BackHandler
@@ -14,6 +30,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -73,7 +90,12 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.forgottenthings.forgotten_things.AppConfig
 import com.forgottenthings.forgotten_things.ClueApp
 import com.forgottenthings.forgotten_things.R
+import com.forgottenthings.forgotten_things.SplashState
+import com.forgottenthings.forgotten_things.ui.AnimatedClueLogo
+import androidx.compose.animation.core.EaseOut
+import com.forgottenthings.forgotten_things.ui.roomyBlurLayer
 import com.forgottenthings.forgotten_things.ui.BoxShadow
+import com.forgottenthings.forgotten_things.ui.CLUE_LOGO_INTRO_MS
 import com.forgottenthings.forgotten_things.ui.Icon
 import com.forgottenthings.forgotten_things.ui.Palette
 import com.forgottenthings.forgotten_things.ui.PrimaryButton
@@ -95,6 +117,16 @@ import kotlin.math.roundToInt
 
 private const val TAG = "Clue"
 private val signInCoral = Color(0xFF992929)
+
+// The sign-in colors, light or dark. The first-run screen is always light;
+// Settings' sign-in sheet follows the app.
+private val inkCoral @Composable get() = if (Clue.dark) Palette.coral else signInCoral
+private val inkBlue @Composable get() = if (Clue.dark) Palette.ocean300 else Palette.primaryOcean
+private val inkText @Composable get() = if (Clue.dark) Color.White else Palette.charcoal900
+private val inkMuted @Composable get() = if (Clue.dark) white(0.58f) else Palette.charcoal500
+private val inkRule @Composable get() = if (Clue.dark) white(0.12f) else Palette.ocean100
+private val inkOr @Composable get() = if (Clue.dark) Palette.ocean300 else Palette.primaryOcean
+private val inkToggle @Composable get() = if (Clue.dark) Color.White else Palette.ocean900
 private val buttonHeight = 56.dp
 private val authCurve = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 private val authCurveFlipped = CubicBezierEasing(1f - 0.68f, 0f, 1f - 0.33f, 0f)
@@ -102,16 +134,25 @@ private val authCurveFlipped = CubicBezierEasing(1f - 0.68f, 0f, 1f - 0.33f, 0f)
 @Composable
 fun AuthScreen(app: ClueApp, toasts: ToastCenter) {
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val reveal = remember { Animatable(0f) }
     val email = remember { Animatable(0f) }
     var showingEmail by remember { mutableStateOf(false) }
-    var googleLoading by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        delay(700)
-        reveal.animateTo(1f, tween(1000, easing = authCurve))
+    val splashLifted = SplashState.lifted
+    // Plays the logo's intro here only without a splash (e.g. after signing
+    // out); at launch the splash has just played it.
+    val logoIntro = remember { SplashState.lifted }
+    // The tagline waits for the logo, then fades in out of a blur like the wordmark.
+    val tagline = remember { Animatable(0f) }
+    LaunchedEffect(splashLifted) {
+        // Once the launch splash lifts, the sheet rises: straight away when
+        // the splash played the logo, else as the logo settles.
+        if (!splashLifted) return@LaunchedEffect
+        if (logoIntro) delay(CLUE_LOGO_INTRO_MS - 200)
+        launch { reveal.animateTo(1f, tween(1000, easing = authCurve)) }
+        // The tagline once the logo has finished.
+        if (logoIntro) delay(200)
+        tagline.animateTo(1f, tween(900, easing = EaseOut))
     }
     LaunchedEffect(showingEmail) {
         if (showingEmail) email.animateTo(1f, tween(1000, easing = authCurve))
@@ -119,32 +160,7 @@ fun AuthScreen(app: ClueApp, toasts: ToastCenter) {
     }
     BackHandler(showingEmail) { showingEmail = false }
 
-    fun signInWithGoogle() {
-        if (googleLoading) return
-        googleLoading = true
-        scope.launch {
-            try {
-                val option = GetSignInWithGoogleOption.Builder(AppConfig.GOOGLE_WEB_CLIENT_ID).build()
-                val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-                val credential = CredentialManager.create(context).getCredential(context as Activity, request).credential
-                if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                    error("Unexpected credential")
-                }
-                app.auth.signInWithGoogle(GoogleIdTokenCredential.createFrom(credential.data).idToken)
-                app.didSignIn()
-                toasts.show("Signed in with Google!")
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: GetCredentialCancellationException) {
-                toasts.show("Google Sign-In didn’t complete. Please try again.", isSuccess = false)
-            } catch (error: Exception) {
-                Log.e(TAG, "Google Sign-In failed", error)
-                toasts.show("Google Sign-In failed. Please try again.", isSuccess = false)
-            } finally {
-                googleLoading = false
-            }
-        }
-    }
+    val google = rememberGoogleSignIn(app, toasts)
 
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -153,7 +169,8 @@ fun AuthScreen(app: ClueApp, toasts: ToastCenter) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.primaryOcean)) {
         val body = maxHeight - top
         val width = maxWidth
-        val signInHeight = minOf(268.dp, body * 0.7f)
+        // Tall enough for the guest note's two lines.
+        val signInHeight = minOf(300.dp, body * 0.7f)
         val emailHeight = minOf(400.dp, body * 0.7f)
         val t = email.value
         val visible = signInHeight + (emailHeight - signInHeight) * t
@@ -167,10 +184,11 @@ fun AuthScreen(app: ClueApp, toasts: ToastCenter) {
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painterResource(R.drawable.clue_logo), "Clue", Modifier.height(96.dp))
+                AnimatedClueLogo(height = 96.dp, intro = logoIntro, ready = splashLifted)
                 Spacer(Modifier.height(12.dp))
                 BasicText(
-                    "Fast access to every clue you need",
+                    stringResource(R.string.auth_tagline),
+                    Modifier.roomyBlurLayer(16.dp, blur = 7f * (1f - tagline.value)) { alpha = tagline.value },
                     style = nunito(18f, 500, Palette.charcoal50, letterSpacing = (-0.25).sp).copy(textAlign = TextAlign.Center),
                     maxLines = 1,
                     autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(maxFontSize = 18.sp, minFontSize = 9.sp),
@@ -201,8 +219,8 @@ fun AuthScreen(app: ClueApp, toasts: ToastCenter) {
                         .graphicsLayer { translationX = -t * shift },
                 ) {
                     if (t < 1f) SignInContent(
-                        googleLoading = googleLoading,
-                        onGoogle = ::signInWithGoogle,
+                        googleLoading = google.loading,
+                        onGoogle = google.start,
                         onEmail = { if (reveal.value >= 1f) showingEmail = true },
                         onGuest = { app.settings.setGuestMode(true) },
                     )
@@ -219,7 +237,7 @@ fun AuthScreen(app: ClueApp, toasts: ToastCenter) {
 }
 
 @Composable
-private fun SignInContent(googleLoading: Boolean, onGoogle: () -> Unit, onEmail: () -> Unit, onGuest: () -> Unit) {
+private fun SignInContent(googleLoading: Boolean, onGoogle: () -> Unit, onEmail: () -> Unit, onGuest: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
         PrimaryButton(onGoogle, Modifier.fillMaxWidth().height(buttonHeight), padding = PaddingValues(horizontal = 12.dp)) {
             if (googleLoading) {
@@ -227,27 +245,109 @@ private fun SignInContent(googleLoading: Boolean, onGoogle: () -> Unit, onEmail:
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(R.drawable.ic_google_logo, 24.dp, Palette.charcoal50)
                 Spacer(Modifier.width(8.dp))
-                BasicText("Continue with Google", style = nunito(16f, 700, Palette.charcoal50))
+                BasicText(stringResource(R.string.auth_continue_google), style = nunito(16f, 700, Palette.charcoal50))
             }
         }
         Spacer(Modifier.height(16.dp))
         SecondaryButton(onEmail, Modifier.fillMaxWidth().height(buttonHeight), padding = PaddingValues(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(R.drawable.ic_item_envelope_simple, 24.dp, signInCoral)
+                Icon(R.drawable.ic_item_envelope_simple, 24.dp, inkBlue)
                 Spacer(Modifier.width(12.dp))
-                BasicText("Continue with email", style = nunito(16f, 700, signInCoral))
+                BasicText(stringResource(R.string.auth_continue_email), style = nunito(16f, 700, inkBlue))
             }
         }
+        if (onGuest == null) return@Column
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).height(2.dp).background(Palette.ocean100))
-            BasicText("OR", Modifier.padding(horizontal = 8.dp), style = nunito(16f, 700, Palette.primaryOcean))
-            Box(Modifier.weight(1f).height(2.dp).background(Palette.ocean100))
+            Box(Modifier.weight(1f).height(2.dp).background(inkRule))
+            BasicText(stringResource(R.string.auth_or), Modifier.padding(horizontal = 8.dp), style = nunito(16f, 700, inkOr))
+            Box(Modifier.weight(1f).height(2.dp).background(inkRule))
         }
         Spacer(Modifier.height(16.dp))
         SecondaryButton(onGuest, Modifier.fillMaxWidth().height(buttonHeight), padding = PaddingValues(horizontal = 16.dp)) {
-            BasicText("Continue as Guest", style = nunito(16f, 700, signInCoral))
+            BasicText(stringResource(R.string.auth_continue_guest), style = nunito(16f, 700, inkCoral))
         }
+        Spacer(Modifier.height(8.dp))
+        BasicText(
+            stringResource(R.string.auth_guest_note),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            style = nunito(13f, 400, inkMuted).copy(textAlign = TextAlign.Center),
+        )
+    }
+}
+
+/** Google sign-in, shared by the first-run screen and Settings' sign-in sheet. */
+private class GoogleSignIn(val loading: Boolean, val start: () -> Unit)
+
+@Composable
+private fun rememberGoogleSignIn(app: ClueApp, toasts: ToastCenter): GoogleSignIn {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    var googleLoading by remember { mutableStateOf(false) }
+    fun signInWithGoogle() {
+        if (googleLoading) return
+        googleLoading = true
+        scope.launch {
+            try {
+                val option = GetSignInWithGoogleOption.Builder(AppConfig.GOOGLE_WEB_CLIENT_ID).build()
+                val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                val credential = CredentialManager.create(context).getCredential(context as Activity, request).credential
+                if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    error("Unexpected credential")
+                }
+                app.auth.signInWithGoogle(GoogleIdTokenCredential.createFrom(credential.data).idToken)
+                app.didSignIn()
+                toasts.show(resources.getString(R.string.toast_signed_in_google))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: GetCredentialCancellationException) {
+                toasts.show(resources.getString(R.string.error_google_incomplete), isSuccess = false)
+            } catch (error: Exception) {
+                Log.e(TAG, "Google Sign-In failed", error)
+                toasts.show(resources.getString(R.string.error_google_failed), isSuccess = false)
+            } finally {
+                googleLoading = false
+            }
+        }
+    }
+    return GoogleSignIn(googleLoading, ::signInWithGoogle)
+}
+
+/**
+ * Settings' Sign in for a guest: Google and email in the app's bottom
+ * sheet, without the guest option or the first-run splash. Closes itself once
+ * signed in. Same as SignInSheet in AuthScreen.swift.
+ */
+@Composable
+fun SignInSheet(app: ClueApp, toasts: ToastCenter, onClose: () -> Unit) {
+    val google = rememberGoogleSignIn(app, toasts)
+    var showingEmail by remember { mutableStateOf(false) }
+    val userId by app.userId.collectAsState()
+    LaunchedEffect(userId) { if (userId != null) onClose() }
+    BackHandler(showingEmail) { showingEmail = false }
+    val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    ClueSheet {
+        AnimatedContent(
+            showingEmail,
+            Modifier.pointerInput(Unit) { detectTapGestures { } },
+            transitionSpec = {
+                val dir = if (targetState) 1 else -1
+                (slideInHorizontally(tween(400, easing = authCurve)) { it * dir } + fadeIn()) togetherWith
+                    (slideOutHorizontally(tween(400, easing = authCurve)) { -it * dir } + fadeOut())
+            },
+            label = "signInSheet",
+        ) { email ->
+            if (email) {
+                EmailContent(app, toasts, onBack = { showingEmail = false })
+            } else Column(Modifier.fillMaxWidth()) {
+                ClueSheetHeader(R.drawable.ic_line_person_plus, stringResource(R.string.action_sign_in), stringResource(R.string.auth_sheet_message))
+                Spacer(Modifier.height(24.dp))
+                SignInContent(google.loading, google.start, onEmail = { showingEmail = true }, onGuest = null)
+            }
+        }
+        // Keeps the email form above the keyboard.
+        Spacer(Modifier.height(keyboard))
     }
 }
 
@@ -257,6 +357,7 @@ private val emailPattern = Regex("""[\w\-.]+@([\w-]+\.)+[\w-]{2,4}""")
 private fun EmailContent(app: ClueApp, toasts: ToastCenter, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val resources = LocalResources.current
     val passwordFocus = remember { FocusRequester() }
     var isSignUp by remember { mutableStateOf(false) }
     var address by remember { mutableStateOf("") }
@@ -269,13 +370,13 @@ private fun EmailContent(app: ClueApp, toasts: ToastCenter, onBack: () -> Unit) 
         if (loading) return
         val trimmed = address.trim()
         emailError = when {
-            trimmed.isEmpty() -> "Please enter your email"
-            !emailPattern.matches(trimmed) -> "Please enter a valid email address"
+            trimmed.isEmpty() -> resources.getString(R.string.error_email_empty)
+            !emailPattern.matches(trimmed) -> resources.getString(R.string.error_email_invalid)
             else -> null
         }
         passwordError = when {
-            password.isEmpty() -> "Please enter your password"
-            password.length < 6 -> "Password must be at least 6 characters"
+            password.isEmpty() -> resources.getString(R.string.error_password_empty)
+            password.length < 6 -> resources.getString(R.string.error_password_short)
             else -> null
         }
         if (emailError != null || passwordError != null) return
@@ -285,12 +386,12 @@ private fun EmailContent(app: ClueApp, toasts: ToastCenter, onBack: () -> Unit) 
                 if (isSignUp) {
                     app.auth.signUp(trimmed, password)
                     app.didSignIn()
-                    toasts.show("Account created! Check your email for verification.")
+                    toasts.show(resources.getString(R.string.toast_account_created))
                     isSignUp = false
                 } else {
                     app.auth.signIn(trimmed, password)
                     app.didSignIn()
-                    toasts.show("Welcome back!")
+                    toasts.show(resources.getString(R.string.toast_welcome_back))
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -298,7 +399,7 @@ private fun EmailContent(app: ClueApp, toasts: ToastCenter, onBack: () -> Unit) 
                 toasts.show(error.description ?: error.error, isSuccess = false)
             } catch (error: Exception) {
                 Log.e(TAG, "Email sign-in failed", error)
-                toasts.show(error.message ?: "Sign-in failed. Please try again.", isSuccess = false)
+                toasts.show(error.message ?: resources.getString(R.string.error_sign_in_failed), isSuccess = false)
             } finally {
                 loading = false
             }
@@ -308,11 +409,11 @@ private fun EmailContent(app: ClueApp, toasts: ToastCenter, onBack: () -> Unit) 
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SecondaryButton({ focusManager.clearFocus(); onBack() }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                Icon(R.drawable.ic_line_arrow_left, 24.dp, Palette.charcoal900)
+                Icon(R.drawable.ic_line_arrow_left, 24.dp, inkText, Modifier.mirrorInRtl())
             }
             BasicText(
-                "Sign in with email", Modifier.weight(1f),
-                style = nunito(24f, 700, Palette.charcoal900, letterSpacing = (-0.06).sp).copy(textAlign = TextAlign.Center),
+                stringResource(R.string.auth_email_title), Modifier.weight(1f),
+                style = nunito(24f, 700, inkText, letterSpacing = (-0.06).sp).copy(textAlign = TextAlign.Center),
             )
             Spacer(Modifier.width(48.dp))
         }
@@ -320,13 +421,13 @@ private fun EmailContent(app: ClueApp, toasts: ToastCenter, onBack: () -> Unit) 
         ModeToggle(isSignUp) { isSignUp = it }
         Spacer(Modifier.height(32.dp))
         AuthField(
-            R.drawable.ic_item_envelope_simple, "Email", address, { address = it }, emailError,
+            R.drawable.ic_item_envelope_simple, stringResource(R.string.auth_email), address, { address = it }, emailError,
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
             actions = KeyboardActions(onNext = { passwordFocus.requestFocus() }),
         )
         Spacer(Modifier.height(16.dp))
         AuthField(
-            R.drawable.ic_item_lock_locked, "Password", password, { password = it }, passwordError,
+            R.drawable.ic_item_lock_locked, stringResource(R.string.auth_password), password, { password = it }, passwordError,
             secure = true,
             modifier = Modifier.focusRequester(passwordFocus),
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -335,7 +436,7 @@ private fun EmailContent(app: ClueApp, toasts: ToastCenter, onBack: () -> Unit) 
         Spacer(Modifier.height(32.dp))
         PrimaryButton(::submit, Modifier.fillMaxWidth().height(buttonHeight), padding = PaddingValues(horizontal = 12.dp)) {
             if (loading) CircularProgressIndicator(Modifier.size(24.dp), color = Palette.charcoal50, strokeWidth = 2.5.dp)
-            else BasicText(if (isSignUp) "Create Account" else "Sign in", style = nunito(16f, 700, Palette.charcoal50))
+            else BasicText(stringResource(if (isSignUp) R.string.auth_create_account else R.string.action_sign_in), style = nunito(16f, 700, Palette.charcoal50))
         }
     }
 }
@@ -366,15 +467,15 @@ private fun AuthField(
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, 24.dp, signInCoral)
+            Icon(icon, 24.dp, inkCoral)
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
-                if (value.isEmpty()) BasicText(hint, style = nunito(16f, 500, Palette.charcoal500))
+                if (value.isEmpty()) BasicText(hint, style = nunito(16f, 500, inkMuted))
                 BasicTextField(
                     value, onChange, modifier.fillMaxWidth(),
                     singleLine = true,
-                    textStyle = nunito(16f, 500, Palette.charcoal900),
-                    cursorBrush = SolidColor(Palette.charcoal900),
+                    textStyle = nunito(16f, 500, inkText),
+                    cursorBrush = SolidColor(inkText),
                     keyboardOptions = keyboard,
                     keyboardActions = actions,
                     visualTransformation = if (secure) PasswordVisualTransformation() else VisualTransformation.None,
@@ -406,9 +507,9 @@ private fun ModeToggle(isSignUp: Boolean, onChange: (Boolean) -> Unit) {
         val left by animateDpAsState(if (isSignUp) segment + gap else 0.dp, tween(250, easing = authCurve), label = "mode")
         Box(Modifier.offset(x = left).width(segment).fillMaxHeight().primarySurface())
         Row(Modifier.fillMaxSize()) {
-            ModeLabel("Sign in", !isSignUp, Modifier.weight(1f)) { onChange(false) }
+            ModeLabel(stringResource(R.string.action_sign_in), !isSignUp, Modifier.weight(1f)) { onChange(false) }
             Spacer(Modifier.width(gap))
-            ModeLabel("Create Account", isSignUp, Modifier.weight(1f)) { onChange(true) }
+            ModeLabel(stringResource(R.string.auth_create_account), isSignUp, Modifier.weight(1f)) { onChange(true) }
         }
     }
 }
@@ -416,6 +517,6 @@ private fun ModeToggle(isSignUp: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun ModeLabel(text: String, active: Boolean, modifier: Modifier, onTap: () -> Unit) {
     Box(modifier.fillMaxHeight().tap(onTap = onTap), contentAlignment = Alignment.Center) {
-        BasicText(text, style = nunito(16f, 700, if (active) Palette.charcoal50 else Palette.ocean900, height = 24f / 16f), maxLines = 1)
+        BasicText(text, style = nunito(16f, 700, if (active) Palette.charcoal50 else inkToggle, height = 24f / 16f), maxLines = 1)
     }
 }

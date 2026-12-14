@@ -9,9 +9,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * The `clue-notes` version 1 backup file, the same format the Flutter app
- * exports (lib/core/database/note_backup.dart) and NoteBackup.swift reads,
- * so backups move between all of them.
+ * The `clue-notes` version 1 backup file, the same format as
+ * NoteBackup.swift, so backups move between all Clue apps. It still reads
+ * files the old Flutter app exported.
  */
 object NoteBackup {
     sealed class Failure(message: String) : Exception(message) {

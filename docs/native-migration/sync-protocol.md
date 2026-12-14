@@ -1,6 +1,6 @@
 # Sync protocol
 
-How a Clue client keeps its local SQLite copy of `items` in step with Supabase. The Flutter code in `lib/core/sync/` and `lib/core/database/database.dart` is the reference. The fixtures in [fixtures/](fixtures/) pin the exact behaviour, and every native client must pass them.
+How a Clue client keeps its local SQLite copy of `items` in step with Supabase. The fixtures in [fixtures/](fixtures/) pin the exact behaviour and are the reference; every client must pass them. The rules were first written in the Flutter app (`lib/core/sync/` and `lib/core/database/database.dart`, at the git tag `flutter-final`).
 
 ## Server side (unchanged)
 
@@ -80,4 +80,4 @@ Every pass remembers which account it started for. If the account changes or sig
 
 ## Backup format
 
-Export and import use JSON `{"format":"clue-notes","version":1,"exported_at":…,"notes":[{title, content, icon, pinned, show_in_menu_bar, show_archived_in_menu_bar, created_at, archived_at, icon_color?}]}`. `icon_color` is written only when it isn't grey; a missing or unknown value imports as grey. Import creates new UUIDs, sets `updated_at = now`, and marks notes `pending_insert` when signed in (`synced` in guest mode). It inserts and never overwrites. See `lib/core/database/note_backup.dart`.
+Export and import use JSON `{"format":"clue-notes","version":1,"exported_at":…,"notes":[{title, content, icon, pinned, show_in_menu_bar, show_archived_in_menu_bar, created_at, archived_at, icon_color?}]}`. `icon_color` is written only when it isn't grey; a missing or unknown value imports as grey. Import creates new UUIDs, sets `updated_at = now`, and marks notes `pending_insert` when signed in (`synced` in guest mode). It inserts and never overwrites. The Flutter version was `lib/core/database/note_backup.dart` (tag `flutter-final`).

@@ -1,4 +1,4 @@
-// The menu bar note row, from macos/Runner/MenuBarItemRowView.swift.
+// The menu bar note row.
 import AppKit
 
 private final class NonInteractiveImageView: NSImageView {
@@ -68,12 +68,7 @@ final class MenuBarItemRowView: NSView {
     titleField.translatesAutoresizingMaskIntoConstraints = false
     addSubview(titleField)
 
-    copyIconView.image = NSImage(
-      systemSymbolName: "doc.on.doc",
-      accessibilityDescription: "Copy"
-    )?.withSymbolConfiguration(
-      NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)
-    )
+    copyIconView.image = Self.symbol("doc.on.doc", String(localized: "Copy", table: "ClueMac"))
     copyIconView.imageScaling = .scaleProportionallyDown
     copyIconView.translatesAutoresizingMaskIntoConstraints = false
     addSubview(copyIconView)
@@ -155,10 +150,41 @@ final class MenuBarItemRowView: NSView {
     }
   }
 
+  /// True from a click until the menu closes; the controller skips its own sound then.
+  private(set) var isConfirming = false
+
+  /// Copies, then confirms it the way a Mac menu does: the copy icon turns
+  /// into a checkmark and the row blinks once before the whole menu closes.
   private func activateRow() {
+    guard !isConfirming else { return }
+    isConfirming = true
+    // The top menu, found now: copying rebuilds the rows, and this row may
+    // sit in a group's submenu.
+    var root = enclosingMenuItem?.menu
+    while let parent = root?.supermenu { root = parent }
     copyToClipboard()
-    onActivate?()
-    enclosingMenuItem?.menu?.cancelTracking()
+    Sounds.play(.copy)
+    copyIconView.image = Self.symbol("checkmark", String(localized: "Copied", table: "ClueMac"))
+    NSAccessibility.post(element: self, notification: .announcementRequested,
+                         userInfo: [.announcement: String(localized: "Copied", table: "ClueMac"), .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    after(0.08) { self.updateAppearance(highlighted: false) }
+    after(0.16) { self.updateAppearance(highlighted: true) }
+    after(0.4) {
+      root?.cancelTracking()
+      self.onActivate?()
+      self.copyIconView.image = Self.symbol("doc.on.doc", String(localized: "Copy", table: "ClueMac"))
+      self.isConfirming = false
+    }
+  }
+
+  /// Runs while the menu is tracking too.
+  private func after(_ delay: TimeInterval, _ work: @escaping () -> Void) {
+    RunLoop.main.add(Timer(timeInterval: delay, repeats: false) { _ in work() }, forMode: .common)
+  }
+
+  private static func symbol(_ name: String, _ label: String) -> NSImage? {
+    NSImage(systemSymbolName: name, accessibilityDescription: label)?
+      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 11, weight: .regular))
   }
 
   private var isHighlightedRow = false

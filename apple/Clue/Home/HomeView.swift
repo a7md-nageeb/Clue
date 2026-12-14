@@ -1,15 +1,27 @@
-// The notes list, matching lib/features/items/views/home_screen.dart.
+// The notes list.
 import ClueKit
 import SwiftUI
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.layoutDirection) private var layoutDirection
 
     @State private var notes: [Item] = []
+    /// The first notes have been read, so an empty list really is empty
+    /// (not "Nothing is here" flashing before the notes arrive).
+    @State private var notesLoaded = false
+    /// A pull to refresh is loading; the header logo breathes meanwhile.
+    @State private var refreshing = false
+    /// A finger is on the list. The refresh starts mid-pull, but the logo waits for the release.
+    @State private var listHeld = false
     @State private var counts: [CategoryCount] = []
     @State private var search = ""
     @State private var selectedCategory: String?
+    /// The icon chips are jiggling, ready to be dragged into a new order.
+    @State private var arrangingChips = false
+    /// The tab order when arranging started, for Cancel.
+    @State private var orderBeforeArranging: [String] = []
     /// The color filter, set by long pressing a chip. It belongs to the
     /// picked chip (All included), so picking another chip clears it.
     @State private var selectedColor: IconColor?
@@ -25,7 +37,37 @@ struct HomeView: View {
     @State private var searchBarFrame: CGRect = .zero
     @State private var openSwipeId: String?
     @State private var scrollOffset: CGFloat = 0
+    /// How far the list is pulled down to refresh; the logo winds back over the same distance.
+    private static let refreshPull: CGFloat = 60
+
+    /// This pull already refreshed; set again only once the finger lifts.
+    @State private var pullRefreshed = false
+
+    private func refresh() {
+        pullRefreshed = true
+        refreshing = true
+        // A firm tap the moment the pull is far enough.
+        Haptics.threshold()
+        Task { await sync() }
+    }
+
+    private func sync() async {
+        refreshing = true
+        await model.engine.sync()
+        refreshing = false
+    }
     @State private var pageKey = 0
+    /// True while a fresh list (launch, or a new tab, color or sort) staggers in.
+    @State private var staggerActive = true
+    /// Bumped when a fresh list arrives; rebuilds the rows so they rise in again.
+    @State private var listGeneration = 0
+    /// The tab, color and sort the list last staggered for. Typing a search
+    /// doesn't restagger, so results don't jump with every key.
+    @State private var staggeredKey: QueryKey?
+    /// Holds the first card back a moment, so the launch stagger plays as
+    /// the splash clears rather than under it.
+    @State private var staggerLead: Double = 0
+    private let splash = SplashState.shared
     @FocusState private var searchFocused: Bool
 
     private var dark: Bool { scheme == .dark }
@@ -36,6 +78,16 @@ struct HomeView: View {
     /// chips show All while there is text in the search bar.
     /// The icon a new note from the + button starts with; nil for other ways in (widgets).
     @State private var createIcon: String?
+    /// The + button a new note grows out of, while that note is open.
+    @State private var createSource: String?
+    /// Where each + button sits in the page stack (the Mac's expand).
+    @State private var createFrames: [String: CGRect] = [:]
+    /// The new clue whose card has risen in (see `heldNewNote`).
+    @State private var revealedNewNote: String?
+    /// Cards removed while a page covered home (see `showRemovals`).
+    @State private var leavingNotes: [LeavingNote] = []
+    @Namespace private var createNamespace
+    private static let pageStackSpace = "pageStack"
 
     private var activeCategory: String? {
         guard searchTerm.isEmpty else { return nil }
@@ -58,7 +110,16 @@ struct HomeView: View {
         // iOS pushes pages in from the right and back out, natively.
         NavigationStack(path: $model.path) {
             content
-                .onChange(of: model.path.isEmpty) { _, empty in if empty { createIcon = nil } }
+                .onChange(of: model.path.isEmpty) { _, empty in
+                    guard empty else { return }
+                    createIcon = nil
+                    revealNewNote()
+                    releaseLeavingNotes()
+                    // A card that never arrives (another tab, say) isn't held for good.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { revealNewNote(animated: false) }
+                    // After the note has zoomed back into its button.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if model.path.isEmpty { createSource = nil } }
+                }
                 .hiddenNavigationBar()
                 .navigationDestination(for: Route.self, destination: destination)
         }
@@ -67,32 +128,62 @@ struct HomeView: View {
         // move in and move out as iOS from a stack of our own.
         GeometryReader { geo in
             let depth = model.path.count
+            // A new note opened from + grows out of it; home stays put under it.
+            let expanding = model.path.last == .create ? createSource.flatMap { createFrames[$0] } : nil
             ZStack {
                 content
-                    .offset(x: depth > 0 ? -geo.size.width * 0.3 : 0)
+                    .offset(x: depth > 0 && expanding == nil ? -geo.size.width * 0.3 : 0)
                 ForEach(Array(model.path.enumerated()), id: \.offset) { index, route in
+                    let origin = route == .create ? createSource.flatMap { createFrames[$0] } : nil
                     destination(route)
                         .frame(width: geo.size.width, height: geo.size.height)
                         .shadow(color: .black.opacity(0.12), radius: 12)
                         .offset(x: index < depth - 1 ? -geo.size.width * 0.3 : 0)
-                        .transition(.move(edge: .trailing))
+                        .transition(origin.map { .expand(from: $0, in: geo.size) } ?? .move(edge: .trailing))
                         .zIndex(Double(index + 1))
                         .environment(\.popPage) { if !model.path.isEmpty { model.path.removeLast() } }
                 }
             }
-            .animation(.timingCurve(0.2, 0.9, 0.3, 1, duration: 0.35), value: depth)
+            .animation(expanding != nil || (depth == 0 && createSource != nil)
+                       ? ExpandTransition.animation
+                       : .timingCurve(0.2, 0.9, 0.3, 1, duration: 0.35), value: depth)
+            .coordinateSpace(.named(Self.pageStackSpace))
         }
-        .clipped()
-        .onChange(of: model.path.isEmpty) { _, empty in if empty { createIcon = nil } }
+        // Clip only the sides, for pages sliding in: the page background and
+        // the top glow run up under the hidden title bar, so clipping the top
+        // too would leave a bare strip behind the window buttons.
+        .clipShape(SidesClip())
+        .onChange(of: model.path.isEmpty) { _, empty in
+            guard empty else { return }
+            createIcon = nil
+            revealNewNote()
+            releaseLeavingNotes()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { revealNewNote(animated: false) }
+            // After the note has shrunk back into its button.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if model.path.isEmpty { createSource = nil } }
+        }
         #endif
     }
 
     @ViewBuilder
     private func destination(_ route: Route) -> some View {
         switch route {
-        case .create: NoteScreen(item: nil, initialIcon: createIcon, initialColor: createColor)
+        case .create:
+            let note = NoteScreen(item: nil, initialIcon: createIcon, initialColor: createColor)
+            #if os(iOS)
+            // Zooms out of the + button that opened it; back slides out like any page.
+            if let createSource {
+                note.navigationTransition(.zoom(sourceID: createSource, in: createNamespace))
+                    .zoomOpenOnly()
+            } else {
+                note
+            }
+            #else
+            note
+            #endif
         case let .detail(note): NoteScreen(item: note)
         case .archive: ArchiveScreen()
+        case .menu: MenuScreen()
         case .settings: SettingsScreen()
         case .backup: BackupScreen()
         case .developerTools: DeveloperToolsScreen()
@@ -104,21 +195,32 @@ struct HomeView: View {
         GeometryReader { geo in
             let top = geo.safeAreaInsets.top
             let bottom = geo.safeAreaInsets.bottom
-            let maxExtent = top + 104 + (hasTags ? 52 : 0)
-            let minExtent = hasTags ? top + 68 : 0
+            // Arranging adds the Cancel and Save Changes buttons under the tabs.
+            let arrangeExtent: CGFloat = hasTags && arrangingChips ? 44 + 12 : 0
+            let maxExtent = top + 104 + (hasTags ? 52 : 0) + arrangeExtent
+            let minExtent = hasTags ? top + 68 + arrangeExtent : 0
 
             ZStack(alignment: .top) {
                 Palette.background(dark).ignoresSafeArea()
 
+                ScrollViewReader { listProxy in
                 ScrollView {
                     VStack(spacing: 0) {
                         Color.clear.frame(height: maxExtent)
                         if notes.isEmpty {
-                            emptyState
-                                .frame(height: max(0, geo.size.height + top + bottom - maxExtent - (Self.barInset + 64 + 32)))
+                            // Centred on the whole window, whose height the keyboard,
+                            // the bar and the tabs don't change, so it stays put. The
+                            // slot fills the rest of the window below the header; its
+                            // middle sits half the header below the window's, so the
+                            // content moves up by that much.
+                            if notesLoaded {
+                                emptyState
+                                    .offset(y: -maxExtent / 2)
+                                    .frame(height: max(0, geo.size.height + top + bottom - maxExtent))
+                            }
                         } else {
                             LazyVStack(spacing: 12) {
-                                ForEach(notes) { note in
+                                ForEach(Array(shownNotes.enumerated()), id: \.element.id) { index, note in
                                     NoteRow(
                                         note: note,
                                         dark: dark,
@@ -129,32 +231,65 @@ struct HomeView: View {
                                             openSwipeId = open ? note.id : (openSwipeId == note.id ? nil : openSwipeId)
                                         },
                                         onTap: {
-                                            if openSwipeId == note.id { openSwipeId = nil } else { model.path.append(.detail(note)) }
+                                            if arrangingChips { withAnimation(.snappy) { arrangingChips = false } }
+                                            else if openSwipeId == note.id { openSwipeId = nil } else { model.path.append(.detail(note)) }
                                         },
                                         onLongPress: { frame in
                                             openSwipeId = nil
-                                            Haptics.longPress()
-                                            model.menuRequest = MoreMenuRequest(item: note, source: frame)
+                                            Haptics.menuOpen()
+                                            model.menuRequest = MoreMenuRequest(
+                                                item: note, source: frame,
+                                                lifted: AnyView(NoteCardFace(note: note, dark: dark, textSizeIndex: model.noteTextSizeIndex))
+                                            )
                                         },
                                         onCopy: { copy(note) },
                                         onArchive: { Task { await model.toggleArchived(note) } },
-                                        onDelete: { model.requestDelete(note) }
+                                        onDelete: { model.requestDelete(note) },
+                                        entranceDelay: note.id == model.newNoteId
+                                            ? Self.newNoteLead
+                                            : staggerActive && index < 10 ? staggerLead + Double(index) * 0.035 : nil
                                     )
+                                    // Leaving: sinks and fades (appearing is NoteRow's own rise).
+                                    .transition(.asymmetric(insertion: .identity, removal: .opacity.combined(with: .offset(y: 20))))
                                 }
                             }
+                            .id(listGeneration)
                             .padding(.horizontal, 20)
                             .padding(.top, 6)
                             .padding(.bottom, Self.barInset + 64 + 32)
                         }
                     }
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
                 .scrollDismissesKeyboard(.immediately)
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
                     scrollOffset = y
+                    #if os(iOS)
+                    // Our own pull to refresh: the system's needs a much longer pull.
+                    if listHeld, -y >= Self.refreshPull, !refreshing, !pullRefreshed { refresh() }
+                    #endif
                 }
-                .refreshable { await model.engine.sync() }
+                .onScrollPhaseChange { _, phase in
+                    listHeld = phase == .interacting
+                    #if os(iOS)
+                    // Ready the refresh tap as a drag starts, so it lands on time.
+                    if listHeld { Haptics.prepareThreshold() } else { pullRefreshed = false }
+                    #endif
+                }
+                #if os(macOS)
+                .refreshable { await sync() }
+                #endif
                 .ignoresSafeArea()
+                // The new clue's card arrives after home is back: rise it in then.
+                .onChange(of: heldNewNote.map { id in notes.contains { $0.id == id } } ?? false) { _, has in
+                    if has { revealNewNote() }
+                }
+                // Back on home with a new clue: bring its card into view if needed.
+                .onChange(of: heldNewNote) { held, now in
+                    guard let id = held, now == nil else { return }
+                    withAnimation(Self.newNoteRise) { listProxy.scrollTo(id) }
+                }
+                }
 
                 header(top: top, maxExtent: maxExtent, minExtent: minExtent)
 
@@ -175,6 +310,20 @@ struct HomeView: View {
             await observeNotes()
         }
         .task(id: model.userId) { await observeCounts() }
+        // A cold launch: the list played under the splash, so it plays again
+        // as the splash lifts. Rows reset while the splash is still opaque.
+        .onChange(of: splash.lifted) { _, lifted in
+            guard lifted, !splash.skipped else { return }
+            staggerLead = 0.15
+            staggerActive = true
+            listGeneration += 1
+        }
+        // The stagger ends once the fresh rows are in, so rows scrolled
+        // into view later use the plain fade.
+        .task(id: listGeneration) {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { staggerActive = false }
+        }
     }
 
     // MARK: Header (_TopNavDelegate)
@@ -206,6 +355,14 @@ struct HomeView: View {
                 }
             }
 
+            // The top glow sits in the header, over its frosted backing, so it
+            // stays in the title bar once scrolled: shorter and fainter there.
+            GeometryReader { box in
+                let glow = TopGlowTuning.shared.style(dark: dark)
+                TopGlow(style: glow, reach: top + glow.depth * (1 - 0.5 * progress), width: box.size.width)
+                    .opacity(1 - 0.45 * progress)
+            }
+
             logoRow
                 .padding(.horizontal, 20)
                 .offset(y: top + 16 - shrink)
@@ -213,33 +370,45 @@ struct HomeView: View {
                 .frame(maxHeight: .infinity, alignment: .top)
 
             if hasTags {
-                tagsRow
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 20)
+                VStack(spacing: 12) {
+                    tagsRow
+                    if arrangingChips {
+                        arrangeButtons.transition(.opacity.combined(with: .offset(y: -8)))
+                    }
+                }
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 20)
             }
         }
         .frame(height: height)
-        .clipped()
+        // Clipped at the top and sides only: without tags the header is
+        // shorter than the glow, which flows on down over the page.
+        .clipShape(OpenBottom())
+        // While arranging, a tap anywhere in the header outside its buttons
+        // and tabs ends arranging, keeping the new order.
+        .contentShape(Rectangle())
+        .gesture(
+            TapGesture().onEnded { withAnimation(.snappy) { arrangingChips = false } },
+            including: arrangingChips ? .all : .subviews
+        )
         .ignoresSafeArea(edges: .top)
     }
 
     private var logoRow: some View {
         HStack {
-            Image("clue_logo")
-                .resizable()
-                .scaledToFit()
-                .frame(height: 48)
+            // Still until tapped or pulled. Pulling winds it back (refreshPull reaches
+            // the first frame) and holds while the finger stays down. On release
+            // the icon breathes while the refresh loads, then the rest plays.
+            AnimatedClueLogo(height: 48, intro: false, loading: refreshing, pull: max(0, -scrollOffset) / Self.refreshPull, held: listHeld)
             Spacer()
             GlassEffectContainer(spacing: 12) {
               HStack(spacing: 12) {
-                SecondaryButton(action: { model.path.append(.archive) }) {
-                    ClueIcon.line("archive").icon(24, dark ? .white : Palette.charcoal900)
+                // Account, Archive, Settings, tips and downloads live in the menu.
+                SecondaryButton(action: { model.path.append(.menu) }) {
+                    ClueIcon.line("menu").icon(24, dark ? .white : Palette.charcoal900)
                 }
                 .frame(width: 48, height: 48)
-                SecondaryButton(action: { model.path.append(.settings) }) {
-                    ClueIcon.line("gear").icon(24, dark ? .white : Palette.charcoal900)
-                }
-                .frame(width: 48, height: 48)
+                .accessibilityLabel("Menu")
               }
             }
         }
@@ -247,11 +416,14 @@ struct HomeView: View {
 
     private var tagsRow: some View {
         HStack(spacing: 0) {
+            // While arranging, All stays put, dimmed and off, to show it
+            // can't be moved.
             TagChip(
                 isActive: activeCategory == nil, dark: dark,
                 colorFilter: colorFilter(on: nil),
                 onPickColor: { pickColor($0, for: nil) },
-                onOpenColorFilter: { openColorPopover(nil, $0) }
+                onOpenColorFilter: { openColorPopover(nil, $0) },
+                interactive: !arrangingChips
             ) {
                 clearSearchForChip()
                 // The color filter stays on when switching chips.
@@ -268,6 +440,9 @@ struct HomeView: View {
                     if let color { ColorFilterDot(color: color, dark: dark, onActive: active) }
                 }
             }
+            .opacity(arrangingChips ? 0.4 : 1)
+            .disabled(arrangingChips)
+            .animation(.snappy, value: arrangingChips)
             .padding(.leading, 20)
 
             Rectangle()
@@ -276,7 +451,13 @@ struct HomeView: View {
                 .padding(.horizontal, 12)
 
             TagScroller(
-                counts: counts, selected: activeCategory, color: activeColor, dark: dark,
+                counts: ChipOrder.apply(model.chipOrder.order, to: counts),
+                selected: activeCategory, color: activeColor, dark: dark,
+                editing: arrangingChips,
+                onStartEditing: {
+                    withAnimation(.snappy) { arrangingChips = true }
+                },
+                onReorder: { model.setChipOrder(visible: $0) },
                 onPickColor: { pickColor($0, for: $1) },
                 onOpenColorFilter: { openColorPopover($0, $1) }
             ) { category in
@@ -290,6 +471,36 @@ struct HomeView: View {
             }
         }
         .frame(height: 32)
+        .onChange(of: searchFocused) { _, focused in
+            if focused { withAnimation(.snappy) { arrangingChips = false } }
+        }
+        .onChange(of: model.path.count) { _, _ in arrangingChips = false }
+        // Kept for Cancel, however arranging started (long press or the filter menu).
+        .onChange(of: arrangingChips) { _, on in
+            if on { orderBeforeArranging = model.chipOrder.order }
+        }
+    }
+
+    /// Under the tabs while arranging: Cancel puts the order from before
+    /// arranging back; Save Changes keeps the new one.
+    private var arrangeButtons: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                SecondaryButton(action: {
+                    model.restoreChipOrder(orderBeforeArranging)
+                    withAnimation(.snappy) { arrangingChips = false }
+                }) {
+                    Text("Cancel").font(.nunito(16, 700)).foregroundStyle(dark ? .white : Palette.ocean900)
+                }
+                PrimaryButton(action: {
+                    withAnimation(.snappy) { arrangingChips = false }
+                }) {
+                    Text("Save Changes").font(.nunito(16, 700)).foregroundStyle(.white)
+                }
+            }
+            .frame(height: 44)
+        }
+        .padding(.horizontal, 20)
     }
 
     // MARK: Empty state
@@ -303,14 +514,97 @@ struct HomeView: View {
                 .tracking(-0.045)
                 .foregroundStyle(dark ? .white : Palette.ocean900)
                 .padding(.top, 16)
-            Text(searching ? "Try a different search" : "Add your first note")
+            Text(searching ? "Try a different search" : "Save something you'll want to find later")
                 .font(.nunito(16))
+                .multilineTextAlignment(.center)
                 .foregroundStyle(dark ? .white(0.6) : Palette.ocean900.opacity(0.6))
                 .padding(.top, 12)
+            if !searching {
+                PrimaryButton(action: { createNote(from: "create.empty") }) {
+                    HStack(spacing: 8) {
+                        AddRoundedGlyph().fill(.white).frame(width: 24, height: 24)
+                        Text("Add your first note").font(.nunito(16, 700)).foregroundStyle(.white)
+                    }
+                    .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 12)
+                }
+                .fixedSize()
+                .createSource("create.empty", in: createNamespace, frames: $createFrames, space: Self.pageStackSpace)
+                .padding(.top, 24)
+            }
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    /// Opens a new note. A filter chip picked at the top becomes its icon.
+    private func createNote(from source: String) {
+        createIcon = activeCategory
+        createColor = activeColor ?? counts.first { $0.category == activeCategory }?.color ?? .grey
+        createSource = source
+        model.newNoteId = nil
+        model.path.append(.create)
+    }
+
+    /// A clue just made from +: its card stays out of the list while its
+    /// page is open, then rises in once home shows again and has the card.
+    private var heldNewNote: String? {
+        guard let id = model.newNoteId, id != revealedNewNote else { return nil }
+        return id
+    }
+
+    /// Lets the new clue's card in, as the cards under it slide down.
+    private func revealNewNote(animated: Bool = true) {
+        guard let id = heldNewNote, model.path.isEmpty else { return }
+        if animated {
+            guard notes.contains(where: { $0.id == id }) else { return }
+            withAnimation(Self.newNoteRise.delay(Self.newNoteLead)) { revealedNewNote = id }
+        } else {
+            revealedNewNote = id
+        }
+        // Once it's in, it's an ordinary card again (no rise when scrolled back to).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            if model.newNoteId == id { model.newNoteId = nil }
+        }
+    }
+    private var shownNotes: [Item] {
+        var list = heldNewNote.map { held in notes.filter { $0.id != held } } ?? notes
+        // Cards removed while a page covered home stay until it's back.
+        for leaving in leavingNotes.sorted(by: { $0.index < $1.index }) where !list.contains(where: { $0.id == leaving.item.id }) {
+            list.insert(leaving.item, at: min(leaving.index, list.count))
+        }
+        return list
+    }
+
+    /// A card removed from the list (deleted, archived): it sinks and fades
+    /// out as the cards under it slide up, the new clue's rise in reverse.
+    /// While a page covers home, it waits there until home shows again.
+    private func showRemovals(from old: [Item], to next: [Item]) {
+        let kept = Set(next.map(\.id))
+        let removed = old.enumerated()
+            .filter { !kept.contains($0.element.id) && $0.element.id != heldNewNote }
+            .map { LeavingNote(index: $0.offset, item: $0.element) }
+        if removed.isEmpty {
+            notes = next
+        } else if model.path.isEmpty {
+            withAnimation(Self.newNoteRise) { notes = next }
+        } else {
+            leavingNotes += removed.filter { gone in !leavingNotes.contains { $0.item.id == gone.item.id } }
+            notes = next
+        }
+    }
+
+    private func releaseLeavingNotes() {
+        guard !leavingNotes.isEmpty else { return }
+        withAnimation(Self.newNoteRise.delay(Self.newNoteLead)) { leavingNotes = [] }
+    }
+
+    struct LeavingNote {
+        var index: Int
+        var item: Item
+    }
+    /// The new clue rises as the page finishes zooming back into +.
+    static let newNoteLead = 0.3
+    static let newNoteRise = Animation.timingCurve(0.25, 1, 0.5, 1, duration: 0.5)
 
     // MARK: Bottom bar
 
@@ -321,17 +615,25 @@ struct HomeView: View {
         GlassEffectContainer(spacing: 16) {
           HStack(spacing: 16) {
             searchBar
-            PrimaryButton(action: {
-                // A filter chip picked at the top becomes the new note's icon.
-                createIcon = activeCategory
-                createColor = activeColor ?? counts.first { $0.category == activeCategory }?.color ?? .grey
-                model.path.append(.create)
-            }) {
+            PrimaryButton(action: { createNote(from: "create.bar") }) {
                 AddRoundedGlyph().fill(.white).frame(width: 36, height: 36)
             }
             .frame(width: 64, height: 64)
+            #if os(macOS)
+            .createSource("create.bar", in: createNamespace, frames: $createFrames, space: Self.pageStackSpace)
+            #endif
           }
         }
+        #if os(iOS)
+        // The zoom's source sits over the button but outside the glass
+        // container, which hides its children from the zoom (it then grew
+        // from the middle of the screen).
+        .overlay(alignment: .trailing) {
+            Color.clear.frame(width: 64, height: 64)
+                .createSource("create.bar", in: createNamespace, frames: $createFrames, space: Self.pageStackSpace)
+                .allowsHitTesting(false)
+        }
+        #endif
         .padding(.horizontal, Self.barInset)
         .padding(.top, 40)
         .padding(.bottom, Self.barInset)
@@ -401,12 +703,33 @@ struct HomeView: View {
         let category = activeCategory
         let color = activeColor
         let sort = sort
+        let listKey = QueryKey(userId: userId, search: "", category: category, color: color, sort: sort)
+        var first = true
         do {
             for try await page in model.store.observe({ db in
                 // Searching reads every active note and ranks them with FuzzySearch.
                 try Item.notePage(userId: userId, category: category, color: color, sort: sort, limit: term.isEmpty ? 500 : 100_000).fetchAll(db)
             }) {
-                notes = FuzzySearch.filter(page, query: term)
+                if first, staggeredKey == nil, splash.skipped {
+                    // A restored window: iOS's screenshot of this list was
+                    // just showing, so the list stays put rather than rising in.
+                    staggeredKey = listKey
+                    staggerActive = false
+                } else if first, listKey != staggeredKey {
+                    staggeredKey = listKey
+                    staggerLead = 0
+                    staggerActive = true
+                    listGeneration += 1
+                }
+                let next = FuzzySearch.filter(page, query: term)
+                if first {
+                    leavingNotes = []
+                    notes = next
+                    notesLoaded = true
+                } else {
+                    showRemovals(from: notes, to: next)
+                }
+                first = false
             }
         } catch {}
     }
@@ -429,9 +752,10 @@ struct HomeView: View {
 
     private func copy(_ note: Item) {
         Clipboard.copy(note.content)
-        Haptics.copySuccess()
+        Haptics.copy()
+        Sounds.play(.copy)
         let preview = note.content.count > 25 ? "\(note.content.prefix(25))..." : note.content
-        model.toasts.show("Copied: \(preview)")
+        model.toasts.show(String(localized: "Copied: \(preview)"))
     }
 
     private struct QueryKey: Equatable {
@@ -460,7 +784,7 @@ struct HomeView: View {
     }
 
     private func openColorPopover(_ category: String?, _ frame: CGRect) {
-        Haptics.longPress()
+        Haptics.menuOpen()
         searchFocused = false
         colorPopover = (category, frame)
     }
@@ -504,9 +828,14 @@ struct HomeView: View {
             .padding(12)
             .frame(width: popoverWidth)
             .glassRect(16)
+            .environment(\.layoutDirection, layoutDirection)
+            // Menus are placed from screen positions, which run left to right
+            // even in Arabic: position them left to right, then lay their
+            // contents out in the page's own direction.
             .offset(x: origin.x, y: origin.y)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .transition(.menuMotion(anchor: grow))
+            .environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -514,6 +843,8 @@ struct HomeView: View {
 
 extension HomeView {
     /// Just the icon when no filter is on; a tinted circle when a color filter is.
+    /// The circle stays 40pt, but taps land anywhere from just before it out
+    /// to the bar's end, top to bottom, so it's easy to hit.
     fileprivate var filterButton: some View {
         let ink = dark ? Color.white(0.6) : Palette.charcoal500
         return Button(action: openFilterMenu) {
@@ -523,11 +854,15 @@ extension HomeView {
                 .background {
                     if filtersOn { Circle().fill(Palette.primaryOcean.opacity(dark ? 0.24 : 0.14)) }
                 }
-                .contentShape(Circle())
+                // Grow the hit area into the bar's own padding (12 above and
+                // below, 8 after), then give that room back so nothing moves.
+                .padding(EdgeInsets(top: 12, leading: 8, bottom: 12, trailing: 8))
+                .contentShape(Rectangle())
+                .padding(EdgeInsets(top: -12, leading: -8, bottom: -12, trailing: -8))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Filter and sort")
-        .accessibilityValue([sort.title, activeColor?.name].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([sort.localizedTitle, activeColor?.localizedName].compactMap { $0 }.joined(separator: ", "))
     }
 
     fileprivate func openFilterMenu() {
@@ -543,7 +878,8 @@ extension HomeView {
     }
 
     /// The page blurs, the search bar stays sharp, and the menu opens above it,
-    /// exactly as wide as the bar: Sort by, Color, then Clear filter.
+    /// exactly as wide as the bar: Sort by, Color, Arrange tabs, then Clear
+    /// filter.
     @ViewBuilder
     fileprivate func filterMenu(size: CGSize) -> some View {
         let bar = searchBarFrame
@@ -562,7 +898,7 @@ extension HomeView {
         VStack(spacing: 0) {
             menuHeader("Sort by")
             ForEach(NoteSort.allCases) { option in
-                MenuRow(icon: option == sort ? "check" : nil, label: option.title, iconColor: Palette.primaryOcean) {
+                MenuRow(icon: option == sort ? "check" : nil, label: option.titleResource, iconColor: Palette.primaryOcean) {
                     sortRaw = option.rawValue
                     filterMenuOpen = false
                 }
@@ -577,6 +913,14 @@ extension HomeView {
             .padding(.horizontal, 10)
             .padding(.top, 4)
             .padding(.bottom, 10)
+            if hasTags {
+                MenuGroupSeparator()
+                // Starts arranging, like a long press on a tab.
+                MenuRow(icon: "arrows-left-right", label: "Arrange icon tabs") {
+                    filterMenuOpen = false
+                    withAnimation(.snappy) { arrangingChips = true }
+                }
+            }
             if filtersOn {
                 MenuGroupSeparator()
                 MenuRow(icon: nil, label: "Clear filter", color: Palette.primaryOcean) {
@@ -587,14 +931,21 @@ extension HomeView {
         }
         .padding(.vertical, 6)
         .frame(width: width)
+        // A pressed row's highlight stays inside the rounded corners.
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .glassRect(22)
+        .environment(\.layoutDirection, layoutDirection)
+        // Menus are placed from screen positions, which run left to right
+        // even in Arabic: position them left to right, then lay their
+        // contents out in the page's own direction.
         .padding(.leading, x)
         .padding(.bottom, max(0, size.height - bar.minY + 8))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .transition(.menuMotion(anchor: grow))
+        .environment(\.layoutDirection, .leftToRight)
     }
 
-    private func menuHeader(_ title: String) -> some View {
+    private func menuHeader(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.nunito(13, 700))
             .foregroundStyle(dark ? .white(0.5) : Palette.charcoal500)
@@ -617,7 +968,7 @@ struct ColorFilterDot: View {
             .frame(width: 10, height: 10)
             .overlay(Circle().strokeBorder(.white.opacity(onActive ? 1 : 0), lineWidth: 1.5).padding(-1.5))
             .padding(.leading, 2)
-            .accessibilityLabel("\(color.name) only")
+            .accessibilityLabel("\(color.localizedName) only")
     }
 }
 
@@ -633,6 +984,10 @@ struct TagChip<Label: View>: View {
     /// Tapping the chip while it's active (so a double tap on an inactive one)
     /// or swiping down opens the color filter popover, given the chip's frame in the home screen.
     var onOpenColorFilter: ((CGRect) -> Void)? = nil
+    /// Off while the chips are being arranged: taps and the swipe do nothing.
+    var interactive = true
+    /// The Mac's right-click menu: "Arrange Tabs".
+    var onArrange: (() -> Void)? = nil
     var action: () -> Void
     @ViewBuilder var label: (Bool) -> Label
 
@@ -640,10 +995,11 @@ struct TagChip<Label: View>: View {
         label(isActive)
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
-            .glassCapsule(tint: isActive ? Palette.primaryOcean : nil)
+            .modifier(ChipSurface(tint: isActive ? Palette.primaryOcean : nil, glass: interactive))
             .contentShape(Capsule())
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(HomeView.homeSpace)) } action: { frame = $0 }
             .onTapGesture {
+                guard interactive else { return }
                 #if os(macOS)
                 action()
                 #else
@@ -657,13 +1013,19 @@ struct TagChip<Label: View>: View {
             // sideways swipe still scrolls the chips.
             #if canImport(UIKit)
             .gesture(DownSwipe(
-                isEnabled: { onOpenColorFilter != nil && MenuMotion.shared.swipeForColorFilter },
+                isEnabled: { interactive && onOpenColorFilter != nil && MenuMotion.shared.swipeForColorFilter },
                 onSwipe: { onOpenColorFilter?(frame) }
             ))
             #endif
             #if os(macOS)
             // Right-click: the Mac's own menu with the color filter.
-            .contextMenu { if let onPickColor { colorMenu(onPickColor) } }
+            .contextMenu {
+                if let onPickColor { colorMenu(onPickColor) }
+                if let onArrange {
+                    Divider()
+                    Button("Arrange Tabs", action: onArrange)
+                }
+            }
             #endif
             .animation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.18), value: isActive)
     }
@@ -677,7 +1039,7 @@ struct TagChip<Label: View>: View {
             Toggle("All colors", isOn: Binding(get: { colorFilter == nil }, set: { _ in pick(nil) }))
             ForEach(IconColor.choices) { color in
                 Toggle(isOn: Binding(get: { colorFilter == color }, set: { _ in pick(color) })) {
-                    SwiftUI.Label { Text(color.name) } icon: { Image(nsImage: Self.swatch(color, dark: dark)) }
+                    SwiftUI.Label { Text(color.localizedName) } icon: { Image(nsImage: Self.swatch(color, dark: dark)) }
                 }
             }
         }
@@ -699,40 +1061,87 @@ struct TagChip<Label: View>: View {
     @State private var frame: CGRect = .zero
 }
 
+/// A chip's glass. While arranging it's a plain frosted fill with the same
+/// sheen instead: Liquid Glass is drawn by its container, so it lags behind a
+/// chip that rocks or is lifted and leaves a second outline under it.
+private struct ChipSurface: ViewModifier {
+    var tint: Color?
+    var glass: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if glass {
+            // Exactly the usual chip glass. A hidden material layer here (even
+            // at opacity 0) draws a frosted band behind the whole masked row.
+            content.glassCapsule(tint: tint)
+        } else {
+            content
+                .background(ClueSheen(shape: Capsule(), tint: tint))
+                .background(Capsule().fill(tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.regularMaterial)))
+        }
+    }
+}
+
 /// The horizontally scrolling category chips, fading in at the left edge
-/// once scrolled.
+/// once scrolled. A long press starts arranging them: they jiggle, like the
+/// Home Screen's apps, and can be dragged into a new order.
 struct TagScroller: View {
     var counts: [CategoryCount]
     var selected: String?
     /// The color filter on the selected chip.
     var color: IconColor?
     var dark: Bool
+    /// The chips are being arranged.
+    var editing = false
+    var onStartEditing: () -> Void = {}
+    /// The chips' new order, after a drop or a Move action.
+    var onReorder: ([String]) -> Void = { _ in }
     var onPickColor: (IconColor?, String) -> Void
     var onOpenColorFilter: (String, CGRect) -> Void
     var onSelect: (String) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Arabic lays the row out right to left, but the finger's movement is
+    /// measured left to right: this turns it into the row's direction.
+    @Environment(\.layoutDirection) private var layoutDirection
+    private var dragSign: CGFloat { layoutDirection == .rightToLeft ? -1 : 1 }
     @State private var offset: CGFloat = 0
+    @State private var contentWidth: CGFloat = 0
+    @State private var viewportWidth: CGFloat = 0
+    @State private var position = ScrollPosition(edge: .leading)
+    /// The order while arranging, ahead of the saved one.
+    @State private var order: [String]?
+    @State private var widths: [String: CGFloat] = [:]
+    @State private var dragging: String?
+    /// Where the dragged chip started, in the row, and how far it has moved.
+    @State private var dragStartX: CGFloat = 0
+    @State private var translation: CGFloat = 0
+    /// How far the row scrolled under the dragged chip while it was held at an edge.
+    @State private var autoShift: CGFloat = 0
+    @State private var autoScroll: Task<Void, Never>?
+    /// Once arranging, a short press is enough to pick up a chip; this only
+    /// changes between drags, so a drag that starts arranging isn't cut off.
+    @State private var quickPress = false
+
+    private static let spacing: CGFloat = 8
+    private static let spring = Animation.spring(response: 0.32, dampingFraction: 0.78)
+
+    private var arranged: [CategoryCount] {
+        guard let order else { return counts }
+        let byId = Dictionary(counts.map { ($0.category, $0) }, uniquingKeysWith: { a, _ in a })
+        let listed = Set(order)
+        return order.compactMap { byId[$0] } + counts.filter { !listed.contains($0.category) }
+    }
 
     var body: some View {
+        let chips = arranged
         ScrollView(.horizontal) {
-            GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                ForEach(counts, id: \.category) { entry in
-                    TagChip(isActive: selected == entry.category, dark: dark,
-                            colorFilter: selected == entry.category ? color : nil,
-                            onPickColor: { onPickColor($0, entry.category) },
-                            onOpenColorFilter: { onOpenColorFilter(entry.category, $0) }) {
-                        onSelect(entry.category)
-                    } label: { active in
-                        let filter = active ? color : nil
-                        HStack(spacing: 4) {
-                            ClueIcon.item(entry.category)
-                                .icon(20, active ? .white : (dark ? .white(0.7) : Palette.charcoal900))
-                            Text("\(entry.count(in: filter))")
-                                .font(.nunito(16))
-                                .foregroundStyle(active ? Palette.ocean100 : (dark ? .white(0.38) : Palette.charcoal600))
-                            if let filter { ColorFilterDot(color: filter, dark: dark, onActive: active) }
-                        }
-                    }
+            // While arranging the glass doesn't blend between chips: rocking
+            // and dragging chips would melt into each other.
+            GlassEffectContainer(spacing: editing ? 0 : Self.spacing) {
+            HStack(spacing: Self.spacing) {
+                ForEach(chips, id: \.category) { entry in
+                    chip(entry, in: chips)
                 }
             }
             .padding(.leading, Self.overflow)
@@ -740,8 +1149,14 @@ struct TagScroller: View {
             .padding(.vertical, Self.overflow)
             }
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
+        .scrollPosition($position)
+        // A quick swipe scrolls the row, even while arranging; once a tab is
+        // grabbed the row holds still (dragging near an edge scrolls it).
+        .scrollDisabled(dragging != nil)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in offset = max(0, x) }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.width } action: { _, w in contentWidth = w }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
         .mask {
             GeometryReader { geo in
                 let strength = min(max(offset / 24, 0), 1)
@@ -756,14 +1171,255 @@ struct TagScroller: View {
         // sits in, so a chip that grows when pressed isn't clipped.
         .padding(.vertical, -Self.overflow)
         .padding(.leading, -Self.overflow)
+        .onChange(of: editing) { _, now in
+            if now {
+                order = counts.map(\.category)
+            } else {
+                endDrag(commit: dragging != nil)
+                order = nil
+            }
+            if dragging == nil { quickPress = now }
+        }
+    }
+
+    @ViewBuilder
+    private func chip(_ entry: CategoryCount, in chips: [CategoryCount]) -> some View {
+        let id = entry.category
+        let isDragged = dragging == id
+        let index = chips.firstIndex { $0.category == id } ?? 0
+        TagChip(isActive: selected == id, dark: dark,
+                colorFilter: selected == id ? color : nil,
+                onPickColor: { onPickColor($0, id) },
+                onOpenColorFilter: { onOpenColorFilter(id, $0) },
+                interactive: !editing,
+                onArrange: editing ? nil : onStartEditing) {
+            onSelect(id)
+        } label: { active in
+            let filter = active ? color : nil
+            HStack(spacing: 4) {
+                // While arranging, a soft grip says the tab can be dragged.
+                if editing {
+                    ClueIcon.line("grip-horizontal")
+                        .icon(16, active ? .white(0.6) : (dark ? .white(0.3) : Palette.charcoal300))
+                        // Sits closer to the chip's edge than the usual padding.
+                        .padding(.leading, -4)
+                        .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                }
+                ClueIcon.item(id)
+                    .icon(20, active ? .white : (dark ? .white(0.7) : Palette.charcoal900))
+                Text("\(entry.count(in: filter))")
+                    .font(.nunito(16))
+                    .foregroundStyle(active ? Palette.ocean100 : (dark ? .white(0.38) : Palette.charcoal600))
+                if let filter { ColorFilterDot(color: filter, dark: dark, onActive: active) }
+            }
+        }
+        .overlay {
+            // Reduce Motion: a dashed outline says "movable" instead of the jiggle.
+            if editing && reduceMotion {
+                Capsule()
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    .foregroundStyle(dark ? Color.white(0.5) : Palette.ocean900.opacity(0.4))
+                    .padding(-3)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { widths[id] = $0 }
+        .modifier(Jiggle(active: editing && !isDragged && !reduceMotion, seed: id))
+        .scaleEffect(isDragged ? 1.08 : 1)
+        .offset(x: isDragged ? dragStartX + translation + autoShift - slotX(index, in: chips) : 0)
+        .zIndex(isDragged ? 1 : 0)
+        .transaction { if isDragged { $0.animation = nil } }
+        .animation(Self.spring, value: isDragged)
+        #if canImport(UIKit)
+        // Arranging: a short hold grabs a tab (Developer Tools' Grab hold), as
+        // on the iPhone home screen, so a quick swipe still scrolls the row.
+        // Otherwise a long hold starts arranging.
+        .gesture(HoldDrag(
+            hold: quickPress ? MenuMotion.shared.jiggleHold : 0.4,
+            onBegan: { if dragging == nil { beginDrag(id, in: chips) } },
+            onChanged: { dx in
+                guard dragging == id else { return }
+                translation = dx * dragSign
+                follow(id)
+            },
+            onEnded: { if dragging == id { endDrag(commit: true) } }
+        ))
+        #else
+        .simultaneousGesture(reorderGesture(id, in: chips))
+        #endif
+        .accessibilityActions {
+            if index > 0 {
+                Button("Move left") { move(id, to: index - 1, in: chips) }
+            }
+            if index < chips.count - 1 {
+                Button("Move right") { move(id, to: index + 1, in: chips) }
+            }
+        }
+    }
+
+    // MARK: Arranging
+
+    /// The Mac's hold, then drag (iOS uses HoldDrag). The finger is followed
+    /// in global space, so the row scrolling underneath doesn't move it.
+    private func reorderGesture(_ id: String, in chips: [CategoryCount]) -> some Gesture {
+        // Arranging: a short hold grabs a tab (Developer Tools' Grab hold), as
+        // on the iPhone home screen, so a quick swipe still scrolls the row.
+        // Otherwise a long hold starts arranging.
+        LongPressGesture(minimumDuration: quickPress ? MenuMotion.shared.jiggleHold : 0.4)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                if dragging == nil { beginDrag(id, in: chips) }
+                guard dragging == id, let drag else { return }
+                translation = drag.translation.width * dragSign
+                follow(id)
+            }
+            .onEnded { _ in
+                if dragging == id { endDrag(commit: true) }
+            }
+    }
+
+    private func beginDrag(_ id: String, in chips: [CategoryCount]) {
+        if !editing {
+            order = chips.map(\.category)
+            onStartEditing()
+        }
+        Haptics.dragStart()
+        let current = order ?? chips.map(\.category)
+        dragStartX = slotX(current.firstIndex(of: id) ?? 0, in: current)
+        translation = 0
+        autoShift = 0
+        dragging = id
+    }
+
+    /// Moves the dragged chip to the slot under it, and scrolls when it's held at an edge.
+    private func follow(_ id: String) {
+        guard var current = order, let from = current.firstIndex(of: id) else { return }
+        let width = widths[id] ?? 0
+        let center = dragStartX + translation + autoShift + width / 2
+        // It goes after each other chip whose middle it has passed, measured
+        // as if it were already beside it.
+        var x: CGFloat = 0
+        var target = 0
+        for other in current where other != id {
+            let w = widths[other] ?? 0
+            if center >= x + w / 2 + (width + Self.spacing) / 2 { target += 1 }
+            x += w + Self.spacing
+        }
+        if target != from {
+            current.remove(at: from)
+            current.insert(id, at: target)
+            withAnimation(Self.spring) { order = current }
+            Haptics.dragMove()
+        }
+        let visible = center + Self.overflow - offset
+        let edge: CGFloat = 44
+        // Only once the row's size is known, and only when it can scroll.
+        let scrollable = viewportWidth > 0 && contentWidth > viewportWidth
+        let direction: CGFloat = !scrollable ? 0 : visible < edge ? -1 : (visible > viewportWidth - edge ? 1 : 0)
+        if direction == 0 {
+            autoScroll?.cancel()
+            autoScroll = nil
+        } else if autoScroll == nil {
+            autoScroll = Task { @MainActor in
+                while !Task.isCancelled, dragging == id {
+                    let maxOffset = max(0, contentWidth - viewportWidth)
+                    let next = min(max(offset + direction * 5, 0), maxOffset)
+                    let step = next - offset
+                    if step == 0 { break }
+                    position.scrollTo(x: next)
+                    offset = next
+                    autoShift += step
+                    follow(id)
+                    try? await Task.sleep(for: .milliseconds(16))
+                }
+                autoScroll = nil
+            }
+        }
+    }
+
+    private func endDrag(commit: Bool) {
+        autoScroll?.cancel()
+        autoScroll = nil
+        guard dragging != nil else { return }
+        withAnimation(Self.spring) {
+            dragging = nil
+            translation = 0
+            autoShift = 0
+        }
+        quickPress = editing
+        Haptics.dragDrop()
+        if commit, let order { onReorder(order) }
+    }
+
+    /// VoiceOver's Move left / Move right.
+    private func move(_ id: String, to target: Int, in chips: [CategoryCount]) {
+        var current = order ?? chips.map(\.category)
+        guard let from = current.firstIndex(of: id) else { return }
+        current.remove(at: from)
+        current.insert(id, at: min(max(target, 0), current.count))
+        if order != nil { withAnimation(Self.spring) { order = current } }
+        onReorder(current)
+    }
+
+    /// Where the chip at `index` sits in the row.
+    private func slotX(_ index: Int, in chips: [CategoryCount]) -> CGFloat {
+        slotX(index, in: chips.map(\.category))
+    }
+
+    private func slotX(_ index: Int, in ids: [String]) -> CGFloat {
+        ids.prefix(index).reduce(0) { $0 + (widths[$1] ?? 0) + Self.spacing }
     }
 
     private static let overflow: CGFloat = 12
 }
 
-// MARK: Note card with swipe actions (swipe_to_delete.dart)
+/// The home screen jiggle, scaled to our chips. iOS rocks each icon about
+/// ±2° on a ~0.28 s cycle and, on a separate ~0.36 s cycle, bobs it up and
+/// down, each icon with its own slightly different timing. Two motions at
+/// different rates are what make it a wobble rather than a vibration.
+/// Scaled down: a chip is about 32 pt tall and 70 pt wide against a 60 pt
+/// icon, so ±1.6° moves its ends about as far as an icon's corners move, and
+/// the bob is ±0.6 pt. All of it is tuned in Developer Tools (MenuMotion).
+struct Jiggle: ViewModifier {
+    var active: Bool
+    var seed: String
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        // Off, the chip is left alone: endless phase animators around every
+        // chip pull its glass out of the row's GlassEffectContainer, which
+        // then draws a frosted band behind the whole row.
+        if active { jiggling(content) } else { content }
+    }
+
+    private func jiggling(_ content: Content) -> some View {
+        let motion = MenuMotion.shared
+        let hash = UInt64(bitPattern: Int64(seed.hashValue))
+        // Each chip's own offset, from -1 to 1, times the variance.
+        let rockShift = (Double(hash % 51) - 25) / 25 * motion.jiggleVariance
+        let bounceShift = (Double((hash >> 8) % 51) - 25) / 25 * motion.jiggleVariance
+        let rock = max(0.04, motion.jiggleRock + rockShift)
+        let bounce = max(0.04, motion.jiggleBounce + bounceShift)
+        let side: Double = (hash >> 16) % 2 == 0 ? 1 : -1
+        let angle = motion.jiggleAngle
+        let bob = motion.jiggleBob
+        return PhaseAnimator([side, -side]) { lean in
+            PhaseAnimator([-side, side]) { lift in
+                content
+                    .rotationEffect(.degrees(lean * angle))
+                    .offset(y: lift * bob)
+            } animation: { _ in .easeInOut(duration: bounce) }
+        } animation: { _ in .easeInOut(duration: rock) }
+    }
+}
+
+// MARK: Note card with swipe actions
 
 struct NoteRow: View {
+    /// Arabic: the actions sit on the left, so the card opens with a swipe
+    /// to the right. The finger is measured left to right; this flips it.
+    @Environment(\.layoutDirection) private var layoutDirection
+    private var swipeSign: CGFloat { layoutDirection == .rightToLeft ? -1 : 1 }
     var note: Item
     var dark: Bool
     var textSizeIndex: Int
@@ -779,6 +1435,8 @@ struct NoteRow: View {
     /// The archive screen's cards have no copy button and use the plain
     /// glass fill, and swipe shows "inbox" to move a note back.
     var archived = false
+    /// Launch only: the row rises in after this delay, so the list staggers.
+    var entranceDelay: Double? = nil
 
     static let gap: CGFloat = 8
     static let actionWidth: CGFloat = 72
@@ -790,6 +1448,9 @@ struct NoteRow: View {
     @State private var hapticFired = false
     @State private var appeared = false
     @State private var cardFrame: CGRect = .zero
+    /// Just copied: a check stands in for the copy icon for a moment.
+    @State private var copied = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let appear = min(max(progress, 0), 1)
@@ -797,12 +1458,10 @@ struct NoteRow: View {
             if progress > 0.001 {
                 HStack(spacing: Self.gap) {
                     SwipeArchiveButton(dark: dark, iconName: archived ? "inbox" : "archive") {
-                        Haptics.medium()
                         onOpenChanged(false)
                         onArchive()
                     }
                     SwipeDeleteButton {
-                        Haptics.medium()
                         onOpenChanged(false)
                         onDelete()
                     }
@@ -815,13 +1474,16 @@ struct NoteRow: View {
             card
                 .offset(x: -Self.extent * progress)
                 #if canImport(UIKit)
-                .gesture(HorizontalPan(onChanged: dragChanged, onEnded: dragEnded))
+                .gesture(HorizontalPan(
+                    onChanged: { dragChanged($0 * swipeSign) },
+                    onEnded: { dragEnded($0 * swipeSign, $1 * swipeSign) }
+                ))
                 #else
                 .simultaneousGesture(swipe)
                 #endif
         }
-        .opacity(appeared ? 1 : 0.92)
-        .offset(y: appeared ? 0 : 3)
+        .opacity(appeared ? 1 : (entranceDelay == nil ? 0.92 : 0))
+        .offset(y: appeared ? 0 : (entranceDelay == nil ? 3 : (reduceMotion ? 0 : 20)))
         .onAppear { animateIn() }
         .onChange(of: pageKey) { appeared = false; animateIn() }
         .onChange(of: isOpen) { _, open in
@@ -830,27 +1492,16 @@ struct NoteRow: View {
     }
 
     private func animateIn() {
+        if let entranceDelay {
+            // Ease-out quart: rises from below and settles without overshoot.
+            withAnimation(.timingCurve(0.25, 1, 0.5, 1, duration: 0.5).delay(entranceDelay)) { appeared = true }
+            return
+        }
         withAnimation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.18)) { appeared = true }
     }
 
     private var card: some View {
-        let hasTitle = !note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let text = (hasTitle ? note.title : note.content).trimmingCharacters(in: .whitespacesAndNewlines)
-        return HStack(spacing: 12) {
-            ClueIcon.item(note.icon).icon(20, Palette.iconColor(note.color, dark: dark))
-            Text(text)
-                .font(.nunito(NoteTextSizes.scaled(from: 16, textSizeIndex), hasTitle ? 700 : 400))
-                .foregroundStyle(dark ? .white : Palette.ocean900)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if !archived {
-                ClueIcon.line("copy").icon(20, dark ? .white(0.38) : Palette.charcoal500)
-                    .padding(2)
-            }
-        }
-        .padding(12)
-        .glassRect(16)
+        NoteCardFace(note: note, dark: dark, textSizeIndex: textSizeIndex, archived: archived, copied: copied)
         .contentShape(RoundedRectangle(cornerRadius: 16))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardFrame = $0 }
         .onTapGesture(perform: onTap)
@@ -867,21 +1518,33 @@ struct NoteRow: View {
 
     private var copyHitArea: some View {
         Color.clear
-                .frame(width: 48, height: 48)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onCopy)
-        }
+            .frame(width: 48, height: 48)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                // While the check shows, taps are taken but do nothing.
+                guard !copied else { return }
+                onCopy()
+                withAnimation(Self.iconSwap) { copied = true }
+                Task {
+                    try? await Task.sleep(for: .seconds(1.4))
+                    withAnimation(Self.iconSwap) { copied = false }
+                }
+            }
+    }
+
+    private static let iconSwap = Animation.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.3)
 
     private func dragChanged(_ translation: CGFloat) {
         if dragStart == nil {
             dragStart = progress
             hapticFired = progress >= 0.92
+            Haptics.prepareThreshold()
         }
         let next = min(max(dragStart! - translation / Self.extent, 0), 1.22)
         progress = next
         if !hapticFired, next >= 0.92 {
             hapticFired = true
-            Haptics.medium()
+            Haptics.threshold()
         }
     }
 
@@ -890,7 +1553,7 @@ struct NoteRow: View {
         dragStart = nil
         let velocity = -velocityX / Self.extent
         let open = progress > 0.38 || velocity > 1.6
-        if open, !hapticFired { Haptics.medium() }
+        if open, !hapticFired { Haptics.threshold() }
         onOpenChanged(open)
         withAnimation(Self.spring) { progress = open ? 1 : 0 }
     }
@@ -903,6 +1566,52 @@ struct NoteRow: View {
                 dragChanged(value.translation.width)
             }
             .onEnded { value in dragEnded(value.translation.width, value.velocity.width) }
+    }
+}
+
+/// A note card's look, without its gestures. The long press menu draws a
+/// lifted copy of it over the frosted page.
+struct NoteCardFace: View {
+    var note: Item
+    var dark: Bool
+    var textSizeIndex: Int
+    var archived = false
+    var copied = false
+
+    var body: some View {
+        let hasTitle = !note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let text = (hasTitle ? note.title : note.content).trimmingCharacters(in: .whitespacesAndNewlines)
+        HStack(spacing: 12) {
+            ClueIcon.item(note.icon).icon(20, Palette.iconColor(note.color, dark: dark))
+            Text(text)
+                .font(.nunito(NoteTextSizes.scaled(from: 16, textSizeIndex), hasTitle ? 700 : 400))
+                .foregroundStyle(dark ? .white : Palette.ocean900)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textDirection(of: text)
+            if !archived {
+                // A quiet thumbtack before copy marks a pinned clue.
+                if note.isPinned {
+                    ClueIcon.line("thumbtack").icon(16, dark ? .white(0.3) : Palette.charcoal300)
+                        .padding(2)
+                        .accessibilityLabel("Pinned")
+                }
+                ZStack {
+                    if copied {
+                        ClueIcon.line("check").icon(20, dark ? .white(0.38) : Palette.charcoal500)
+                            .transition(.blurScale)
+                    } else {
+                        ClueIcon.line("copy").icon(20, dark ? .white(0.38) : Palette.charcoal500)
+                            .transition(.blurScale)
+                    }
+                }
+                .frame(width: 20, height: 20)
+                .padding(2)
+            }
+        }
+        .padding(12)
+        .glassRect(16)
     }
 }
 
@@ -928,5 +1637,39 @@ struct SwipeArchiveButton: View {
         }
         .frame(width: NoteRow.actionWidth)
         .frame(maxHeight: .infinity)
+    }
+}
+
+#if os(macOS)
+/// A clip that trims the left and right edges but lets content run past the
+/// top and bottom, such as into the title bar.
+private nonisolated struct SidesClip: Shape {
+    func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: 0, dy: -10_000)) }
+}
+#endif
+
+/// Swaps one icon for another: the leaving one shrinks and blurs away while
+/// the arriving one grows in from a blur.
+private struct BlurScale: ViewModifier {
+    var active: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(active ? 0.4 : 1)
+            .blur(radius: active ? 4 : 0)
+            .opacity(active ? 0 : 1)
+    }
+}
+
+extension AnyTransition {
+    static var blurScale: AnyTransition {
+        .modifier(active: BlurScale(active: true), identity: BlurScale(active: false))
+    }
+}
+
+/// The view's bounds, left open below so a glow can run past its bottom edge.
+nonisolated private struct OpenBottom: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 2000))
     }
 }

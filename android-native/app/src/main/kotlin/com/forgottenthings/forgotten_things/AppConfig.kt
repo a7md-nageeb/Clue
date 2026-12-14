@@ -1,8 +1,7 @@
 package com.forgottenthings.forgotten_things
 
 /**
- * Project settings shared with the Flutter app (lib/core/constants/supabase_constants.dart)
- * and apple/Clue/AppConfig.swift. The publishable key is meant to ship in
+ * Supabase project settings, the same as apple/Clue/AppConfig.swift. The publishable key is meant to ship in
  * clients; row-level security protects the data.
  */
 object AppConfig {
@@ -13,6 +12,6 @@ object AppConfig {
     const val AUTH_SCHEME = "io.supabase.forgotten-things"
     const val AUTH_HOST = "login-callback"
 
-    /** The Google web client; its ID tokens are what Supabase accepts. Same as the Flutter app. */
+    /** The Google web client; its ID tokens are what Supabase accepts. */
     const val GOOGLE_WEB_CLIENT_ID = "398688850525-6vvt83pansdfjcd0ga61r5iih0o51dad.apps.googleusercontent.com"
 }

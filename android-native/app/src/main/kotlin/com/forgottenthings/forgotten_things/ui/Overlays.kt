@@ -1,7 +1,16 @@
-// Sheets and menus pushed over the current screen, like Flutter's
-// non-opaque PageRoutes and showModalBottomSheet.
+// Sheets and menus pushed over the current screen, which stays visible
+// underneath.
 package com.forgottenthings.forgotten_things.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.BlendMode
@@ -66,6 +75,14 @@ class ClueUi(val navigator: Navigator, val toasts: ToastCenter) {
     var menu by mutableStateOf<MenuRequest?>(null)
     /** The one note card whose swipe actions are showing. */
     var openSwipeId by mutableStateOf<String?>(null)
+    /** A new note screen's clue once it has text; home rises its card in on return. */
+    var newNoteId by mutableStateOf<String?>(null)
+    /**
+     * Home's list as it last showed, kept while another page covers it (home
+     * is rebuilt on return): it comes back as it was, without a stagger, and
+     * cards removed meanwhile fade out from where they were.
+     */
+    var homeSnapshot: HomeSnapshot? = null
 
     val hasOverlay: Boolean get() = sheet != null || (menu != null && menu?.closing != true)
 
@@ -133,16 +150,35 @@ fun SheetHost(ui: ClueUi) {
         }
     }
     val p = progress.value
+    // Swipe down to close: the sheet follows the finger; let go past a third
+    // of its height (or 120 dp), or flick it, and it closes.
+    val drag = remember(request) { Animatable(0f) }
+    var sheetHeight by remember(request) { mutableFloatStateOf(1f) }
+    val scope = rememberCoroutineScope()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val dragState = rememberDraggableState { delta ->
+        scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
+    }
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxSize()
-                .graphicsLayer { alpha = p }
+                .graphicsLayer { alpha = p * (1 - (drag.value / sheetHeight).coerceIn(0f, 1f)) }
                 .background(request.scrim)
                 .pointerInput(request) { detectTapGestures { request.closing = true } },
         )
         Box(
             Modifier.align(Alignment.BottomCenter)
-                .graphicsLayer { translationY = size.height * (1 - p) }
+                .onSizeChanged { sheetHeight = it.height.toFloat().coerceAtLeast(1f) }
+                .graphicsLayer { translationY = drag.value + (size.height - drag.value) * (1 - p) }
+                .draggable(
+                    dragState, Orientation.Vertical, enabled = !request.closing,
+                    onDragStopped = { velocity ->
+                        val far = drag.value > minOf(sheetHeight / 3, with(density) { 120.dp.toPx() })
+                        val flung = velocity > with(density) { 800.dp.toPx() }
+                        if (far || flung) request.closing = true
+                        else drag.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
+                    },
+                )
                 // The sheet keeps its own taps from reaching the scrim.
                 .pointerInput(Unit) { detectTapGestures { } },
         ) { request.content { request.closing = true } }
@@ -180,3 +216,6 @@ private fun FocusBackdrop(request: MenuRequest, progress: Float) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = MenuMotion.pageDim)))
     }
 }
+
+/** See [ClueUi.homeSnapshot]: the tab, color and sort shown, and its cards. */
+class HomeSnapshot(val key: List<Any?>, val items: List<com.forgottenthings.clue.core.Item>)

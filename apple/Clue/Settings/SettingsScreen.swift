@@ -1,41 +1,42 @@
-// settings_screen.dart and its widgets: account card, backup, cloud sync,
-// app lock, theme, toast position, text size and sign out.
+// Settings: backup, cloud sync, app lock,
+// theme, toast position and text size. The account, sign out, tips and the
+// version line live in the menu (MenuScreen.swift).
+import AuthenticationServices
 import ClueKit
 import LocalAuthentication
 import SwiftUI
 import UniformTypeIdentifiers
+#if os(macOS)
+import ApplicationServices
+#endif
 
 struct SettingsScreen: View {
+    /// Set by seven taps on the version line in the menu.
+    @AppStorage("developerToolsUnlocked") private var devToolsUnlocked = false
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
 
-    @State private var pending: Int?
-    @State private var guestNotes: [Item] = []
-    @State private var showingGuestImport = false
-    @State private var signOutPending: Int?
-    @State private var removeLocalData = false
     #if os(macOS)
     @State private var startAtStartup = LaunchAtLogin.isEnabled
     @State private var menuBarOnly = AppAppearanceController.isMenuBarOnlyEnabled()
+    /// Whether macOS lets Clue press ⌘V for quick paste.
+    @State private var canPaste = AXIsProcessTrusted()
+    #else
+    /// Whether Clue is turned on in Settings → AutoFill & Passwords.
+    @State private var autoFillOn = false
     #endif
 
     private var dark: Bool { scheme == .dark }
     private var text: Color { dark ? .white : Palette.charcoal900 }
     private var muted: Color { dark ? .white(0.5) : Palette.charcoal400 }
     private var secondary: Color { dark ? .white(0.58) : Palette.charcoal500 }
-    private static let signOutCoral = Color(argb: 0xFF992929)
 
     var body: some View {
         @Bindable var model = model
         GlassPage(title: "Settings", headerTop: 8, headerBottom: 12, contentTop: 84) {
             VStack(alignment: .leading, spacing: 0) {
-                accountCard
-                if model.userId != nil, !guestNotes.isEmpty {
-                    Button("Import guest notes") { showingGuestImport = true }
-                        .font(.nunito(14, 600))
-                        .foregroundStyle(Palette.primaryOcean)
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 12)
+                section("Appearance") {
+                    ThemeModeControl(mode: $model.themeMode)
                 }
 
                 section("Backup") {
@@ -43,6 +44,7 @@ struct SettingsScreen: View {
                         Button { model.path.append(.backup) } label: {
                             settingsRow(icon: ClueIcon.line("history"), title: "Backup & Restore", subtitle: "Export or recover your notes") {
                                 ClueIcon.line("arrow-right").icon(24, muted)
+                    .flipsForRightToLeftLayoutDirection(true)
                                     .frame(maxHeight: .infinity)
                             }
                             .contentShape(Rectangle())
@@ -52,22 +54,10 @@ struct SettingsScreen: View {
                 }
                 .padding(.top, 20)
 
-                if let userId = model.userId {
-                    section("Cloud sync") {
-                        SettingsCard(height: 72) {
-                            settingsRow(icon: "cloud", title: "Sync data", subtitle: syncSubtitle(userId)) {
-                                SecondaryButton(action: { Task { await model.engine.sync() } }) {
-                                    ClueIcon.line("arrows-rotate-cw-horizontal").icon(24, text)
-                                }
-                                .frame(width: 48, height: 48)
-                            }
-                        }
-                    }
-                    .padding(.top, 20)
-                }
-
                 #if os(macOS)
                 macSection.padding(.top, 20)
+                #else
+                autoFillSection.padding(.top, 20)
                 #endif
 
                 section("Security") {
@@ -80,11 +70,6 @@ struct SettingsScreen: View {
                 }
                 .padding(.top, 20)
 
-                section("Appearance") {
-                    ThemeModeControl(mode: $model.themeMode)
-                }
-                .padding(.top, 20)
-
                 section("Text Size") {
                     SettingsCard(height: 76) {
                         NoteTextSizeControl(index: $model.noteTextSizeIndex, dark: dark, showBackground: false)
@@ -92,11 +77,13 @@ struct SettingsScreen: View {
                 }
                 .padding(.top, 20)
 
+                if devToolsUnlocked {
                 section("Developer") {
                     SettingsCard(height: 72) {
                         Button { model.path.append(.developerTools) } label: {
                             settingsRow(icon: ClueIcon.line("code"), title: "Developer Tools", subtitle: "Animations and toast placement") {
                                 ClueIcon.line("arrow-right").icon(24, muted)
+                    .flipsForRightToLeftLayoutDirection(true)
                                     .frame(maxHeight: .infinity)
                             }
                             .contentShape(Rectangle())
@@ -105,32 +92,51 @@ struct SettingsScreen: View {
                     }
                 }
                 .padding(.top, 20)
-
-                if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
-                    Text("Ahmed Nageeb · v\(version)")
-                        .font(.nunito(11, 600))
-                        .foregroundStyle(dark ? .white(0.38) : Palette.ocean900.opacity(0.45))
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 24)
+                .transition(.opacity)
                 }
+
             }
-        }
-        .task(id: model.userId) { await observePending() }
-        .task(id: model.userId) { await observeGuestNotes() }
-        .sheet(isPresented: $showingGuestImport) {
-            GuestImportSheet(destination: model.accountEmail ?? "account \(model.userId ?? "")", notes: guestNotes) { ids in
-                Task { await model.importGuestNotes(ids) }
-            }
-        }
-        .sheet(isPresented: Binding(get: { signOutPending != nil }, set: { if !$0 { signOutPending = nil } })) {
-            signOutSheet
         }
     }
 
     // MARK: Pieces
 
+    #if os(iOS)
+    /// Clue in the AutoFill menu of any text field (apple/ClueAutoFill).
+    private var autoFillSection: some View {
+        section("AutoFill") {
+            SettingsCard {
+                Button {
+                    Task { try? await ASSettingsHelper.openCredentialProviderAppSettings() }
+                } label: {
+                    settingsRow(
+                        icon: ClueIcon.line("text-cursor"), title: "Clue in AutoFill",
+                        subtitle: autoFillOn
+                            ? "On. In any text field, tap AutoFill to insert a clue"
+                            : "Turn on to insert clues from any app's AutoFill menu"
+                    ) {
+                        ClueIcon.line("arrow-right").icon(24, muted)
+                    .flipsForRightToLeftLayoutDirection(true)
+                            .frame(maxHeight: .infinity)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+            }
+        }
+        .task { await refreshAutoFillState() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            Task { await refreshAutoFillState() }
+        }
+    }
+
+    private func refreshAutoFillState() async {
+        autoFillOn = await ASCredentialIdentityStore.shared.state().isEnabled
+    }
+    #endif
+
     #if os(macOS)
-    /// The macOS section from settings_screen.dart.
+    /// The macOS-only settings.
     private var macSection: some View {
         section("macOS") {
             VStack(spacing: 12) {
@@ -141,10 +147,29 @@ struct SettingsScreen: View {
                                 startAtStartup = value
                             } else {
                                 startAtStartup = LaunchAtLogin.isEnabled
-                                model.toasts.show("Failed to update startup setting.", isSuccess: false)
+                                model.toasts.show(String(localized: "Failed to update startup setting."), isSuccess: false)
                             }
                         }
                     }
+                }
+                SettingsCard {
+                    settingsRow(
+                        icon: ClueIcon.line("command"), title: "Quick paste",
+                        subtitle: canPaste
+                            ? "Press \(GlobalHotKey.quickPasteLabel) in any app to type a clue"
+                            : "Press \(GlobalHotKey.quickPasteLabel) to pick a clue. Allow Accessibility so Clue can type it for you"
+                    ) {
+                        if !canPaste {
+                            SecondaryButton(action: openAccessibilitySettings) {
+                                Text("Allow").font(.nunito(16, 700)).foregroundStyle(text)
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                            }
+                            .fixedSize()
+                        }
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    canPaste = AXIsProcessTrusted()
                 }
                 SettingsCard(height: 72) {
                     settingsRow(icon: ClueIcon.line("menu"), title: "Menu bar only", subtitle: "Hide Clue from the dock") {
@@ -153,9 +178,9 @@ struct SettingsScreen: View {
                             AppAppearanceController.setMenuBarOnly(value) { success in
                                 if !success {
                                     menuBarOnly = AppAppearanceController.isMenuBarOnlyEnabled()
-                                    model.toasts.show("Failed to update menu bar setting.", isSuccess: false)
+                                    model.toasts.show(String(localized: "Failed to update menu bar setting."), isSuccess: false)
                                 } else if value {
-                                    model.toasts.show("Clue is now in the menu bar. Open it from the Clue icon.")
+                                    model.toasts.show(String(localized: "Clue is now in the menu bar. Open it from the Clue icon."))
                                 }
                             }
                         }
@@ -166,7 +191,18 @@ struct SettingsScreen: View {
     }
     #endif
 
-    private func section<Body: View>(_ title: String, @ViewBuilder _ body: () -> Body) -> some View {
+    #if os(macOS)
+    /// Asks macOS for the prompt, which also lists Clue under Accessibility,
+    /// then opens that page.
+    private func openAccessibilitySettings() {
+        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+    #endif
+
+    private func section<Body: View>(_ title: LocalizedStringKey, @ViewBuilder _ body: () -> Body) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.nunito(16, 700)).foregroundStyle(muted)
             body()
@@ -174,77 +210,31 @@ struct SettingsScreen: View {
     }
 
     private func settingsRow<Trailing: View>(
-        icon: String, title: String, subtitle: String, @ViewBuilder trailing: () -> Trailing
+        icon: String, title: LocalizedStringKey, subtitle: LocalizedStringKey, @ViewBuilder trailing: () -> Trailing
     ) -> some View {
-        settingsRow(icon: ClueIcon.item(icon), title: title, subtitle: subtitle, trailing: trailing)
+        settingsRow(icon: ClueIcon.item(icon), title: Text(title), subtitle: Text(subtitle), trailing: trailing)
+    }
+
+    private func settingsRow<Trailing: View>(
+        icon: Image, title: LocalizedStringKey, subtitle: LocalizedStringKey, @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        settingsRow(icon: icon, title: Text(title), subtitle: Text(subtitle), trailing: trailing)
     }
 
     /// Outline-style icons (history, code, power…) come from the line set: the
     /// filled pack draws them much bolder than the solid ones beside them.
     private func settingsRow<Trailing: View>(
-        icon: Image, title: String, subtitle: String, @ViewBuilder trailing: () -> Trailing
+        icon: Image, title: Text, subtitle: Text, @ViewBuilder trailing: () -> Trailing
     ) -> some View {
         HStack(alignment: .top, spacing: 12) {
             icon.icon(24, muted)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.nunito(16, 600)).foregroundStyle(text).lineLimit(1)
-                Text(subtitle).font(.nunito(16)).foregroundStyle(secondary)
+                title.font(.nunito(16, 600)).foregroundStyle(text).lineLimit(1)
+                subtitle.font(.nunito(16)).foregroundStyle(secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing()
-        }
-    }
-
-    /// The account, laid out like every other card: a plain icon, then
-    /// Sign in (guest) or Sign out (signed in) on the right, the same size.
-    @ViewBuilder
-    private var accountCard: some View {
-        if let userId = model.userId {
-            SettingsCard {
-                settingsRow(icon: "person-check", title: model.accountEmail ?? "No email", subtitle: model.accountProviderLabel) {
-                    SecondaryButton(action: { Task { await confirmSignOut(userId) } }) {
-                        // Sized like Sign in: the label plus 12 × 8 padding.
-                        Text("Sign out").font(.nunito(16, 700)).foregroundStyle(dark ? Palette.coral : Self.signOutCoral)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                    }
-                    .fixedSize()
-                }
-            }
-        } else {
-            SettingsCard {
-                settingsRow(icon: "person-plus", title: "Guest", subtitle: "Link account to sync") {
-                    PrimaryButton(action: { model.goToSignIn() }) {
-                        Text("Sign in").font(.nunito(16, 700)).foregroundStyle(Palette.charcoal50)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                    }
-                    .fixedSize()
-                }
-            }
-        }
-    }
-
-    private func syncSubtitle(_ userId: String) -> String {
-        let pendingLabel: String? = switch pending {
-        case 1: "1 note to sync"
-        case let count? where count > 1: "\(count) notes to sync"
-        default: nil
-        }
-        switch model.syncState {
-        case .syncing: return "Syncing..."
-        case .offline: return pendingLabel.map { "Offline · \($0)" } ?? "Offline"
-        case .error: return pendingLabel.map { "Sync failed · \($0)" } ?? "Sync failed"
-        case .pending: return pendingLabel ?? "Sync pending"
-        case .idle, .synced:
-            if let pendingLabel { return pendingLabel }
-            if pending == nil { return "Checking sync status..." }
-            if let last = model.lastSyncedAt(userId) {
-                let formatter = DateFormatter()
-                formatter.locale = Locale(identifier: "en_US_POSIX")
-                formatter.dateFormat = "h:mm a"
-                return "Last synced \(formatter.string(from: last).lowercased())"
-            }
-            return "Waiting for first sync"
         }
     }
 
@@ -256,96 +246,20 @@ struct SettingsScreen: View {
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            model.toasts.show("Biometrics setup failed or not supported.", isSuccess: false)
+            model.toasts.show(String(localized: "Biometrics setup failed or not supported."), isSuccess: false)
             return
         }
-        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Lock Clue with Face ID") { success, _ in
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: String(localized: "Lock Clue with Face ID")) { success, _ in
             Task { @MainActor in
                 if success {
                     model.biometricsEnabled = true
                 } else {
-                    model.toasts.show("Biometrics setup failed or not supported.", isSuccess: false)
+                    model.toasts.show(String(localized: "Biometrics setup failed or not supported."), isSuccess: false)
                 }
             }
         }
     }
 
-    // MARK: Sign out
-
-    private func confirmSignOut(_ userId: String) async {
-        removeLocalData = false
-        signOutPending = (try? await model.store.pendingCount(userId: userId)) ?? 0
-    }
-
-    private var signOutSheet: some View {
-        let count = signOutPending ?? 0
-        return VStack(alignment: .leading, spacing: 16) {
-            Text("Sign out").font(.nunito(20, 700)).foregroundStyle(dark ? .white : Palette.ocean900)
-            Button {
-                removeLocalData.toggle()
-            } label: {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: removeLocalData ? "checkmark.square.fill" : "square")
-                        .font(.system(size: 20))
-                        .foregroundStyle(removeLocalData ? Palette.primaryOcean : muted)
-                    Text("Remove this account’s notes from this device")
-                        .font(.nunito(16, 500))
-                        .foregroundStyle(text)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-            .buttonStyle(PressStyle())
-            if removeLocalData {
-                Text(count == 0 ? "You can download your synced notes again after signing in."
-                     : count == 1 ? "One note has unsynced changes. Removing local data permanently discards those changes."
-                     : "\(count) notes have unsynced changes. Removing local data permanently discards those changes.")
-                    .font(.nunito(14))
-                    .foregroundStyle(count == 0 ? secondary : Palette.coral600)
-            }
-            HStack(spacing: 12) {
-                SecondaryButton(action: { signOutPending = nil }) {
-                    Text("Cancel").font(.nunito(16, 700)).foregroundStyle(dark ? .white : Palette.ocean900)
-                }
-                .frame(height: 48)
-                PrimaryButton(color: removeLocalData ? Palette.coral : Palette.ocean300, action: {
-                    let remove = removeLocalData
-                    signOutPending = nil
-                    Task { await model.signOut(removeLocalData: remove, approvedPending: count) }
-                }) {
-                    Text(removeLocalData ? "Sign out and remove" : "Sign out")
-                        .font(.nunito(16, 700)).foregroundStyle(Palette.charcoal50)
-                }
-                .frame(height: 48)
-            }
-            .padding(.top, 8)
-        }
-        .padding(20)
-        .presentationDetents([.height(removeLocalData ? 300 : 230)])
-        .presentationCornerRadius(28)
-        .animation(.easeOut(duration: 0.2), value: removeLocalData)
-    }
-
-    // MARK: Data
-
-    private func observePending() async {
-        guard let userId = model.userId else { pending = 0; return }
-        do {
-            for try await count in model.store.observe({ db in
-                try Item.pendingCount(db, userId: userId)
-            }) {
-                pending = count
-            }
-        } catch {}
-    }
-
-    private func observeGuestNotes() async {
-        guard model.userId != nil else { guestNotes = []; return }
-        do {
-            for try await notes in model.store.observe({ db in try Item.guestNotes().fetchAll(db) }) {
-                guestNotes = notes
-            }
-        } catch {}
-    }
 }
 
 // MARK: Shared pieces
@@ -364,7 +278,7 @@ struct SettingsCard<Content: View>: View {
     }
 }
 
-/// The ocean pill switch from settings_screen.dart.
+/// The ocean pill switch used across Settings.
 struct SettingsToggle: View {
     var isOn: Bool
     var onChange: (Bool) -> Void
@@ -390,6 +304,7 @@ struct SettingsToggle: View {
         .clipShape(Capsule())
         .contentShape(Capsule())
         .onTapGesture {
+            Haptics.toggle(on: !isOn)
             withAnimation(.timingCurve(0.33, 1, 0.68, 1, duration: 0.2)) { onChange(!isOn) }
         }
         .accessibilityElement()
@@ -398,14 +313,16 @@ struct SettingsToggle: View {
     }
 }
 
-/// theme_mode_control.dart, as a compact segmented control: an inset track
+/// The theme picker, a compact segmented control: an inset track
 /// with a sliding ocean pill, radii nested 10 → 7 around the 3 pt inset.
 struct ThemeModeControl: View {
     @Binding var mode: Int
     @Environment(\.colorScheme) private var scheme
     @Namespace private var selection
 
-    private static let options = [(0, "System", "desktop"), (1, "Light", "sun"), (2, "Dark", "crescent")]
+    private static var options: [(Int, LocalizedStringKey, String)] {
+        [(0, "System", "desktop"), (1, "Light", "sun"), (2, "Dark", "crescent")]
+    }
 
     var body: some View {
         let dark = scheme == .dark
@@ -445,71 +362,6 @@ struct ThemeModeControl: View {
                     let track = RoundedRectangle(cornerRadius: 10, style: .continuous)
                     track.fill(dark ? Color.white(0.06) : Palette.charcoal50)
                         .overlay(track.strokeBorder(dark ? Color.white(0.08) : Color.black.opacity(0.05), lineWidth: 1))
-                }
-            }
-        }
-    }
-}
-
-// MARK: Guest import (guest_note_import_dialog.dart)
-
-struct GuestImportSheet: View {
-    var destination: String
-    var notes: [Item]
-    var onImport: (Set<String>) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var selected = Set<String>()
-
-    var body: some View {
-        let allSelected = selected.count == notes.count
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(notes) { note in
-                        let label = (note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? note.content : note.title)
-                            .trimmingCharacters(in: .whitespacesAndNewlines)
-                        Button {
-                            if selected.contains(note.id) { selected.remove(note.id) } else { selected.insert(note.id) }
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(label.isEmpty ? "Untitled note" : label).font(.nunito(16)).lineLimit(2)
-                                    if note.archivedAt != nil {
-                                        Text("Archived").font(.nunito(14)).foregroundStyle(.secondary)
-                                    }
-                                }
-                                Spacer()
-                                Image(systemName: selected.contains(note.id) ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(selected.contains(note.id) ? Palette.primaryOcean : .secondary)
-                            }
-                        }
-                        .foregroundStyle(.primary)
-                    }
-                } header: {
-                    Text("Selected notes will move from this device to \(destination).")
-                        .textCase(nil)
-                }
-            }
-            .navigationTitle("Import guest notes")
-            .inlineNavigationTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button(allSelected ? "Clear selection" : "Select all") {
-                        selected = allSelected ? [] : Set(notes.map(\.id))
-                    }
-                }
-                #if os(iOS)
-                let movePlacement = ToolbarItemPlacement.bottomBar
-                #else
-                let movePlacement = ToolbarItemPlacement.confirmationAction
-                #endif
-                ToolbarItem(placement: movePlacement) {
-                    Button(selected.count == 1 ? "Move 1 note" : "Move \(selected.count) notes") {
-                        onImport(selected)
-                        dismiss()
-                    }
-                    .disabled(selected.isEmpty)
                 }
             }
         }

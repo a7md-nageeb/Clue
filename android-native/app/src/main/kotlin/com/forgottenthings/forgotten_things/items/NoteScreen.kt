@@ -1,7 +1,8 @@
-// lib/features/items/views/create_item_sheet.dart and item_detail_sheet.dart,
-// with NoteScreen.swift's behaviour. `item == null` creates a note.
+// New note and note detail, with NoteScreen.swift's behaviour. `item == null` creates a note.
 package com.forgottenthings.forgotten_things.items
 
+import com.forgottenthings.forgotten_things.ui.mirrorInRtl
+import androidx.compose.ui.res.stringResource
 import com.forgottenthings.forgotten_things.ui.cardSurface
 import com.forgottenthings.forgotten_things.ui.iconColor
 import com.forgottenthings.clue.core.IconColor
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -50,6 +52,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.forgottenthings.clue.core.SyncEngine
+import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -59,7 +68,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.forgottenthings.clue.core.IconSearch
@@ -115,19 +126,30 @@ fun NoteScreen(
     val savedIndex by notes.app.settings.noteTextSizeIndex.collectAsState()
     var title by rememberSaveable { mutableStateOf(item?.title ?: initialTitle) }
     var content by rememberSaveable { mutableStateOf(item?.content ?: initialContent) }
-    var icon by rememberSaveable { mutableStateOf(item?.icon ?: initialIcon) }
+    // The text field's own value, with the cursor, so list formatting can move it.
+    var contentField by remember { mutableStateOf(TextFieldValue(content, TextRange(content.length))) }
+    // A saved note without an icon is a "note": it shows that icon picked.
+    var icon by rememberSaveable { mutableStateOf(if (item != null) item.icon ?: "note" else initialIcon) }
     var color by rememberSaveable { mutableStateOf(item?.color ?: initialColor) }
-    // The color already saved on the device. Colors save as soon as they're
-    // picked, so a color change alone never needs Save.
-    var savedColor by rememberSaveable { mutableStateOf(item?.color ?: initialColor) }
+    // Saves as you go; there's no Save button. The id is kept across
+    // recreation so a new note is never inserted twice.
+    val draftId = rememberSaveable { item?.id ?: Item.newId() }
+    var createdHere by rememberSaveable { mutableStateOf(false) }
+    val draft = remember { NoteDraft(notes, item, draftId, createdHere) }
+    LaunchedEffect(draft.createdHere) { createdHere = draft.createdHere }
+    LaunchedEffect(Unit) { draft.restore() }
+    // A new clue with text: home holds its card back and rises it in on return.
+    LaunchedEffect(content.isBlank()) { if (isCreate) notes.ui.newNoteId = if (content.isBlank()) null else draftId }
+    val saved = draft.saved
     // Shows the color at once and, for a saved clue, saves it straight away
-    // like the long-press menu does. A new clue keeps it until it's saved.
+    // like the long-press menu does. A new clue keeps it until it has text.
     val applyColor: (IconColor) -> Unit = { new ->
         color = new
-        if (item != null && new != savedColor) {
-            val previous = savedColor
-            savedColor = new
-            notes.setIconColor(item.withColor(previous), new) { savedColor = previous; color = previous }
+        val current = draft.saved
+        if (current != null && new != current.color) {
+            val previous = current.color
+            draft.noteSaved(color = new)
+            notes.setIconColor(current.withColor(previous), new) { draft.noteSaved(color = previous); color = previous }
         }
     }
     val iconTint = Palette.iconColor(color, dark)
@@ -141,22 +163,56 @@ fun NoteScreen(
     val titleFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
 
-    val changed = item != null && (title != item.title || content != item.content || icon != item.icon || color != savedColor)
-    val editing = isCreate || titleFocused || contentFocused || changed
+    // Done shows while typing.
+    val editing = titleFocused || contentFocused
     val textColor = if (dark) Color.White else Palette.ocean900
 
+    // Focus as the page opens, so the keyboard rises with the page in one
+    // motion instead of after it.
     LaunchedEffect(Unit) {
-        if (isCreate) {
-            delay(350)
-            contentFocus.requestFocus()
-        }
+        if (isCreate) contentFocus.requestFocus()
     }
+    // A new note shows its full toolbar once saved, but not mid-typing:
+    // nothing should move while the keyboard is up.
+    var revealedDetail by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(saved != null && !editing) { if (saved != null && !editing) revealedDetail = true }
+    val showDetail = !isCreate || revealedDetail
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var focusTitle by remember { mutableStateOf(false) }
     LaunchedEffect(focusTitle) { if (focusTitle) { titleFocus.requestFocus(); focusTitle = false } }
 
-    fun save() = notes.save(item, if (showTitle) title.trim() else "", content, icon, color)
+    // What auto-save writes.
+    // No icon picked: saved as the default note icon.
+    val values = NoteDraft.Values(if (showTitle) title.trim() else "", content.trim(), icon ?: "note", color)
+    val latestValues by rememberUpdatedState(values)
+    // Typing: saves once it pauses (each change restarts the wait).
+    var firstValues by remember { mutableStateOf(true) }
+    LaunchedEffect(values) {
+        if (firstValues) { firstValues = false; return@LaunchedEffect }
+        delay(800)
+        draft.flush(values, SyncEngine.TYPING_DELAY)
+    }
+    // Leaving saves; going to the background saves too.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) draft.flush(latestValues)
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            draft.leave(latestValues)
+        }
+    }
+    fun leave() = notes.ui.navigator.pop()
+    // Done: closes the keyboard and saves at once.
+    fun done() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        draft.flush(values)
+    }
+    val scope = rememberCoroutineScope()
 
     fun pickIcon() {
         // The sheet sits in our own layer, not a window, so the keyboard
@@ -203,11 +259,11 @@ fun NoteScreen(
     ) {
         // Header
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            SecondaryButton({ notes.ui.navigator.pop() }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
-                Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.black)
+            SecondaryButton({ leave() }, Modifier.size(48.dp), padding = PaddingValues(0.dp)) {
+                Icon(R.drawable.ic_line_arrow_left, 24.dp, if (dark) Color.White else Palette.black, Modifier.mirrorInRtl())
             }
             Spacer(Modifier.weight(1f))
-            if (item != null) {
+            if (showDetail) {
                 SecondaryButton({
                     focusManager.clearFocus()
                     keyboard?.hide()
@@ -225,21 +281,19 @@ fun NoteScreen(
                     open = menuOpen,
                     modifier = Modifier.onGloballyPositioned { moreBounds = it.boundsInRoot(); moreTop = moreBounds.top },
                 ) {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
                     menuOpen = true
-                    notes.showMenu(
-                        item.withColor(color), MenuPlacement.Below(moreTop),
-                        onColorChanged = { color = it; savedColor = it },
-                        focus = moreBounds, focusRadius = 24.dp,
-                    ) { menuOpen = false }
-                }
-            }
-            if (editing) {
-                if (item != null) Spacer(Modifier.width(12.dp))
-                PrimaryButton(::save, Modifier.size(96.dp, 48.dp), padding = PaddingValues(0.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(R.drawable.ic_line_check, 24.dp, Palette.ocean50)
-                        Spacer(Modifier.width(6.dp))
-                        BasicText("Save", style = nunito(16f, 700, Palette.charcoal50))
+                    // Saves first, so Share, Archive and Delete's Undo all see what's typed.
+                    scope.launch {
+                        draft.flush(values).join()
+                        val current = draft.current()
+                        if (current == null) { menuOpen = false; return@launch }
+                        notes.showMenu(
+                            current, MenuPlacement.Below(moreTop),
+                            onColorChanged = { color = it; draft.noteSaved(color = it) },
+                            focus = moreBounds, focusRadius = 24.dp,
+                        ) { menuOpen = false }
                     }
                 }
             }
@@ -256,13 +310,13 @@ fun NoteScreen(
                         // The icon itself takes the note's color.
                         ItemIcon(icon ?: "star", 24.dp, if (icon != null) iconTint else Palette.primaryOcean)
                         Spacer(Modifier.width(8.dp))
-                        BasicText(icon?.replaceFirstChar { it.uppercase() } ?: "Add Icon",
+                        BasicText(icon?.replaceFirstChar { it.uppercase() } ?: stringResource(R.string.note_add_icon),
                             style = nunito(16f, 700, if (icon != null) picked else Palette.primaryOcean), maxLines = 1)
                     }
                     TitleChip(filled = false, onTap = { showTitle = true; focusTitle = true }, modifier = Modifier.weight(1f)) {
                         Icon(R.drawable.ic_line_text_t, 24.dp, Palette.primaryOcean)
                         Spacer(Modifier.width(8.dp))
-                        BasicText("Add Title", style = nunito(16f, 700, Palette.primaryOcean))
+                        BasicText(stringResource(R.string.note_add_title), style = nunito(16f, 700, Palette.primaryOcean))
                     }
                 }
             } else {
@@ -279,7 +333,7 @@ fun NoteScreen(
                         Modifier.weight(1f).height(48.dp).fieldSurface(dark, 12.dp, focused = titleFocused).padding(horizontal = 12.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        if (title.isEmpty()) BasicText("Enter Title", style = nunito(16f, 400, if (dark) Palette.white38 else Color(0x590F2343)))
+                        if (title.isEmpty()) BasicText(stringResource(R.string.note_enter_title), style = nunito(16f, 400, if (dark) Palette.white38 else Color(0x590F2343)))
                         BasicTextField(
                             title, { title = it },
                             Modifier.fillMaxWidth().focusRequester(titleFocus).onFocusChanged { titleFocused = it.isFocused },
@@ -303,41 +357,54 @@ fun NoteScreen(
                 height = 26f / 18f, letterSpacing = (-0.25).sp,
             )
             Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                if (content.isEmpty()) BasicText("Enter Text", style = style.copy(color = if (dark) Palette.white38 else Color(0x590F2343)))
+                if (content.isEmpty()) BasicText(stringResource(R.string.note_enter_text), style = style.copy(color = if (dark) Palette.white38 else Color(0x590F2343)))
                 BasicTextField(
-                    content, { content = it },
+                    contentField,
+                    { contentField = ListFormatting.apply(contentField, it); content = contentField.text },
                     Modifier.fillMaxWidth().focusRequester(contentFocus).onFocusChanged { contentFocused = it.isFocused },
                     textStyle = style,
                     cursorBrush = SolidColor(Palette.primaryOcean),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    visualTransformation = rememberListIndent(style),
                 )
             }
         }
         // Below the text card rather than inside it, so no rounded shape sits
         // in another, and as wide as the cards above it.
-        if (item != null) {
+        // Under the text: the wide Copy Text, or while typing a small Copy
+        // Text (once the note is saved) with Done across from it.
+        if (showDetail || editing) {
             Spacer(Modifier.height(16.dp))
             if (!editing) {
                 PrimaryButton({ notes.copy(content) }, Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(R.drawable.ic_line_copy, 20.dp, Palette.ocean50)
                         Spacer(Modifier.width(8.dp))
-                        BasicText("Copy Text", style = nunito(16f, 700, Palette.ocean50))
+                        BasicText(stringResource(R.string.action_copy_text), style = nunito(16f, 700, Palette.ocean50))
                     }
                 }
             } else {
-                SecondaryButton(
-                    { notes.copy(content) },
-                    Modifier,
-                    padding = PaddingValues(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(R.drawable.ic_line_copy, 20.dp, textColor)
-                        Spacer(Modifier.width(8.dp))
-                        BasicText("Copy Text", style = nunito(14f, 700, textColor, height = 20f / 14f))
-                    }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (showDetail) SmallButton(R.drawable.ic_line_copy, stringResource(R.string.action_copy_text), textColor) { notes.copy(content) }
+                    Spacer(Modifier.weight(1f))
+                    SmallButton(null, stringResource(R.string.action_done), textColor, ::done)
                 }
             }
+        }
+    }
+}
+
+/** Copy Text and Done while typing: secondary, the same height. */
+@Composable
+private fun SmallButton(icon: Int?, label: String, color: Color, onTap: () -> Unit) {
+    SecondaryButton(onTap, Modifier, padding = PaddingValues(start = if (icon == null) 16.dp else 12.dp, top = 8.dp, bottom = 8.dp, end = 16.dp)) {
+        // As tall as the icon, so both buttons match.
+        Row(Modifier.heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, 20.dp, color)
+                Spacer(Modifier.width(8.dp))
+            }
+            BasicText(label, style = nunito(14f, 700, color, height = 20f / 14f))
         }
     }
 }

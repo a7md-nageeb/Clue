@@ -1,12 +1,11 @@
-// archive_screen.dart, plus the pinned page header both it and settings use
-// (page_header_glass.dart).
+// The archive, plus the pinned page header both it and settings use.
 import ClueKit
 import SwiftUI
 
 /// A scrolling page with the frosted title header pinned on top. The
 /// header's bottom border fades in over the first 40 pt of scrolling.
 struct GlassPage<Content: View>: View {
-    var title: String
+    var title: LocalizedStringKey
     /// Header padding below the safe area, and below the title row.
     var headerTop: CGFloat
     var headerBottom: CGFloat
@@ -30,7 +29,7 @@ struct GlassPage<Content: View>: View {
                 .padding(.top, max(contentTop - headerTop - 48 - headerBottom, 8))
                 .padding(.bottom, 32)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .background((dark ? Palette.darkSurface : Palette.charcoal50).ignoresSafeArea())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -51,7 +50,7 @@ struct GlassPage<Content: View>: View {
                         .padding(.top, top + contentTop)
                         .padding(.bottom, 32 + geo.safeAreaInsets.bottom)
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
                     offset = y
                 }
@@ -71,6 +70,7 @@ struct GlassPage<Content: View>: View {
         return HStack(spacing: 0) {
             SecondaryButton(action: { dismiss.page(popPage) }) {
                 ClueIcon.line("arrow-left").icon(24, dark ? .white : Palette.charcoal900)
+                    .flipsForRightToLeftLayoutDirection(true)
             }
             .frame(width: 48, height: 48)
             Text(title)
@@ -106,7 +106,9 @@ struct ArchiveScreen: View {
 
     var body: some View {
         let dark = scheme == .dark
-        GlassPage(title: "Archive", headerTop: 12, headerBottom: 20, contentTop: notes?.isEmpty == true ? 80 : 96) {
+        GlassPage(
+            // Its own key: "Archive" is the menu action, which Arabic words differently.
+            title: LocalizedStringKey(String(localized: "archive.pageTitle", defaultValue: "Archive")), headerTop: 12, headerBottom: 20, contentTop: notes?.isEmpty == true ? 80 : 96) {
             if let notes {
                 if notes.isEmpty {
                     emptyState(dark: dark)
@@ -127,8 +129,11 @@ struct ArchiveScreen: View {
                                 },
                                 onLongPress: { frame in
                                     openSwipeId = nil
-                                    Haptics.longPress()
-                                    model.menuRequest = MoreMenuRequest(item: note, source: frame)
+                                    Haptics.menuOpen()
+                                    model.menuRequest = MoreMenuRequest(
+                                        item: note, source: frame,
+                                        lifted: AnyView(NoteCardFace(note: note, dark: dark, textSizeIndex: model.noteTextSizeIndex, archived: true))
+                                    )
                                 },
                                 onCopy: {},
                                 onArchive: { Task { await model.toggleArchived(note) } },

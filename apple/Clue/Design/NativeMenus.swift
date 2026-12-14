@@ -5,15 +5,12 @@
 import ClueKit
 import SwiftUI
 
-/// A note's menu items: colors, Share, Move to Top, Archive and Delete.
+/// A note's menu items: colors, Share, Pin Clue, Archive and Delete.
 /// Used by the card's context menu and the note page's ⋯ menu.
 struct NoteMenuItems: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     var item: Item
-    /// The note page passes its unsaved text so Share uses it.
-    var titleOverride: String? = nil
-    var contentOverride: String? = nil
     var onPinnedChanged: ((Bool) -> Void)? = nil
     /// The note page follows a color picked here.
     var onColorChanged: ((IconColor) -> Void)? = nil
@@ -27,7 +24,7 @@ struct NoteMenuItems: View {
                 Button {
                     pick(color == item.color ? .grey : color)
                 } label: {
-                    Label { Text(color.name) } icon: {
+                    Label { Text(color.localizedName) } icon: {
                         ColorSwatch.image(color, dark: scheme == .dark, selected: color == item.color)
                     }
                 }
@@ -47,8 +44,9 @@ struct NoteMenuItems: View {
                     onPinnedChanged?(next)
                     Task { if !(await model.setPinned(item, next)) { onPinnedChanged?(item.isPinned) } }
                 } label: {
-                    Label { Text(item.isPinned ? "Remove from Top" : "Move to Top") } icon: {
-                        ClueIcon.line(item.isPinned ? "arrow-from-line-down" : "arrow-to-line-up")
+                    Label { Text(item.isPinned ? "Unpin Clue" : "Pin Clue") } icon: {
+                        // Line thumbtack to pin; the filled one shows it's pinned.
+                        item.isPinned ? Image("item/thumbtack") : ClueIcon.line("thumbtack")
                     }
                 }
             }
@@ -75,12 +73,12 @@ struct NoteMenuItems: View {
     }
 
     private func share() {
-        let text = [titleOverride ?? item.title, contentOverride ?? item.content]
+        let text = [item.title, item.content]
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: "\n\n")
         guard !text.isEmpty else {
-            model.toasts.show("Nothing to share!", isSuccess: false)
+            model.toasts.show(String(localized: "Nothing to share!"), isSuccess: false)
             return
         }
         // Waits for the menu to finish closing before the share sheet opens.
@@ -100,7 +98,7 @@ struct ColorFilterMenuItems: View {
                 Label { Text("All colors") } icon: { ColorSwatch.allImage(dark: scheme == .dark) }
                     .tag(IconColor?.none)
                 ForEach(IconColor.choices) { color in
-                    Label { Text(color.name) } icon: { ColorSwatch.image(color, dark: scheme == .dark) }
+                    Label { Text(color.localizedName) } icon: { ColorSwatch.image(color, dark: scheme == .dark) }
                         .tag(IconColor?.some(color))
                 }
             }

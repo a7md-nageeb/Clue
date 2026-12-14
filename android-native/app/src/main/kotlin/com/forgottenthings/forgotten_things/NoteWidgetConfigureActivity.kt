@@ -2,6 +2,7 @@
 // its default note (first pinned, then first).
 package com.forgottenthings.forgotten_things
 
+import androidx.compose.ui.res.stringResource
 import com.forgottenthings.clue.core.IconColor
 import com.forgottenthings.forgotten_things.ui.iconColor
 import android.appwidget.AppWidgetManager
@@ -86,12 +87,12 @@ private fun Picker(items: List<WidgetItem>, dark: Boolean, onPick: (WidgetItem) 
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 16.dp),
     ) {
-        Text("Choose a note", style = nunito(24f, 700, text), modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
-        Text("The widget shows it and copies it with a tap.", style = nunito(15f, 400, secondary))
+        Text(stringResource(R.string.widget_configure_title), style = nunito(24f, 700, text), modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+        Text(stringResource(R.string.widget_configure_message), style = nunito(15f, 400, secondary))
         Spacer(Modifier.size(16.dp))
         if (items.isEmpty()) {
             Text(
-                "Add notes in Clue first. They will appear here.",
+                stringResource(R.string.widget_configure_empty),
                 style = nunito(15f, 500, secondary),
                 modifier = Modifier.padding(top = 24.dp),
             )

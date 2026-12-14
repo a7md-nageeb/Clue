@@ -15,6 +15,14 @@ public enum ClueDatabase {
         return pool
     }
 
+    /// Opens an existing database for reading only, without migrating it.
+    /// For extensions (AutoFill) that must never write while the app does.
+    public static func openReadOnly(at url: URL) throws -> DatabaseQueue {
+        var config = configuration
+        config.readonly = true
+        return try DatabaseQueue(path: url.path, configuration: config)
+    }
+
     /// A private in-memory database, for tests and previews.
     public static func inMemory() throws -> DatabaseQueue {
         let queue = try DatabaseQueue(configuration: configuration)

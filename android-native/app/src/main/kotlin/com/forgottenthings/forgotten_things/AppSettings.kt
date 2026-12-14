@@ -9,7 +9,7 @@ import com.forgottenthings.forgotten_things.ui.NoteTextSizes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** The app's own settings, with the same meanings as the Flutter keys. Screens watch the flows. */
+/** The app's own settings. Screens watch the flows. */
 class AppSettings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("clue", Context.MODE_PRIVATE)
 
@@ -33,8 +33,9 @@ class AppSettings(context: Context) {
     private val toastBottom = BoolSetting("toast_from_bottom", true)
     private val guest = BoolSetting("guest_mode_enabled", false)
     private val sort = StringSetting("home_sort", NoteSort.Newest.key)
+    private val sounds = BoolSetting("sounds_enabled", true)
 
-    /** 0 system, 1 light, 2 dark, as the Flutter app stores it. */
+    /** 0 system, 1 light, 2 dark (the stored value). */
     val themeMode: StateFlow<Int> = theme.flow
     val biometricsEnabled: StateFlow<Boolean> = biometrics.flow
     val noteTextSizeIndex: StateFlow<Int> = textSize.flow
@@ -42,6 +43,8 @@ class AppSettings(context: Context) {
     val guestMode: StateFlow<Boolean> = guest.flow
     /** The home list's order ([NoteSort.key]). */
     val homeSort: StateFlow<String> = sort.flow
+    /** The copy and delete sounds, on this device only. */
+    val soundsEnabled: StateFlow<Boolean> = sounds.flow
 
     fun setThemeMode(value: Int) = theme.set(value)
     fun setBiometricsEnabled(value: Boolean) = biometrics.set(value)
@@ -49,6 +52,7 @@ class AppSettings(context: Context) {
     fun setToastFromBottom(value: Boolean) = toastBottom.set(value)
     fun setGuestMode(value: Boolean) = guest.set(value)
     fun setHomeSort(value: NoteSort) = sort.set(value.key)
+    fun setSoundsEnabled(value: Boolean) = sounds.set(value)
 
     fun lastSyncedAt(userId: String): Long? =
         prefs.getLong("last_synced_at.$userId", 0).takeIf { it > 0 }

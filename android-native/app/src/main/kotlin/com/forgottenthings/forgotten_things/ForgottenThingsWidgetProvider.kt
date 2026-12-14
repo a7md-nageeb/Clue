@@ -155,7 +155,7 @@ private fun Header(count: Int) {
         )
         Spacer(GlanceModifier.width(8.dp))
         Text(
-            if (count == 1) "1 note" else "$count notes",
+            context.resources.getQuantityString(R.plurals.notes_count, count, count),
             style = TextStyle(color = WidgetColors.secondary, fontSize = 13.sp, fontWeight = FontWeight.Medium),
             modifier = GlanceModifier.defaultWeight(),
             maxLines = 1,
@@ -166,7 +166,7 @@ private fun Header(count: Int) {
                 .clickable(actionStartActivity(WidgetDataStore.createIntent(context))),
             contentAlignment = Alignment.Center,
         ) {
-            Image(ImageProvider(R.drawable.widget_ic_plus), contentDescription = "New note", modifier = GlanceModifier.size(20.dp))
+            Image(ImageProvider(R.drawable.widget_ic_plus), contentDescription = context.getString(R.string.widget_new_note), modifier = GlanceModifier.size(20.dp))
         }
     }
 }
@@ -176,8 +176,9 @@ private fun Header(count: Int) {
 private fun Chips(snapshot: WidgetSnapshot, active: String?, size: DpSize) {
     val available = size.width.value - 24f - ALL_CHIP_WIDTH
     val fitting = (available / (CHIP_WIDTH + CHIP_GAP)).toInt().coerceAtLeast(0)
+    val context = LocalContext.current
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Chip(label = "All ${snapshot.totalCount}", icon = null, selected = active == null, value = "")
+        Chip(label = context.getString(R.string.widget_all_count, snapshot.totalCount), icon = null, selected = active == null, value = "")
         for (category in snapshot.categories.take(fitting)) {
             Spacer(GlanceModifier.width(CHIP_GAP.dp))
             Chip(label = category.count.toString(), icon = category.icon, selected = active == category.icon, value = category.icon)

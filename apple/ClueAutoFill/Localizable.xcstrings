@@ -1,0 +1,136 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Cancel": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء"
+          }
+        }
+      }
+    },
+    "Clue": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دليل"
+          }
+        }
+      }
+    },
+    "Clue is locked": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دليل مقفل"
+          }
+        }
+      }
+    },
+    "Clues you save in Clue show up here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر هنا الملاحظات التي تحفظها في دليل."
+          }
+        }
+      }
+    },
+    "Couldn't load your clues": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تحميل ملاحظاتك"
+          }
+        }
+      }
+    },
+    "No clues yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد ملاحظات بعد"
+          }
+        }
+      }
+    },
+    "Open Clue once, then try again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح دليل مرة واحدة ثم حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Open Clue to sign in": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح دليل لتسجيل الدخول"
+          }
+        }
+      }
+    },
+    "Search clues": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث في الملاحظات"
+          }
+        }
+      }
+    },
+    "Unlock": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح القفل"
+          }
+        }
+      }
+    },
+    "Unlock to see your clues.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح القفل لرؤية ملاحظاتك."
+          }
+        }
+      }
+    },
+    "Unlock your clues to fill them in.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح القفل لملء ملاحظاتك."
+          }
+        }
+      }
+    },
+    "Your clues show up here once you sign in or use guest mode.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر ملاحظاتك هنا بعد تسجيل الدخول أو استخدام وضع الضيف."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

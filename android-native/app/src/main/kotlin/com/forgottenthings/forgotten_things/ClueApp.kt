@@ -40,6 +40,7 @@ class ClueApp : Application() {
     lateinit var store: ItemStore private set
     lateinit var auth: ClueAuth private set
     lateinit var engine: SyncEngine private set
+    lateinit var chipOrder: ChipOrderStore private set
 
     private val _userId = MutableStateFlow<String?>(null)
     val userId: StateFlow<String?> = _userId
@@ -51,8 +52,10 @@ class ClueApp : Application() {
     override fun onCreate() {
         super.onCreate()
         settings = AppSettings(this)
+        com.forgottenthings.forgotten_things.ui.Sounds.init(this, settings.soundsEnabled)
         com.forgottenthings.forgotten_things.ui.FluidMotion.load(this)
         com.forgottenthings.forgotten_things.ui.MenuMotion.load(this)
+        com.forgottenthings.forgotten_things.ui.TopGlowTuning.load(this)
         val client = createSupabaseClient(AppConfig.SUPABASE_URL, AppConfig.SUPABASE_KEY) {
             install(Auth) {
                 scheme = AppConfig.AUTH_SCHEME
@@ -61,6 +64,13 @@ class ClueApp : Application() {
             install(Postgrest)
         }
         auth = ClueAuth(client)
+        chipOrder = ChipOrderStore(this, client)
+        scope.launch {
+            userId.collect { id ->
+                chipOrder.accountChanged(id)
+                chipOrder.sync()
+            }
+        }
         val databaseFile = File(filesDir, "Clue/notes.sqlite").apply { parentFile?.mkdirs() }
         store = ItemStore(ClueDatabase.open(driver, databaseFile))
         val network = NetworkMonitor(this)
@@ -97,44 +107,44 @@ class ClueApp : Application() {
 
     /** Signs out on this device. With `removeLocalData`, also deletes the account's notes, unless more became unsynced than the user approved. Returns the toast to show. */
     suspend fun signOut(removeLocalData: Boolean, approvedPending: Int): Pair<String, Boolean> {
-        val account = _userId.value ?: return "Signed out." to true
+        val account = _userId.value ?: return getString(R.string.toast_signed_out) to true
         engine.pause()
         try {
             if (removeLocalData && !store.removeLocalAccountData(account, approvedPending)) {
-                return "Unsynced changes increased. Review them before removing local notes." to false
+                return getString(R.string.error_unsynced_increased) to false
             }
             auth.signOut()
             _userId.value = auth.currentUserId
             _syncState.value = SyncState.Idle
-            return (if (removeLocalData) "Signed out and removed local notes." else "Signed out. Local notes kept.") to true
+            return getString(if (removeLocalData) R.string.toast_signed_out_removed else R.string.toast_signed_out_kept) to true
         } catch (error: Exception) {
             Log.e(TAG, "Sign-out failed", error)
-            return (if (auth.currentUserId == account) "Couldn’t finish signing out. Try again."
-            else "Signed out. Some local data couldn’t be cleared.") to false
+            return getString(if (auth.currentUserId == account) R.string.error_sign_out
+            else R.string.error_sign_out_partial) to false
         } finally {
             engine.resume()
-        }
-    }
-
-    /** Moves the chosen guest notes into the signed-in account. Returns the toast to show. */
-    suspend fun importGuestNotes(ids: Set<String>): Pair<String, Boolean> {
-        val account = _userId.value ?: return "Sign in first." to false
-        return try {
-            val count = store.importGuestItems(ids, account)
-            engine.scheduleSync()
-            when (count) {
-                0 -> "The selected notes are no longer available."
-                1 -> "1 note moved to your account."
-                else -> "$count notes moved to your account."
-            } to (count > 0)
-        } catch (error: Exception) {
-            "Couldn’t move the selected notes." to false
         }
     }
 
     suspend fun restoreBackup(notes: List<com.forgottenthings.clue.core.Item>) {
         store.insertBackup(notes)
         if (_userId.value != null) engine.scheduleSync()
+    }
+
+    /** Saves the home chips' new order and sends it to the account. */
+    fun setChipOrder(visible: List<String>) {
+        if (chipOrder.setVisible(visible)) scope.launch { chipOrder.sync() }
+    }
+
+    /** Puts back the order from before arranging started (Cancel). */
+    fun restoreChipOrder(order: List<String>) {
+        if (chipOrder.restore(order)) scope.launch { chipOrder.sync() }
+    }
+
+    /** Puts the home chips back in alphabetical order (Developer Tools). */
+    fun resetChipOrder() {
+        chipOrder.reset()
+        scope.launch { chipOrder.sync() }
     }
 
     /** Called right after a sign-in call returns, so the screen switches without waiting for the session flow. */
@@ -149,7 +159,10 @@ class ClueApp : Application() {
     private fun onSyncEvent(event: SyncEvent) {
         when (event) {
             is SyncEvent.StateChanged -> if (event.userId == _userId.value) _syncState.value = event.state
-            is SyncEvent.Synced -> settings.setLastSyncedAt(event.userId, event.at)
+            is SyncEvent.Synced -> {
+                settings.setLastSyncedAt(event.userId, event.at)
+                if (event.userId == _userId.value) scope.launch { chipOrder.sync() }
+            }
         }
     }
 

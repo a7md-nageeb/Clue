@@ -3,6 +3,13 @@
 // Same page as DeveloperToolsScreen.swift.
 package com.forgottenthings.forgotten_things.settings
 
+import com.forgottenthings.forgotten_things.ui.GlowStyle
+import com.forgottenthings.forgotten_things.ui.TopGlowTuning
+import com.forgottenthings.forgotten_things.ui.topGlow
+import androidx.compose.runtime.key
+import com.forgottenthings.forgotten_things.ui.noteCard
+import com.forgottenthings.forgotten_things.ui.ItemIcon
+import com.forgottenthings.forgotten_things.home.jiggle
 import com.forgottenthings.forgotten_things.ui.cardSurface
 import com.forgottenthings.forgotten_things.ui.pageHeaderGlass
 import dev.chrisbanes.haze.rememberHazeState
@@ -132,6 +139,7 @@ fun DeveloperToolsScreen(app: ClueApp, ui: ClueUi) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val toastFromBottom by app.settings.toastFromBottom.collectAsState()
+    val sounds by app.settings.soundsEnabled.collectAsState()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scroll = rememberScrollState()
@@ -157,7 +165,30 @@ fun DeveloperToolsScreen(app: ClueApp, ui: ClueUi) {
                 .verticalScroll(scroll)
                 .padding(start = 20.dp, top = top + 84.dp, end = 20.dp, bottom = 32.dp + bottom),
         ) {
-            Section("Menu animation") {
+            DevSection("Language") {
+                val activity = androidx.compose.ui.platform.LocalContext.current as android.app.Activity
+                val language = remember { com.forgottenthings.forgotten_things.ui.AppLocale.current(activity) }
+                SettingsCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SettingsRow(R.drawable.ic_line_translate, "App language", "Switch between English and Arabic") {}
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("System" to "", "English" to "en", "العربية" to "ar").forEach { (label, tag) ->
+                                val on = language == tag
+                                BasicText(
+                                    label,
+                                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                        .background(if (on) Palette.primaryOcean else if (dark) white(0.06f) else Palette.charcoal100)
+                                        .tap { com.forgottenthings.forgotten_things.ui.AppLocale.set(activity, tag) }
+                                        .padding(vertical = 8.dp),
+                                    style = nunito(14f, 700, if (on) Color.White else c.text).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            DevSection("Menu animation") {
                 // Preview
                 var previewSize by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
                 Box(
@@ -187,7 +218,7 @@ fun DeveloperToolsScreen(app: ClueApp, ui: ClueUi) {
                                     .clip(RoundedCornerShape(12.dp))
                                     .glassCard(dark, radius = 12.dp, color = if (dark) white(0.06f) else Palette.charcoal50.copy(alpha = 0.5f)),
                             ) {
-                                listOf("Share", "Move to Top").forEachIndexed { index, label ->
+                                listOf("Share", "Pin Clue").forEachIndexed { index, label ->
                                     BasicText(label, Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                         style = nunito(16f, 600, if (dark) Color.White else Palette.ocean900))
                                     if (index < 1) Box(Modifier.fillMaxWidth().height(1.dp).background(if (dark) white(0.06f) else Color(0x0A0F2343)))
@@ -215,7 +246,7 @@ fun DeveloperToolsScreen(app: ClueApp, ui: ClueUi) {
                 }
             }
 
-            Section("Fluid transitions") {
+            DevSection("Fluid transitions") {
                 SettingsCard {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -265,21 +296,128 @@ fun DeveloperToolsScreen(app: ClueApp, ui: ClueUi) {
                 }
             }
 
-            Section("Gestures") {
+            DevSection("Tab jiggle") {
+                // Sample tabs jiggling with the current values.
+                val previewDark = Clue.dark
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 72.dp).cardSurface(previewDark) { glassCard(previewDark) },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for (icon in listOf("wifi", "wallet", "car", "key")) {
+                        key(icon, MenuMotion.jiggleRock, MenuMotion.jiggleBounce, MenuMotion.jiggleVariance) {
+                            Row(
+                                Modifier.jiggle(true, icon)
+                                    .clip(RoundedCornerShape(200.dp))
+                                    .noteCard(Clue.dark, radius = 200.dp)
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ItemIcon(icon, 20.dp, if (Clue.dark) white(0.7f) else Palette.charcoal900)
+                                Spacer(Modifier.width(4.dp))
+                                BasicText("1", style = nunito(16f, 400, if (Clue.dark) white(0.38f) else Palette.charcoal600))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                SettingsCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MotionSlider("Rock angle", MenuMotion.jiggleAngle, 0f..4f, "±%.1f°".format(MenuMotion.jiggleAngle), {}) { MenuMotion.updateJiggle(angle = it) }
+                        MotionSlider("Rock time", MenuMotion.jiggleRock, 0.06f..0.8f, "%.2f s".format(MenuMotion.jiggleRock), {}) { MenuMotion.updateJiggle(rock = it) }
+                        MotionSlider("Bob height", MenuMotion.jiggleBob, 0f..3f, "±%.1f dp".format(MenuMotion.jiggleBob), {}) { MenuMotion.updateJiggle(bob = it) }
+                        MotionSlider("Bob time", MenuMotion.jiggleBounce, 0.06f..0.8f, "%.2f s".format(MenuMotion.jiggleBounce), {}) { MenuMotion.updateJiggle(bounce = it) }
+                        MotionSlider("Variation", MenuMotion.jiggleVariance, 0f..0.1f, "±%.3f s".format(MenuMotion.jiggleVariance), {}) { MenuMotion.updateJiggle(variance = it) }
+                        MotionSlider("Grab hold", MenuMotion.jiggleHold, 0f..0.5f, "%.2f s".format(MenuMotion.jiggleHold), {}) { MenuMotion.updateJiggle(hold = it) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BasicText("How the home tabs move while you arrange them. Times are one swing, side to side or up and down. Variation keeps the tabs out of step. Grab hold is how long a tab is held before it moves; a quicker swipe scrolls.", Modifier.weight(1f), style = nunito(13f, 500, c.secondary))
+                            BasicText("Reset", Modifier.tap { MenuMotion.resetJiggle() }.padding(8.dp), style = nunito(14f, 700, Palette.primaryOcean))
+                        }
+                    }
+                }
+            }
+
+            DevSection("Home glow") {
+                // Which mode's glow is being tuned; starts as the current one.
+                var glowDark by remember { mutableStateOf(dark) }
+                val style = TopGlowTuning.style(glowDark)
+                fun set(change: GlowStyle.() -> GlowStyle) = TopGlowTuning.update(glowDark, style.change())
+                // The glow on a small page in the mode being tuned, with a stand-in
+                // for the logo row, drawn as tall as Home's from the status bar down.
+                Box(
+                    Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(16.dp))
+                        .background(Palette.background(glowDark))
+                        .topGlow(style, top + style.depth.dp),
+                ) {
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(R.drawable.clue_logo_icon), null,
+                        Modifier.padding(start = 20.dp, top = top + 16.dp).height(40.dp),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                SettingsCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BasicText("Tuning", Modifier.weight(1f), style = nunito(16f, 600, c.text))
+                            listOf("Light" to false, "Dark" to true).forEach { (label, isDark) ->
+                                val on = glowDark == isDark
+                                BasicText(
+                                    label,
+                                    Modifier.padding(start = 6.dp).clip(RoundedCornerShape(10.dp))
+                                        .background(if (on) Palette.primaryOcean else if (dark) white(0.06f) else Palette.charcoal100)
+                                        .tap { glowDark = isDark }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    style = nunito(14f, 700, if (on) Color.White else c.text),
+                                )
+                            }
+                        }
+                        MotionSlider("Top shade", style.topShade, 0f..9f, "ocean ${style.topShadeName}", {}) { v -> set { copy(topShade = v.roundToInt().toFloat()) } }
+                        MotionSlider("Main shade", style.shade, 0f..9f, "ocean ${style.shadeName}", {}) { v -> set { copy(shade = v.roundToInt().toFloat()) } }
+                        MotionSlider("Top strength", style.top, 0f..1f, "${(style.top * 100).roundToInt()}%", {}) { v -> set { copy(top = v) } }
+                        MotionSlider("Main strength", style.middle, 0f..1f, "${(style.middle * 100).roundToInt()}%", {}) { v -> set { copy(middle = v) } }
+                        MotionSlider("Main at", style.fade, 0.05f..0.95f, "${(style.fade * 100).roundToInt()}% down", {}) { v -> set { copy(fade = v) } }
+                        MotionSlider("Depth", style.depth, 40f..320f, "${style.depth.roundToInt()} dp", {}) { v -> set { copy(depth = v) } }
+                        MotionSlider("Width", style.width, 0.4f..2f, "%.2f×".format(style.width), {}) { v -> set { copy(width = v) } }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BasicText("The glow at the top of Home. Light and dark are tuned separately; Home follows straight away. Main at is where the main shade is strongest. Depth is how far below the status bar it reaches in the middle; Width is how wide that deeper middle is.", Modifier.weight(1f), style = nunito(13f, 500, c.secondary))
+                            BasicText("Reset", Modifier.tap { TopGlowTuning.reset(glowDark) }.padding(8.dp), style = nunito(14f, 700, Palette.primaryOcean))
+                        }
+                    }
+                }
+            }
+
+            DevSection("Gestures") {
                 SettingsCard {
                     SettingsRow(R.drawable.ic_line_arrow_down, "Swipe down for colors", "Swipe down on a filter chip to filter by color") {
                         SettingsToggle(MenuMotion.swipeForColorFilter) { MenuMotion.updateSwipeForColorFilter(it) }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                SettingsCard {
+                    SettingsRow(R.drawable.ic_line_arrow_left_right, "Tab order", "Put the home tabs back in alphabetical order") {
+                        BasicText("Reset", Modifier.tap {
+                            app.resetChipOrder()
+                            ui.toasts.show("Tab order reset")
+                        }.padding(8.dp), style = nunito(14f, 700, Palette.primaryOcean))
+                    }
+                }
             }
 
-            Section("Toasts") {
+            DevSection("Toasts") {
                 SettingsCard(height = 72) {
                     SettingsRow("align-layout-bottom", "Toast at bottom", "Show above the search bar") {
                         SettingsToggle(toastFromBottom) {
                             app.settings.setToastFromBottom(it)
                             ui.toasts.show(if (it) "Toasts at the bottom" else "Toasts at the top")
                         }
+                    }
+                }
+            }
+
+            DevSection("Sounds") {
+                SettingsCard(height = 72) {
+                    SettingsRow(R.drawable.ic_line_speaker, "Sounds", "Soft sounds when you copy or delete a note") {
+                        SettingsToggle(sounds) { app.settings.setSoundsEnabled(it) }
                     }
                 }
             }
@@ -314,5 +452,30 @@ private fun MotionSlider(
                 inactiveTrackColor = if (Clue.dark) white(0.12f) else Palette.charcoal200,
             ),
         )
+    }
+}
+
+/** Dev Tools sections opened this run; they start closed each time the app starts. */
+private val openDevSections = androidx.compose.runtime.mutableStateListOf<String>()
+
+/** A titled group that opens and closes with a tap on its title. */
+@Composable
+private fun DevSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val open = title in openDevSections
+    val muted = Colors(Clue.dark).muted
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+    Spacer(Modifier.height(20.dp))
+    Row(
+        Modifier.fillMaxWidth().tap { if (open) openDevSections.remove(title) else openDevSections.add(title) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(title, Modifier.weight(1f), style = nunito(16f, 700, muted))
+        Box(Modifier.graphicsLayer { rotationZ = turn }) { Icon(R.drawable.ic_line_chevron_down, 20.dp, muted) }
+    }
+    androidx.compose.animation.AnimatedVisibility(open) {
+        Column {
+            Spacer(Modifier.height(8.dp))
+            content()
+        }
     }
 }

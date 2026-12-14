@@ -3,6 +3,9 @@
 // Same as IconColors.swift.
 package com.forgottenthings.forgotten_things.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import com.forgottenthings.forgotten_things.R
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -101,19 +104,32 @@ fun IconColorDots(
     ) {
         if (onAll != null) {
             val ink = if (dark) Color.White else Palette.charcoal900
-            ColorOption("All", "All colors", selected == null, ink, ink, null, dotSize, tiles, showName = showNames, nameSize = nameSize, onTap = onAll)
+            ColorOption(stringResource(R.string.filter_all), stringResource(R.string.color_all_colors), selected == null, ink, ink, null, dotSize, tiles, showName = showNames, nameSize = nameSize, onTap = onAll)
         }
         for (color in IconColor.choices) {
             val tint = Palette.iconColor(color, dark)
             // Picking a note's color: the x says tapping it again clears it.
             val clears = onAll == null && color == selected
-            ColorOption(color.label, color.label, color == selected, tint, tint, SolidColor(tint), dotSize, tiles,
+            val colorName = stringResource(color.labelRes)
+            ColorOption(colorName, colorName, color == selected, tint, tint, SolidColor(tint), dotSize, tiles,
                 clearMark = if (clears) clearMarkColor(color, dark) else null, showName = showNames, nameSize = nameSize) {
                 onSelect(if (onAll == null && color == selected) IconColor.Grey else color)
             }
         }
     }
 }
+
+/** The color's name for display; core's [IconColor.label] stays English. */
+@get:StringRes
+val IconColor.labelRes: Int
+    get() = when (this) {
+        IconColor.Grey -> R.string.color_default
+        IconColor.Blue -> R.string.color_blue
+        IconColor.Red -> R.string.color_red
+        IconColor.Yellow -> R.string.color_yellow
+        IconColor.Green -> R.string.color_green
+        IconColor.Purple -> R.string.color_purple
+    }
 
 @Composable
 private fun RowScope.ColorOption(
@@ -135,6 +151,7 @@ private fun RowScope.ColorOption(
     val dark = Clue.dark
     val view = LocalView.current
     val tileShape = RoundedCornerShape(14.dp)
+    val clearDescription = stringResource(R.string.color_tap_again_default, description)
     Column(
         Modifier
             .weight(1f)
@@ -155,7 +172,7 @@ private fun RowScope.ColorOption(
             .tap { Haptics.selection(view); onTap() }
             .then(if (tiles) Modifier.padding(vertical = 10.dp, horizontal = 2.dp) else Modifier)
             .semantics(mergeDescendants = true) {
-                contentDescription = if (clearMark != null) "$description, tap again to go back to Default" else description
+                contentDescription = if (clearMark != null) clearDescription else description
                 role = Role.Button
                 this.selected = isSelected
             },

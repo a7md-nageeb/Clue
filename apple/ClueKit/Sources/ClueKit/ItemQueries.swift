@@ -121,6 +121,30 @@ extension Item {
         }
         return counts.sorted { $0.category < $1.category }
     }
+
+    /// The names of each tab's clues, newest first: the title, or the start
+    /// of the text when there's no title. For the Edit order list.
+    public static func clueNamesByCategory(_ db: Database, userId: String?) throws -> [String: [String]] {
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT coalesce(icon, 'note') AS category, title, content
+                FROM items
+                WHERE deleted_at IS NULL AND archived_at IS NULL AND user_id IS ?
+                ORDER BY updated_at DESC
+                """,
+            arguments: [userId]
+        )
+        var names: [String: [String]] = [:]
+        for row in rows {
+            let title = (row["title"] as String? ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let content = (row["content"] as String? ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = title.isEmpty ? String(content.prefix(40)) : title
+            guard !name.isEmpty else { continue }
+            names[IconRenames.current(row["category"] as String), default: []].append(name)
+        }
+        return names
+    }
 }
 
 public struct CategoryCount: Sendable, Hashable {

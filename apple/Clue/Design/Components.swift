@@ -1,29 +1,18 @@
-// Shared surfaces copied from the Flutter widgets in lib/core/widgets/.
+// Shared surfaces: icons, shadows, glass, buttons and toasts.
 import ClueKit
 import SwiftUI
 
-// MARK: Icons (lib/core/constants/icon_assets.dart)
+// MARK: Icons
 
 enum ClueIcon {
-    private static let aliases: [String: [String]] = [
-        "hotel": ["hotel", "bed"],
-        "parking": ["parking", "car"],
-        "wifi": ["wifi", "radio-waves"],
-        "lock": ["lock", "lock-locked"],
-        "seat": ["seat", "ticket"],
-        "code": ["code", "qr-code"],
-        "note": ["note", "sticky-note"],
-    ]
-
-    /// A note's icon, with the Flutter app's aliases, the icon pack's
-    /// renames (IconRenames) and its fallback to `note`.
+    /// A note's icon, with the icon pack's renames (IconRenames) and its
+    /// fallback to `note`.
     static func item(_ name: String?) -> Image { Image(itemAssetName(name)) }
 
     /// The asset catalog name `item(_:)` draws.
     static func itemAssetName(_ name: String?) -> String {
-        let key = name ?? "note"
-        let candidates = (aliases[key] ?? [key]).map(IconRenames.current)
-        for candidate in candidates + ["note"] where PlatformAssets.hasImage("item/\(candidate)") {
+        let current = IconRenames.current(name ?? "note")
+        for candidate in [current, "note"] where PlatformAssets.hasImage("item/\(candidate)") {
             return "item/\(candidate)"
         }
         return "item/note"
@@ -48,25 +37,25 @@ extension Image {
 // MARK: Shadows
 
 extension View {
-    /// Flutter `BoxShadow(color: 0x0A000000, blurRadius: 2, spreadRadius: 1)`,
-    /// the hairline lift used on every button.
+    /// A 4% black shadow (blur 2, spread 1), the hairline lift used on every
+    /// button.
     func hairlineShadow() -> some View {
         shadow(color: .black(0.04), radius: 1.5, x: 0, y: 0)
     }
 
-    /// The hairline plus `BoxShadow(0x0A000000, blur 12, spread 2, offset 0,4)`
+    /// The hairline plus a 4% black shadow (blur 12, spread 2, offset 0,4),
     /// used under the search bar.
     func searchShadow() -> some View {
         hairlineShadow().shadow(color: .black(0.04), radius: 7, x: 0, y: 4)
     }
 }
 
-// MARK: Liquid Glass surfaces, with the Flutter app's depth
+// MARK: Liquid Glass surfaces, with Clue's depth
 
-/// The finish Flutter painted on its surfaces, drawn over Liquid Glass so the
-/// glass keeps its refraction but gains the old fill, sheen and rim.
+/// Clue's surface finish, drawn over Liquid Glass so the glass keeps its
+/// refraction but gains Clue's fill, sheen and rim.
 /// `tint` gives the glossy ocean pill of `PrimaryButtonSurface`; without it
-/// the frosted look of `SecondaryButton` and `GlassCardDecoration`.
+/// the frosted look of `SecondaryButton` and `GlassCard`.
 struct ClueSheen<S: InsettableShape>: View {
     @Environment(\.colorScheme) private var scheme
     var shape: S
@@ -91,7 +80,7 @@ struct ClueSheen<S: InsettableShape>: View {
                 shape.stroke(Color.white(0.4), lineWidth: 1).offset(x: -1, y: -1).blur(radius: 0.8)
                 shape.stroke(Color.white(0.4), lineWidth: 1).offset(x: 1, y: 1).blur(radius: 0.8)
             } else {
-                // GlassCardDecoration's fill, lighter so the glass shows,
+                // The card fill, lighter so the glass shows,
                 // and SecondaryButton's bright top fading out by 30%.
                 shape.fill(dark ? Color.white(0.05) : .white(0.5))
                 // 30% of a 48 pt button: tall panels keep the same short sheen.
@@ -115,7 +104,7 @@ extension Glass {
 }
 
 extension View {
-    /// Liquid Glass in `shape` with the Flutter finish on top.
+    /// Liquid Glass in `shape` with Clue's finish on top.
     func clueGlass<S: InsettableShape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
         background(ClueSheen(shape: shape, tint: tint))
             .glassEffect(.clue(tint: tint, interactive: interactive), in: shape)
@@ -130,6 +119,22 @@ extension View {
     }
 }
 
+extension View {
+    /// The note screen's fields: the glass look (frosted fill, sheen and
+    /// rim) without Liquid Glass's own shadow, which grows with the shape and
+    /// looks heavy on big fields. A light lift like the home cards instead.
+    func fieldSurface(_ radius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background {
+            ZStack {
+                shape.fill(.regularMaterial)
+                ClueSheen(shape: shape, tint: nil)
+            }
+            .searchShadow()
+        }
+    }
+}
+
 /// A glass panel, used behind cards, fields and sheets.
 struct GlassCard: View {
     var radius: CGFloat = 16
@@ -141,7 +146,7 @@ struct GlassCard: View {
     }
 }
 
-// MARK: Buttons (app_buttons.dart, on Liquid Glass)
+// MARK: Buttons (on Liquid Glass)
 
 /// Glossy ocean glass behind selected segments and switches.
 struct PrimaryButtonSurface: View {
@@ -157,7 +162,7 @@ struct PrimaryButtonSurface: View {
     }
 }
 
-/// The main action: tinted glass with the Flutter gloss. `radius` nil is a
+/// The main action: tinted glass with Clue's gloss. `radius` nil is a
 /// capsule.
 struct PrimaryButton<Label: View>: View {
     var color: Color = Palette.ocean300
@@ -224,7 +229,7 @@ struct GlassPressStyle<S: Shape>: ButtonStyle {
     }
 }
 
-/// Flutter's GestureDetector buttons have no press highlight.
+/// A button with no press highlight.
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
@@ -242,7 +247,7 @@ nonisolated struct AddRoundedGlyph: Shape {
     }
 }
 
-// MARK: Toast (custom_toast.dart)
+// MARK: Toast
 
 @Observable
 final class ToastCenter {
@@ -261,6 +266,7 @@ final class ToastCenter {
     func show(_ message: String, isSuccess: Bool = true, actionLabel: String? = nil,
               duration: Duration = .seconds(2), action: (() -> Void)? = nil) {
         let toast = Toast(message: message, isSuccess: isSuccess, actionLabel: actionLabel, action: action)
+        if !isSuccess { Haptics.error() }
         current = toast
         hideTask?.cancel()
         hideTask = Task { [weak self] in

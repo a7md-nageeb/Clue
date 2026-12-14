@@ -70,7 +70,7 @@ struct IconColorDots: View {
             if let onAll {
                 let ink = dark ? Color.white : Palette.charcoal900
                 option(
-                    name: "All", isSelected: selected == nil, ring: ink, label: ink,
+                    name: String(localized: "All"), isSelected: selected == nil, ring: ink, label: ink,
                     dot: nil, action: onAll
                 )
                 .accessibilityLabel("All colors")
@@ -78,7 +78,7 @@ struct IconColorDots: View {
             ForEach(IconColor.choices) { color in
                 let tint = Palette.iconColor(color, dark: dark)
                 option(
-                    name: color.name, isSelected: color == selected, ring: tint, label: tint,
+                    name: color.localizedName, isSelected: color == selected, ring: tint, label: tint,
                     dot: AnyShapeStyle(tint),
                     // Picking a note's color: the x says tapping it again clears it.
                     clears: onAll == nil && color == selected,
@@ -143,7 +143,7 @@ struct IconColorDots: View {
         }
         .accessibilityElement()
         .accessibilityLabel(name)
-        .accessibilityHint(clears ? "Tap again to go back to Default" : "")
+        .accessibilityHint(clears ? String(localized: "Tap again to go back to Default") : "")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

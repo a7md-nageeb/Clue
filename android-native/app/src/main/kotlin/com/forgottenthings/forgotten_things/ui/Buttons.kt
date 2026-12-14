@@ -1,4 +1,4 @@
-// lib/core/widgets/app_buttons.dart
+// Buttons: primary, secondary and plain.
 package com.forgottenthings.forgotten_things.ui
 
 import androidx.compose.foundation.clickable
@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Flutter's GestureDetector buttons have no press highlight. */
+/** A button with no press highlight. */
 fun Modifier.tap(enabled: Boolean = true, onTap: () -> Unit) = this.then(
     Modifier.clickable(enabled = enabled, interactionSource = null, indication = null, onClick = onTap)
 )
@@ -26,7 +26,7 @@ fun Modifier.plainTap(onTap: () -> Unit): Modifier {
     return clickable(interactionSource = source, indication = null, onClick = onTap)
 }
 
-/** The main action: solid ocean with the Flutter gloss. */
+/** The main action: solid ocean with Clue's gloss. */
 @Composable
 fun PrimaryButton(
     onTap: () -> Unit,

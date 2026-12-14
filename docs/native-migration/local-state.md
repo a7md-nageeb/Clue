@@ -2,6 +2,8 @@
 
 What the Flutter app leaves on a device, and what the native app has to read on its first launch so the update loses nothing. Items marked **verify** should be confirmed on a real install before Phase 1 relies on them.
 
+Paths under `lib/` refer to the Flutter app, which now lives only at the git tag `flutter-final`.
+
 ## 1. Notes database (must migrate)
 
 Drift SQLite file `db.sqlite`, schema version 9 (`PRAGMA user_version`).

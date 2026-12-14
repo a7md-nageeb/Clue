@@ -73,7 +73,7 @@ private fun Note(item: WidgetItem) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             IconTile(item.icon, 40, item.color)
             Spacer(GlanceModifier.defaultWeight())
-            if (item.isPinned) TintedIcon(R.drawable.ic_item_pin, 14, WidgetColors.secondary, "Pinned")
+            if (item.isPinned) TintedIcon(R.drawable.ic_item_pin, 14, WidgetColors.secondary, context.getString(R.string.widget_pinned))
         }
         Spacer(GlanceModifier.defaultWeight())
         if (item.hasTitle) {
@@ -94,7 +94,7 @@ private fun Note(item: WidgetItem) {
                 TintedIcon(R.drawable.ic_line_copy, 14, WidgetColors.secondary)
                 Spacer(GlanceModifier.width(6.dp))
                 Text(
-                    "Tap to copy",
+                    context.getString(R.string.widget_tap_to_copy),
                     style = TextStyle(color = WidgetColors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )

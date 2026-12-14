@@ -21,12 +21,13 @@ struct WidgetCategoryEntity: AppEntity {
   let count: Int
 
   var displayRepresentation: DisplayRepresentation {
-    let image = WidgetDataStore.iconData(named: id).map {
+    // A category saved under a name the icon pack has since renamed.
+    let image = WidgetDataStore.iconData(named: WidgetDataStore.loadSnapshot().current(id)).map {
       DisplayRepresentation.Image(data: $0, isTemplate: true)
     }
     return DisplayRepresentation(
       title: "\(WidgetDataStore.displayName(for: id))",
-      subtitle: "\(count) \(count == 1 ? "item" : "items")",
+      subtitle: "\(count) items",
       image: image
     )
   }

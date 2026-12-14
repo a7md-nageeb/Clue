@@ -1,4 +1,4 @@
-// lib/features/items/widgets/swipe_to_delete.dart
+// Swipe a note card to reveal delete and an optional second action.
 package com.forgottenthings.forgotten_things.items
 
 import androidx.annotation.DrawableRes
@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 private const val GAP = 8
 private const val ACTION_WIDTH = 72
 
-/** Flutter's SpringDescription(mass 0.72, stiffness 210, damping 16). */
+/** The swipe spring: mass 0.72, stiffness 210, damping 16. */
 private val swipeSpring = spring<Float>(dampingRatio = 16f / (2f * kotlin.math.sqrt(210f * 0.72f)), stiffness = 210f / 0.72f)
 
 /** A secondary swipe action shown to the left of delete. */
@@ -76,6 +76,10 @@ fun SwipeToDelete(
     val progress = remember { Animatable(0f) }
     var buzzed by remember { mutableStateOf(false) }
     val isOpen = ui.openSwipeId == id
+    // Arabic: the actions sit on the left and the card slides right to show
+    // them. Finger movement is measured left to right; this flips it.
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val sign = if (rtl) -1f else 1f
 
     fun settle(open: Boolean) {
         if (open) ui.openSwipeId = id else if (ui.openSwipeId == id) ui.openSwipeId = null
@@ -95,7 +99,7 @@ fun SwipeToDelete(
             val actionModifier = Modifier.width(ACTION_WIDTH.dp).fillMaxHeight().graphicsLayer {
                 val s = 0.5f + 0.5f * appear
                 scaleX = s; scaleY = s
-                transformOrigin = TransformOrigin(1f, 0.5f)
+                transformOrigin = TransformOrigin(if (rtl) 0f else 1f, 0.5f)
             }
             if (secondary != null) {
                 Box(actionModifier.secondarySurface(Clue.dark, 16.dp).tap { act(secondary.onTap) }, contentAlignment = Alignment.Center) {
@@ -109,8 +113,8 @@ fun SwipeToDelete(
         }
         Box(
             Modifier
-                .graphicsLayer { translationX = -progress.value * extent }
-                .pointerInput(extent) {
+                .graphicsLayer { translationX = -sign * progress.value * extent }
+                .pointerInput(extent, sign) {
                     val tracker = VelocityTracker()
                     // Like iOS's HorizontalPan: the swipe starts only once a drag
                     // is clearly sideways (twice as far across as down), so a
@@ -131,15 +135,15 @@ fun SwipeToDelete(
                         buzzed = progress.value >= 0.92f
                         val finished = horizontalDrag(down.id) { change ->
                             tracker.addPosition(change.uptimeMillis, change.position)
-                            val dx = change.positionChange().x
+                            val dx = change.positionChange().x * sign
                             change.consume()
                             val next = (progress.value - dx / extent).coerceIn(0f, 1.22f)
-                            if (next >= 0.92f && !buzzed) { buzzed = true; Haptics.medium(view) }
-                            if (next < 0.92f) buzzed = false
+                            if (next >= 0.92f && !buzzed) { buzzed = true; Haptics.threshold(view) }
+                            if (next < 0.92f && buzzed) { buzzed = false; Haptics.thresholdRelease(view) }
                             scope.launch { progress.snapTo(next) }
                         }
                         if (finished) {
-                            val velocity = -tracker.calculateVelocity().x / extent
+                            val velocity = -sign * tracker.calculateVelocity().x / extent
                             settle(progress.value > 0.38f || velocity > 1.6f)
                         } else {
                             settle(progress.value > 0.38f)

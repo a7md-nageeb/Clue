@@ -46,10 +46,10 @@ class WidgetCopyActivity : Activity() {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("Clue", content))
                 val preview = if (content.length > 25) "${content.take(25)}..." else content
-                Toast.makeText(applicationContext, "Copied: $preview", Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, getString(R.string.toast_copied_preview, preview), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Log.e(TAG, "Clipboard write failed (${e.javaClass.simpleName})")
-                Toast.makeText(applicationContext, "Couldn't copy", Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, getString(R.string.error_copy), Toast.LENGTH_SHORT).show()
             }
         } else {
             Log.w(TAG, "Widget copy opened without an item")

@@ -5,13 +5,22 @@ import WidgetKit
 
 extension Font {
   /// Nunito, bundled with this extension (UIAppFonts). 400, 500 or 700.
+  /// Arabic letters come from Rubik at the same weight.
   static func nunito(_ size: CGFloat, _ weight: Int = 400) -> Font {
     let name = switch weight {
     case ..<500: "Nunito-Regular"
     case 500..<600: "Nunito-Medium"
     default: "Nunito-Bold"
     }
-    return .custom(name, fixedSize: size)
+    let rubik = CTFontDescriptorCreateWithAttributes([
+      kCTFontFamilyNameAttribute: "Rubik",
+      kCTFontVariationAttribute: [0x7767_6874: Double(min(max(weight, 300), 900))],
+    ] as CFDictionary)
+    let descriptor = CTFontDescriptorCreateWithAttributes([
+      kCTFontNameAttribute: name,
+      kCTFontCascadeListAttribute: [rubik],
+    ] as CFDictionary)
+    return Font(CTFontCreateWithFontDescriptor(descriptor, size, nil))
   }
 }
 

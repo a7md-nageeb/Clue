@@ -14,7 +14,7 @@ import UIKit
 extension ClueAuth {
     /// Shows Google's sign-in sheet and signs in to Supabase with its token.
     /// The client IDs come from `GIDClientID` and `GIDServerClientID` in the
-    /// app's Info.plist, the same ones the Flutter app used.
+    /// app's Info.plist.
     @MainActor
     @discardableResult
     public func signInWithGoogle(presenting controller: UIViewController) async throws -> Session {
