@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">ملاحظاتك، تنسخها بلمسة.</string>
+    <string name="widget_empty">لا توجد ملاحظات بعد.</string>
+    <string name="widget_open">فتح دليل</string>
+    <string name="widget_copy">نسخ</string>
+    <string name="widget_notes_private">افتح دليل لعرض الملاحظات</string>
+    <string name="note_widget_description">ملاحظة واحدة، تنسخها بلمسة.</string>
+</resources>

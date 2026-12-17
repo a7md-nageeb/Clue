@@ -1,0 +1,3152 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
+    },
+    "%@ Sign-In failed. Please try again." : {
+      "comment" : "macOS browser sign-in; %@ is Google or Apple",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تسجيل الدخول عبر %@. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "%@ Sign-In timed out. Complete sign-in in your browser and try again." : {
+      "comment" : "macOS browser sign-in; %@ is Google or Apple",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت مهلة تسجيل الدخول عبر %@. أكمل تسجيل الدخول في المتصفح ثم حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "%@ only" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ فقط"
+          }
+        }
+      }
+    },
+    "%@ · %lld archived" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld مؤرشفة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld archived"
+          }
+        }
+      }
+    },
+    "%lld" : {
+      "shouldTranslate" : false
+    },
+    "%lld notes" : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ملاحظات"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ملاحظة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ملاحظة واحدة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ملاحظة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ملاحظتان"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لا ملاحظات"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notes have unsynced changes. Removing local data permanently discards those changes." : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ملاحظات بها تغييرات غير متزامنة. إزالة البيانات المحلية تحذف هذه التغييرات نهائيًا."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ملاحظة بها تغييرات غير متزامنة. إزالة البيانات المحلية تحذف هذه التغييرات نهائيًا."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ملاحظة واحدة بها تغييرات غير متزامنة. إزالة البيانات المحلية تحذف هذه التغييرات نهائيًا."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ملاحظة بها تغييرات غير متزامنة. إزالة البيانات المحلية تحذف هذه التغييرات نهائيًا."
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ملاحظتان بهما تغييرات غير متزامنة. إزالة البيانات المحلية تحذف هذه التغييرات نهائيًا."
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لا توجد ملاحظات بتغييرات غير متزامنة."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "One note has unsynced changes. Removing local data permanently discards those changes."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes have unsynced changes. Removing local data permanently discards those changes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notes moved to your account." : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نُقلت %lld ملاحظات إلى حسابك."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نُقلت %lld ملاحظة إلى حسابك."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نُقلت ملاحظة واحدة إلى حسابك."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نُقلت %lld ملاحظة إلى حسابك."
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نُقلت ملاحظتان إلى حسابك."
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لم تُنقل أي ملاحظة إلى حسابك."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note moved to your account."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes moved to your account."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notes restored." : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "استُعيدت %lld ملاحظات."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "استُعيدت %lld ملاحظة."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "استُعيدت ملاحظة واحدة."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "استُعيدت %lld ملاحظة."
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "استُعيدت ملاحظتان."
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لم تُستعد أي ملاحظة."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note restored."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes restored."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notes to sync" : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ملاحظات للمزامنة"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ملاحظة للمزامنة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ملاحظة واحدة للمزامنة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ملاحظة للمزامنة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ملاحظتان للمزامنة"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لا ملاحظات للمزامنة"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note to sync"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes to sync"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld. %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld. %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld. %2$@"
+          }
+        }
+      }
+    },
+    "1" : {
+      "shouldTranslate" : false
+    },
+    "A" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أ"
+          }
+        }
+      }
+    },
+    "A tip unlocks nothing extra. Paid through the App Store." : {
+      "comment" : "Support Clue sheet: fine print under the tip prices.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإكرامية لا تفتح أي ميزات إضافية. الدفع عبر App Store."
+          }
+        }
+      }
+    },
+    "Account created! Check your email for verification." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم إنشاء الحساب! تحقّق من بريدك الإلكتروني لتأكيده."
+          }
+        }
+      }
+    },
+    "Add %lld notes to %@ as new copies? Archived notes keep their archive status. Restoring the same backup again creates additional copies." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل تريد إضافة %1$lld ملاحظة إلى %2$@ كنسخ جديدة؟ تبقى الملاحظات المؤرشفة في الأرشيف. استعادة النسخة الاحتياطية نفسها مرة أخرى تنشئ نسخًا إضافية."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add %1$lld notes to %2$@ as new copies? Archived notes keep their archive status. Restoring the same backup again creates additional copies."
+          }
+        }
+      }
+    },
+    "Add Icon" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة أيقونة"
+          }
+        }
+      }
+    },
+    "Add Title" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة عنوان"
+          }
+        }
+      }
+    },
+    "Add the notes from a Clue backup file. Restored notes are added as new copies, so nothing here is replaced." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف الملاحظات من ملف نسخة احتياطية من دليل. تُضاف الملاحظات المستعادة كنسخ جديدة، فلا يُستبدل شيء هنا."
+          }
+        }
+      }
+    },
+    "Add your first note" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف ملاحظتك الأولى"
+          }
+        }
+      }
+    },
+    "Ahmed Nageeb · v%@" : {
+      "shouldTranslate" : false
+    },
+    "All" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الكل"
+          }
+        }
+      }
+    },
+    "All colors" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الألوان"
+          }
+        }
+      }
+    },
+    "Allow" : {
+      "comment" : "Mac setting button: opens Accessibility settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السماح"
+          }
+        }
+      }
+    },
+    "Android" : {
+      "comment" : "Mac menu: the Android app button. Product name.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android"
+          }
+        }
+      }
+    },
+    "Animations and toast placement" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحركات وموضع الإشعارات"
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المظهر"
+          }
+        }
+      }
+    },
+    "Apple Sign-In failed. Please try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تسجيل الدخول عبر Apple. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Apple Sign-In is not available yet." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول عبر Apple غير متاح بعد."
+          }
+        }
+      }
+    },
+    "Apple Sign-In was cancelled" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم إلغاء تسجيل الدخول عبر Apple"
+          }
+        }
+      }
+    },
+    "Archive" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرشفة"
+          }
+        }
+      }
+    },
+    "Archived" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مؤرشفة"
+          }
+        }
+      }
+    },
+    "Archived notes stay here until you move them back" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى الملاحظات المؤرشفة هنا حتى تعيدها"
+          }
+        }
+      }
+    },
+    "Are you sure you want to delete this item?" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل أنت متأكد من حذف هذه الملاحظة؟"
+          }
+        }
+      }
+    },
+    "Arrange Tabs" : {
+      "comment" : "macOS chip right-click menu",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترتيب التبويبات"
+          }
+        }
+      }
+    },
+    "Arrange icon tabs" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترتيب تبويبات الأيقونات"
+          }
+        }
+      }
+    },
+    "Arrows & shapes" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أسهم وأشكال"
+          }
+        }
+      }
+    },
+    "AutoFill" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الملء التلقائي"
+          }
+        }
+      }
+    },
+    "A–Z" : {
+      "comment" : "Sort option: alphabetical",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أ–ي"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رجوع"
+          }
+        }
+      }
+    },
+    "Backup" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النسخ الاحتياطي"
+          }
+        }
+      }
+    },
+    "Backup & Restore" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النسخ الاحتياطي والاستعادة"
+          }
+        }
+      }
+    },
+    "Backup files hold your note text as plain, readable text. Keep them somewhere private." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحفظ ملفات النسخ الاحتياطي نص ملاحظاتك كنص عادي مقروء. احتفظ بها في مكان خاص."
+          }
+        }
+      }
+    },
+    "Backup ready. Save the file somewhere you can find it later." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النسخة الاحتياطية جاهزة. احفظ الملف في مكان يسهل الوصول إليه لاحقًا."
+          }
+        }
+      }
+    },
+    "Biometric app lock" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل التطبيق بالبصمة"
+          }
+        }
+      }
+    },
+    "Biometrics setup failed or not supported." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر إعداد القفل البيومتري أو أنه غير مدعوم."
+          }
+        }
+      }
+    },
+    "Blue" : {
+      "comment" : "Icon color",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أزرق"
+          }
+        }
+      }
+    },
+    "Brands" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات تجارية"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء"
+          }
+        }
+      }
+    },
+    "Checking sync status..." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقق من حالة المزامنة..."
+          }
+        }
+      }
+    },
+    "Choose backup file" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر ملف النسخة الاحتياطية"
+          }
+        }
+      }
+    },
+    "Clear filter" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسح التصفية"
+          }
+        }
+      }
+    },
+    "Clear selection" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء التحديد"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إغلاق"
+          }
+        }
+      }
+    },
+    "Cloud sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة السحابية"
+          }
+        }
+      }
+    },
+    "Clue" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دليل"
+          }
+        }
+      }
+    },
+    "Clue couldn't open its notes database." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر على دليل فتح قاعدة بيانات الملاحظات."
+          }
+        }
+      }
+    },
+    "Clue in AutoFill" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دليل في الملء التلقائي"
+          }
+        }
+      }
+    },
+    "Clue is free and always will be. If it helps you, here are two ways to give back." : {
+      "comment" : "Support Clue sheet: the line under the title.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دليل مجاني وسيبقى كذلك دائمًا. إن كان مفيدًا لك، فهذه طريقتان لرد الجميل."
+          }
+        }
+      }
+    },
+    "Clue is locked" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دليل مقفل"
+          }
+        }
+      }
+    },
+    "Clue is now in the menu bar. Open it from the Clue icon." : {
+      "comment" : "Mac setting toast",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصبح دليل في شريط القوائم. افتحه من أيقونة دليل."
+          }
+        }
+      }
+    },
+    "Clue keeps the little things you need one tap away." : {
+      "comment" : "The message shared with the Clue link.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دليل يبقي الأشياء الصغيرة التي تحتاجها على بُعد نقرة."
+          }
+        }
+      }
+    },
+    "Clue on your computer" : {
+      "comment" : "Menu: title above the Mac and Windows download buttons.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دليل على حاسوبك"
+          }
+        }
+      }
+    },
+    "Clue on your phone" : {
+      "comment" : "Mac menu: title above the iPhone and Android app buttons.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دليل على هاتفك"
+          }
+        }
+      }
+    },
+    "Color" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللون"
+          }
+        }
+      }
+    },
+    "Continue as Guest" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتابعة كضيف"
+          }
+        }
+      }
+    },
+    "Continue with Apple" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتابعة باستخدام Apple"
+          }
+        }
+      }
+    },
+    "Continue with Google" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتابعة باستخدام Google"
+          }
+        }
+      }
+    },
+    "Continue with email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتابعة بالبريد الإلكتروني"
+          }
+        }
+      }
+    },
+    "Copied to clipboard!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم النسخ إلى الحافظة!"
+          }
+        }
+      }
+    },
+    "Copied: %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم نسخ: %@"
+          }
+        }
+      }
+    },
+    "Copy Text" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخ النص"
+          }
+        }
+      }
+    },
+    "Couldn’t archive the note on this device. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت أرشفة الملاحظة على هذا الجهاز. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t delete the note on this device. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حذف الملاحظة على هذا الجهاز. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t export your notes. Check available storage and try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تصدير ملاحظاتك. تحقّق من المساحة المتاحة وحاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t finish signing out. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر إكمال تسجيل الخروج. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t move the selected notes." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر نقل الملاحظات المحددة."
+          }
+        }
+      }
+    },
+    "Couldn’t read the backup. Check the file and try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة النسخة الاحتياطية. تحقّق من الملف وحاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t restore the backup. Check the file and available storage, then try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت استعادة النسخة الاحتياطية. تحقّق من الملف والمساحة المتاحة ثم حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t restore the note from the archive. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت استعادة الملاحظة من الأرشيف. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t save on this device. Your draft is still here. Check available storage and try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الحفظ على هذا الجهاز. مسودتك ما زالت هنا. تحقّق من المساحة المتاحة وحاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t save the color on this device. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حفظ اللون على هذا الجهاز. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t save the pin on this device. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حفظ التثبيت على هذا الجهاز. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Couldn’t start %@ Sign-In. Quit other copies of Clue and try again." : {
+      "comment" : "macOS browser sign-in; %@ is Google or Apple",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر بدء تسجيل الدخول عبر %@. أغلق نسخ دليل الأخرى وحاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Create Account" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إنشاء حساب"
+          }
+        }
+      }
+    },
+    "Create a free account to back up your clues and use them anywhere." : {
+      "comment" : "Menu: the guest's sign-up pitch.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ حسابًا مجانيًا لتحفظ ملاحظاتك وتستخدمها في أي مكان."
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "داكن"
+          }
+        }
+      }
+    },
+    "Default" : {
+      "comment" : "Icon color with nothing picked; also the middle text size step",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتراضي"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف"
+          }
+        }
+      }
+    },
+    "Delete Item" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف الملاحظة"
+          }
+        }
+      }
+    },
+    "Developer" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المطوّر"
+          }
+        }
+      }
+    },
+    "Developer Tools" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدوات المطوّر"
+          }
+        }
+      }
+    },
+    "Developer Tools hidden." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم إخفاء أدوات المطوّر."
+          }
+        }
+      }
+    },
+    "Developer Tools unlocked." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم إظهار أدوات المطوّر."
+          }
+        }
+      }
+    },
+    "Devices" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أجهزة"
+          }
+        }
+      }
+    },
+    "Discard" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجاهل"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم"
+          }
+        }
+      }
+    },
+    "Drag the tabs into the order you like." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب التبويبات لترتيبها كما تحب."
+          }
+        }
+      }
+    },
+    "Edit order" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل الترتيب"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البريد الإلكتروني"
+          }
+        }
+      }
+    },
+    "Enjoying Clue?" : {
+      "comment" : "Menu: Support Clue card title.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل يعجبك دليل؟"
+          }
+        }
+      }
+    },
+    "Enter Text" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل النص"
+          }
+        }
+      }
+    },
+    "Enter Title" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل العنوان"
+          }
+        }
+      }
+    },
+    "Export backup" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير نسخة احتياطية"
+          }
+        }
+      }
+    },
+    "Export notes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير الملاحظات"
+          }
+        }
+      }
+    },
+    "Export or recover your notes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صدّر ملاحظاتك أو استعِدها"
+          }
+        }
+      }
+    },
+    "Failed to update menu bar setting." : {
+      "comment" : "Mac setting error",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تحديث إعداد شريط القوائم."
+          }
+        }
+      }
+    },
+    "Failed to update startup setting." : {
+      "comment" : "Mac setting error",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تحديث إعداد التشغيل عند بدء الجهاز."
+          }
+        }
+      }
+    },
+    "Fast access to every clue you need" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وصول سريع لكل ما تحتاج تذكّره"
+          }
+        }
+      }
+    },
+    "Filter and sort" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التصفية والترتيب"
+          }
+        }
+      }
+    },
+    "Filter by color" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التصفية حسب اللون"
+          }
+        }
+      }
+    },
+    "Food" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طعام"
+          }
+        }
+      }
+    },
+    "Google Sign-In failed. Please try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تسجيل الدخول عبر Google. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Google Sign-In isn’t configured for this build." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول عبر Google غير مُعدّ في هذا الإصدار."
+          }
+        }
+      }
+    },
+    "Google Sign-In was cancelled." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم إلغاء تسجيل الدخول عبر Google."
+          }
+        }
+      }
+    },
+    "Green" : {
+      "comment" : "Icon color",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أخضر"
+          }
+        }
+      }
+    },
+    "Guest" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ضيف"
+          }
+        }
+      }
+    },
+    "Guest on this device" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ضيف على هذا الجهاز"
+          }
+        }
+      }
+    },
+    "Health" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صحة"
+          }
+        }
+      }
+    },
+    "Hide Clue from the dock" : {
+      "comment" : "Mac setting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إخفاء دليل من شريط Dock"
+          }
+        }
+      }
+    },
+    "Home & places" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المنزل والأماكن"
+          }
+        }
+      }
+    },
+    "How the home tabs move while you arrange them. Times are one swing, side to side or up and down. Variation keeps the tabs out of step. Grab hold is how long a tab is held before it moves; a quicker swipe scrolls." : {
+      "shouldTranslate" : false
+    },
+    "If you leave now, what you typed will be lost." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا خرجت الآن فسيضيع ما كتبته."
+          }
+        }
+      }
+    },
+    "Import guest notes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استيراد ملاحظات الضيف"
+          }
+        }
+      }
+    },
+    "Item deleted" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم حذف الملاحظة"
+          }
+        }
+      }
+    },
+    "Larger" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أكبر"
+          }
+        }
+      }
+    },
+    "Largest" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأكبر"
+          }
+        }
+      }
+    },
+    "Last edited" : {
+      "comment" : "Sort option",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر تعديل"
+          }
+        }
+      }
+    },
+    "Last synced %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر مزامنة %@"
+          }
+        }
+      }
+    },
+    "Launch when you log in" : {
+      "comment" : "Mac setting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التشغيل عند تسجيل الدخول"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فاتح"
+          }
+        }
+      }
+    },
+    "Link account to sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اربط حسابًا للمزامنة"
+          }
+        }
+      }
+    },
+    "Lock Clue with Face ID" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل دليل باستخدام Face ID"
+          }
+        }
+      }
+    },
+    "Locks Clue and hides notes from widgets and the menu bar" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقفل دليل ويخفي الملاحظات من الأدوات وشريط القوائم"
+          }
+        }
+      }
+    },
+    "Mac OS" : {
+      "comment" : "Menu: the Mac download button. Product name.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac OS"
+          }
+        }
+      }
+    },
+    "Menu" : {
+      "comment" : "Home's menu button and the menu page title.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "القائمة"
+          }
+        }
+      }
+    },
+    "Menu bar only" : {
+      "comment" : "Mac setting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شريط القوائم فقط"
+          }
+        }
+      }
+    },
+    "Money & cards" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المال والبطاقات"
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزيد"
+          }
+        }
+      }
+    },
+    "Move %lld notes" : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نقل %lld ملاحظات"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نقل %lld ملاحظة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نقل ملاحظة واحدة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نقل %lld ملاحظة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نقل ملاحظتين"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نقل الملاحظات"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Move %lld note"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Move %lld notes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Move down" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل للأسفل"
+          }
+        }
+      }
+    },
+    "Move left" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل لليسار"
+          }
+        }
+      }
+    },
+    "Move right" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل لليمين"
+          }
+        }
+      }
+    },
+    "Move up" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل للأعلى"
+          }
+        }
+      }
+    },
+    "Moved back to notes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُعيدت إلى الملاحظات"
+          }
+        }
+      }
+    },
+    "Nature" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طبيعة"
+          }
+        }
+      }
+    },
+    "Newest first" : {
+      "comment" : "Sort option",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأحدث أولًا"
+          }
+        }
+      }
+    },
+    "No email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد بريد إلكتروني"
+          }
+        }
+      }
+    },
+    "No icons match your search" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد أيقونات تطابق بحثك"
+          }
+        }
+      }
+    },
+    "No matching clues" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد ملاحظات مطابقة"
+          }
+        }
+      }
+    },
+    "Nothing archived yet" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا شيء في الأرشيف بعد"
+          }
+        }
+      }
+    },
+    "Nothing is here" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد شيء هنا"
+          }
+        }
+      }
+    },
+    "Nothing to share!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ما تشاركه!"
+          }
+        }
+      }
+    },
+    "OR" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف"
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير متصل"
+          }
+        }
+      }
+    },
+    "Offline · %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير متصل · %@"
+          }
+        }
+      }
+    },
+    "Oldest first" : {
+      "comment" : "Sort option",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقدم أولًا"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل"
+          }
+        }
+      }
+    },
+    "On. In any text field, tap AutoFill to insert a clue" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مفعّل. في أي حقل نصي، اضغط الملء التلقائي لإدراج ملاحظة"
+          }
+        }
+      }
+    },
+    "Or leave a tip" : {
+      "comment" : "Support Clue sheet: label above the tip prices.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو اترك إكرامية"
+          }
+        }
+      }
+    },
+    "Password" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كلمة المرور"
+          }
+        }
+      }
+    },
+    "Password must be at least 6 characters" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجب أن تتكون كلمة المرور من 6 أحرف على الأقل"
+          }
+        }
+      }
+    },
+    "Passwords & codes" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كلمات المرور والرموز"
+          }
+        }
+      }
+    },
+    "People" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أشخاص"
+          }
+        }
+      }
+    },
+    "Pin Clue" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تثبيت الملاحظة"
+          }
+        }
+      }
+    },
+    "Pinned" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مثبّتة"
+          }
+        }
+      }
+    },
+    "Pinned!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ثُبّتت الملاحظة!"
+          }
+        }
+      }
+    },
+    "Please authenticate to access your micro-reminders." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرجى التحقق من هويتك للوصول إلى ملاحظاتك."
+          }
+        }
+      }
+    },
+    "Please enter a valid email address" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرجى إدخال بريد إلكتروني صحيح"
+          }
+        }
+      }
+    },
+    "Please enter your email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرجى إدخال بريدك الإلكتروني"
+          }
+        }
+      }
+    },
+    "Please enter your password" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرجى إدخال كلمة المرور"
+          }
+        }
+      }
+    },
+    "Press %@ in any app to type a clue" : {
+      "comment" : "Mac setting; %@ is the shortcut, ⌃⌥C",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط %@ في أي تطبيق لكتابة ملاحظة"
+          }
+        }
+      }
+    },
+    "Press %@ to pick a clue. Allow Accessibility so Clue can type it for you" : {
+      "comment" : "Mac setting; %@ is the shortcut, ⌃⌥C",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط %@ لاختيار ملاحظة. اسمح بإذن تسهيلات الاستخدام ليكتبها دليل عنك"
+          }
+        }
+      }
+    },
+    "Purple" : {
+      "comment" : "Icon color",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بنفسجي"
+          }
+        }
+      }
+    },
+    "Put the home tabs back in alphabetical order" : {
+      "shouldTranslate" : false
+    },
+    "Quick paste" : {
+      "comment" : "Mac setting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لصق سريع"
+          }
+        }
+      }
+    },
+    "Recently used" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المستخدمة مؤخرًا"
+          }
+        }
+      }
+    },
+    "Red" : {
+      "comment" : "Icon color",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أحمر"
+          }
+        }
+      }
+    },
+    "Remove this account’s notes from this device" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة ملاحظات هذا الحساب من هذا الجهاز"
+          }
+        }
+      }
+    },
+    "Reset" : {
+      "shouldTranslate" : false
+    },
+    "Restore" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة"
+          }
+        }
+      }
+    },
+    "Restore backup" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة نسخة احتياطية"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ"
+          }
+        }
+      }
+    },
+    "Save Changes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ التغييرات"
+          }
+        }
+      }
+    },
+    "Save changes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ التغييرات"
+          }
+        }
+      }
+    },
+    "Save every active and archived note to a file you can keep in Files, iCloud Drive or anywhere else." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احفظ كل ملاحظاتك النشطة والمؤرشفة في ملف يمكنك الاحتفاظ به في الملفات أو iCloud Drive أو أي مكان آخر."
+          }
+        }
+      }
+    },
+    "Save order" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ الترتيب"
+          }
+        }
+      }
+    },
+    "Save something you'll want to find later" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احفظ أي شيء تريد أن تجده لاحقًا"
+          }
+        }
+      }
+    },
+    "Saved!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم الحفظ!"
+          }
+        }
+      }
+    },
+    "Search 700+ icons..." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث في أكثر من 700 أيقونة..."
+          }
+        }
+      }
+    },
+    "Search clues" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بحث"
+          }
+        }
+      }
+    },
+    "Security" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأمان"
+          }
+        }
+      }
+    },
+    "Select all" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديد الكل"
+          }
+        }
+      }
+    },
+    "Select icon" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر أيقونة"
+          }
+        }
+      }
+    },
+    "Selected notes will move from this device to %@." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ستنتقل الملاحظات المحددة من هذا الجهاز إلى %@."
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإعدادات"
+          }
+        }
+      }
+    },
+    "Share" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مشاركة"
+          }
+        }
+      }
+    },
+    "Share Clue" : {
+      "comment" : "Support Clue sheet: the share card title.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شارك دليل"
+          }
+        }
+      }
+    },
+    "Share it with a friend or leave a tip." : {
+      "comment" : "Menu: Support Clue card line.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شاركه مع صديق أو اترك إكرامية."
+          }
+        }
+      }
+    },
+    "Shared Link" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رابط مُشارك"
+          }
+        }
+      }
+    },
+    "Shopping" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسوّق"
+          }
+        }
+      }
+    },
+    "Show above the search bar" : {
+      "shouldTranslate" : false
+    },
+    "Sign in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول"
+          }
+        }
+      }
+    },
+    "Sign in with email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول بالبريد الإلكتروني"
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الخروج"
+          }
+        }
+      }
+    },
+    "Sign out and remove" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الخروج والإزالة"
+          }
+        }
+      }
+    },
+    "Sign up or sign in" : {
+      "comment" : "Menu: the guest's sign-up button.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ حسابًا أو سجّل الدخول"
+          }
+        }
+      }
+    },
+    "Signed in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الدخول"
+          }
+        }
+      }
+    },
+    "Signed in by apple" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسجّل الدخول عبر Apple"
+          }
+        }
+      }
+    },
+    "Signed in by email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسجّل الدخول بالبريد الإلكتروني"
+          }
+        }
+      }
+    },
+    "Signed in by google" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسجّل الدخول عبر Google"
+          }
+        }
+      }
+    },
+    "Signed in with %@!" : {
+      "comment" : "macOS browser sign-in; %@ is Google or Apple",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الدخول عبر %@!"
+          }
+        }
+      }
+    },
+    "Signed in with Apple!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الدخول عبر Apple!"
+          }
+        }
+      }
+    },
+    "Signed in with Google!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الدخول عبر Google!"
+          }
+        }
+      }
+    },
+    "Signed out and removed local notes." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الخروج وإزالة الملاحظات المحلية."
+          }
+        }
+      }
+    },
+    "Signed out. Local notes kept." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الخروج مع الاحتفاظ بالملاحظات المحلية."
+          }
+        }
+      }
+    },
+    "Signed out. Some local data couldn’t be cleared." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الخروج، لكن تعذّر مسح بعض البيانات المحلية."
+          }
+        }
+      }
+    },
+    "Smaller" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصغر"
+          }
+        }
+      }
+    },
+    "Smallest" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأصغر"
+          }
+        }
+      }
+    },
+    "Soft sounds when you copy or delete a note" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصوات هادئة عند نسخ ملاحظة أو حذفها"
+          }
+        }
+      }
+    },
+    "Something went wrong" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حدث خطأ ما"
+          }
+        }
+      }
+    },
+    "Sort by" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الترتيب حسب"
+          }
+        }
+      }
+    },
+    "Sounds" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأصوات"
+          }
+        }
+      }
+    },
+    "Start at startup" : {
+      "comment" : "Mac setting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التشغيل عند بدء الجهاز"
+          }
+        }
+      }
+    },
+    "Suggested" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مقترحة"
+          }
+        }
+      }
+    },
+    "Support Clue" : {
+      "comment" : "Settings section for optional tips",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ادعم دليل"
+          }
+        }
+      }
+    },
+    "Swipe down for colors" : {
+      "shouldTranslate" : false
+    },
+    "Swipe down on a filter chip to filter by color" : {
+      "shouldTranslate" : false
+    },
+    "Symbols" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رموز"
+          }
+        }
+      }
+    },
+    "Sync across your devices" : {
+      "comment" : "Menu: the guest's sign-up pitch title.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زامن ملاحظاتك بين أجهزتك"
+          }
+        }
+      }
+    },
+    "Sync data" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مزامنة البيانات"
+          }
+        }
+      }
+    },
+    "Sync failed" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فشلت المزامنة"
+          }
+        }
+      }
+    },
+    "Sync failed · %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فشلت المزامنة · %@"
+          }
+        }
+      }
+    },
+    "Sync pending" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة معلّقة"
+          }
+        }
+      }
+    },
+    "Sync your clues across your devices." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زامن ملاحظاتك عبر أجهزتك."
+          }
+        }
+      }
+    },
+    "Syncing..." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ المزامنة..."
+          }
+        }
+      }
+    },
+    "System" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النظام"
+          }
+        }
+      }
+    },
+    "Tab order" : {
+      "shouldTranslate" : false
+    },
+    "Tap again to go back to Default" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط مرة أخرى للعودة إلى الافتراضي"
+          }
+        }
+      }
+    },
+    "Tap to replay" : {
+      "shouldTranslate" : false
+    },
+    "Tell a friend. It’s free and helps the most." : {
+      "comment" : "Support Clue sheet: the share card line.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أخبر صديقًا. هذا مجاني ويساعد أكثر من أي شيء."
+          }
+        }
+      }
+    },
+    "Text Size" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم النص"
+          }
+        }
+      }
+    },
+    "Text size" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم النص"
+          }
+        }
+      }
+    },
+    "Thank you for supporting Clue!" : {
+      "comment" : "Toast after a tip",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شكرًا لدعمك دليل!"
+          }
+        }
+      }
+    },
+    "The glow at the top of Home. Light and dark are tuned separately; Home follows straight away. Main at is where the main shade is strongest. Depth is how far below the status bar it reaches in the middle; Width is how wide that deeper middle is." : {
+      "shouldTranslate" : false
+    },
+    "The selected notes are no longer available." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الملاحظات المحددة لم تعد متاحة."
+          }
+        }
+      }
+    },
+    "Tips aren’t available yet. They’ll work in the Mac App Store version of Clue." : {
+      "comment" : "Toast when a placeholder tip button is tapped on the Mac, where tips aren't offered yet",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإكراميات غير متاحة بعد. ستعمل في نسخة Clue على Mac App Store."
+          }
+        }
+      }
+    },
+    "Tips aren’t available yet. They’re waiting for App Store approval." : {
+      "comment" : "Toast when a placeholder tip button is tapped before the App Store serves the tips",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإكراميات غير متاحة بعد. ما زالت بانتظار موافقة App Store."
+          }
+        }
+      }
+    },
+    "The tip didn’t go through." : {
+      "comment" : "Toast when a tip fails",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تتم الإكرامية."
+          }
+        }
+      }
+    },
+    "Theme" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السمة"
+          }
+        }
+      }
+    },
+    "This file isn’t a supported Clue backup." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الملف ليس نسخة احتياطية مدعومة من دليل."
+          }
+        }
+      }
+    },
+    "Tip %@" : {
+      "comment" : "Accessibility label of a tip button; %@ is the price",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إكرامية بقيمة %@"
+          }
+        }
+      }
+    },
+    "Toast at bottom" : {
+      "shouldTranslate" : false
+    },
+    "Travel" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سفر"
+          }
+        }
+      }
+    },
+    "Try a different search" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جرّب بحثًا مختلفًا"
+          }
+        }
+      }
+    },
+    "Tuning" : {
+      "shouldTranslate" : false
+    },
+    "Turn on to insert clues from any app's AutoFill menu" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فعّله لإدراج ملاحظاتك من قائمة الملء التلقائي في أي تطبيق"
+          }
+        }
+      }
+    },
+    "Unarchive" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء الأرشفة"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تراجع"
+          }
+        }
+      }
+    },
+    "Unlock Clue" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح دليل"
+          }
+        }
+      }
+    },
+    "Unpin Clue" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء تثبيت الملاحظة"
+          }
+        }
+      }
+    },
+    "Unpinned." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُلغي التثبيت."
+          }
+        }
+      }
+    },
+    "Unsaved changes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغييرات غير محفوظة"
+          }
+        }
+      }
+    },
+    "Unsynced changes increased. Review them before removing local notes." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زادت التغييرات غير المتزامنة. راجعها قبل إزالة الملاحظات المحلية."
+          }
+        }
+      }
+    },
+    "Untitled" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدون عنوان"
+          }
+        }
+      }
+    },
+    "Untitled note" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظة بدون عنوان"
+          }
+        }
+      }
+    },
+    "Used by every dropdown menu and the color filter. Long press is how long cards and chips are held to open them." : {
+      "shouldTranslate" : false
+    },
+    "Waiting for first sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في انتظار أول مزامنة"
+          }
+        }
+      }
+    },
+    "Welcome back!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مرحبًا بعودتك!"
+          }
+        }
+      }
+    },
+    "Windows" : {
+      "comment" : "Menu: the Windows download button. Product name.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows"
+          }
+        }
+      }
+    },
+    "Work & study" : {
+      "comment" : "Icon category",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العمل والدراسة"
+          }
+        }
+      }
+    },
+    "Yellow" : {
+      "comment" : "Icon color",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصفر"
+          }
+        }
+      }
+    },
+    "You can download your synced notes again after signing in." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكنك تنزيل ملاحظاتك المتزامنة مرة أخرى بعد تسجيل الدخول."
+          }
+        }
+      }
+    },
+    "Your account" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حسابك"
+          }
+        }
+      }
+    },
+    "Your clues stay on this device only and won’t sync with other devices" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى ملاحظاتك على هذا الجهاز فقط ولن تتزامن مع أجهزتك الأخرى"
+          }
+        }
+      }
+    },
+    "Your notes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظاتك"
+          }
+        }
+      }
+    },
+    "account %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحساب %@"
+          }
+        }
+      }
+    },
+    "archive.pageTitle" : {
+      "comment" : "Archive page title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأرشيف"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
+          }
+        }
+      }
+    },
+    "iPhone" : {
+      "comment" : "Mac menu: the iPhone app button. Product name.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        }
+      }
+    },
+    "macOS" : {
+      "comment" : "Settings section title (Mac)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
