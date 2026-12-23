@@ -1,6 +1,6 @@
 # Native Windows app plan
 
-**Status:** Draft for review · **Date:** 2026-12-13
+**Status:** W0–W2 core landed on the Mac; W3–W5 wait for a Windows PC · **Date:** 2026-12-13
 
 A native Windows app for Clue, built to the same rules as the Apple and Android apps: same design, same database, same sync protocol, same Supabase backend. It replaces the Flutter `windows/` target, which never shipped.
 
@@ -17,7 +17,7 @@ New folder `windows-native/`, one solution `Clue.sln`:
 
 | Project | Kind | Holds | Mirrors |
 |---|---|---|---|
-| `Clue.Core` | `net10.0` class library, no Windows APIs | database (Microsoft.Data.Sqlite), `Item`, queries, `ItemStore`, sync rules, sync engine, wire format, backups, fuzzy search, icon search / tags / renames, starter notes, chip order | `android-native/core`, `apple/ClueKit/Sources/ClueKit` |
+| `Clue.Core` | `net10.0` class library, no Windows APIs | database (Microsoft.Data.Sqlite), `Item`, queries, `ItemStore`, sync rules, sync engine, wire format, backups, fuzzy search, icon search / tags / renames, starter notes, chip order, file clues | `android-native/core`, `apple/ClueKit/Sources/ClueKit` |
 | `Clue.Supabase` | `net10.0` class library | auth (browser sign-in, refresh, sign-out) and the sync backend over `HttpClient`: `rpc/sync_item`, paged `items` select, `user_settings` | `SupabaseSyncBackend.kt`, `apple/ClueKit/Sources/ClueSupabase` |
 | `Clue.App` | WinUI 3, packaged (MSIX) | windows, screens, tray, hotkey, Windows Hello, settings | `apple/Clue` + `apple/ClueMac` |
 | `Clue.Core.Tests` | xUnit | the 28 sync fixtures, backup and search cases, Android core tests ported | `android-native/core/src/test` |
@@ -53,22 +53,22 @@ Left out of v1: Windows 11 Widgets board, Share target, and Lists (waits until L
 ### W0: Setup
 
 - [ ] On the Windows PC: Visual Studio 2026 with the WinUI workload, .NET 10 SDK, Windows App SDK. Developer Mode on for sideloading MSIX.
-- [ ] Scaffold `windows-native/` with the four projects and a blank packaged WinUI window.
-- [ ] CI: a `windows-latest` job in `.github/workflows/native-sync-tests.yml` that runs `dotnet test` and builds `Clue.App`.
+- [x] Scaffold `windows-native/` with the four projects and a blank packaged WinUI window.
+- [x] CI: a `windows-latest` job in `.github/workflows/native-sync-tests.yml` that runs `dotnet test` and builds `Clue.App`.
 
 ### W1: Core (can run on the Mac)
 
-- [ ] Database with the same columns and indexes as the other native apps (timestamps in milliseconds), checkpoint table, `user_settings` cache.
-- [ ] List, archive, menu, guest, backup and search queries, with change notifications for live UI.
-- [ ] Sync rules: all 28 fixtures pass. Sync engine: debounce 350 ms, queued passes, 2…60 s backoff, account and pause guards, 5-minute timer, reconnect trigger ([sync-protocol.md](sync-protocol.md)).
-- [ ] Backup `clue-notes` v1 import and export, tested with `fixtures/backup-v1.json`.
-- [ ] Fuzzy search and icon search pass `icon-search-cases.json`.
+- [x] Database with the same columns and indexes as the other native apps (timestamps in milliseconds), checkpoint table, `user_settings` cache. File clues (`file`, `file_uploads`) match the current Apple and Android cores.
+- [x] List, archive, menu, guest, backup and search queries, with change notifications for live UI.
+- [x] Sync rules: all 28 fixtures pass. Sync engine: debounce 350 ms, queued passes, 2…60 s backoff, account and pause guards, 5-minute timer, reconnect trigger ([sync-protocol.md](sync-protocol.md)).
+- [x] Backup `clue-notes` v1 import and export, tested with `fixtures/backup-v1.json`.
+- [x] Fuzzy search and icon search pass `icon-search-cases.json`.
 
 ### W2: Supabase and sign-in
 
-- [ ] Browser sign-in with PKCE on the loopback port, refresh, sign-out with keep / remove local notes.
-- [ ] Session in Credential Locker.
-- [ ] Integration tests against a local Supabase (same setup as `Tests/ClueSupabaseTests`), and a two-device check against an iPhone or Mac on the same account.
+- [x] Browser sign-in with PKCE on the loopback port, refresh, sign-out with keep / remove local notes.
+- [x] Session in Credential Locker. (`CredentialLockerSessionStore` in `Clue.App`; Mac tests use an in-memory store.)
+- [ ] Integration tests against a local Supabase (same setup as `Tests/ClueSupabaseTests`), and a two-device check against an iPhone or Mac on the same account. The tests are written and skip themselves until `CLUE_SUPABASE_URL` and `CLUE_SUPABASE_KEY` are set.
 
 ### W3: Main window at parity
 

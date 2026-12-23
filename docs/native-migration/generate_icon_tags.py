@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Turns icon-tags.json into the icon search data for both apps.
 
-icon-tags.json is the one place to edit icon names and tags. "tags" are ours
+icon-tags.json is the one place to edit icon names and tags. An icon marked
+"hidden" stays in both apps (notes that already use it still show it) but the
+picker, its search and its suggestions leave it out. "tags" are ours
 and weigh most; "keywords" come from the icon pack's Figma file (each
 component's description) and only help find words the tags don't cover. Run this from
 the repository root after changing it:
 
     python3 docs/native-migration/generate_icon_tags.py
 
-It writes apple/ClueKit/Sources/ClueKit/IconTags.swift and
+It writes apple/ClueKit/Sources/ClueKit/IconTags.swift,
 android-native/core/src/main/kotlin/com/forgottenthings/clue/core/IconTags.kt,
-both apps' IconCatalog and IconRenames (from icon-renames.json), and turns icon-search-cases.json into the test cases both apps' IconSearchTests
+and windows-native/Clue.Core/IconTags.cs,
+all apps' IconCatalog and IconRenames (from icon-renames.json), and turns icon-search-cases.json into the test cases the apps' IconSearchTests
 run.
 """
 import json
@@ -39,10 +42,15 @@ def sort_key(icon: str):
     return (name.removesuffix(" (alt)").lower(), name.endswith("(alt)"), icon)
 
 
-groups = [
+hidden = sorted(i for i, e in entries.items() if e.get("hidden"))
+
+# Every icon each app ships, hidden ones included, for drawing notes' icons.
+catalog_groups = [
     (g, sorted((i for i, e in entries.items() if e["group"] == g), key=sort_key))
     for g in group_order
 ]
+# The picker's groups: the same without the hidden icons.
+groups = [(g, [i for i in ids if not entries[i].get("hidden")]) for g, ids in catalog_groups]
 
 
 def literal(text: str) -> str:
@@ -69,10 +77,17 @@ public enum IconTags {{
 {swift_rows}
     ]
 
-    /// The icon picker's groups, in tab order. Each icon is in exactly one.
+    /// The icon picker's groups, in tab order. Each shown icon is in exactly one.
     public static let groups: [(name: String, icons: [String])] = [
 {swift_groups}
     ]
+
+    /// Icons the picker, its search and its suggestions leave out. Notes that
+    /// already use one still show it.
+    public static let hidden: Set<String> = [{', '.join(literal(i) for i in hidden)}]
+
+    /// The icons the picker offers, for its search and suggestions.
+    public static let pickerEntries: [IconEntry] = entries.filter {{ !hidden.contains($0.id) }}
 }}
 """,
     encoding="utf-8",
@@ -109,14 +124,56 @@ package com.forgottenthings.clue.core
 object IconTags {{
     val entries: List<IconEntry> by lazy {{ {kotlin_join} }}
 
-    /** The icon picker's groups, in tab order. Each icon is in exactly one. */
+    /** The icon picker's groups, in tab order. Each shown icon is in exactly one. */
     val groups: List<Pair<String, List<String>>> by lazy {{
         listOf(
 {kotlin_groups}
         )
     }}
 
+    /** Icons the picker, its search and its suggestions leave out. Notes that already use one still show it. */
+    val hidden: Set<String> by lazy {{ hashSetOf({', '.join(kotlin(i) for i in hidden)}) }}
+
+    /** The icons the picker offers, for its search and suggestions. */
+    val pickerEntries: List<IconEntry> by lazy {{ entries.filter {{ it.id !in hidden }} }}
+
 {kotlin_parts}
+}}
+""",
+    encoding="utf-8",
+)
+
+csharp_rows = "\n".join(
+    f"        new({literal(icon)}, {literal(e['name'])}, [{', '.join(literal(t) for t in e['tags'])}], [{', '.join(literal(t) for t in e.get('keywords', []))}]),"
+    for icon, e in entries.items()
+)
+csharp_groups = "\n".join(
+    f"        ({literal(g)}, [{', '.join(literal(i) for i in ids)}]),"
+    for g, ids in groups
+)
+(root / "windows-native/Clue.Core/IconTags.cs").write_text(
+    f"""// {header}
+namespace Clue.Core;
+
+/// <summary>Every icon's readable name and search tags, in the icon catalog's order.</summary>
+public static class IconTags
+{{
+    public static readonly IconEntry[] Entries =
+    [
+{csharp_rows}
+    ];
+
+    /// <summary>The icon picker's groups, in tab order. Each shown icon is in exactly one.</summary>
+    public static readonly (string Name, string[] Icons)[] Groups =
+    [
+{csharp_groups}
+    ];
+
+    /// <summary>Icons the picker, its search and its suggestions leave out. Notes that already use one still show it.</summary>
+    public static readonly HashSet<string> Hidden = [{', '.join(literal(i) for i in hidden)}];
+
+    /// <summary>The icons the picker offers, for its search and suggestions.</summary>
+    public static readonly IconEntry[] PickerEntries = Entries.Where(e => !Hidden.Contains(e.Id)).ToArray();
 }}
 """,
     encoding="utf-8",
@@ -184,10 +241,42 @@ object IconRenames {{
     encoding="utf-8",
 )
 
-# The icons each app ships: the picker's groups, in tab order.
+csharp_renames = "\n".join(f"        [{literal(o)}] = {literal(n)}," for o, n in renames.items())
+(root / "windows-native/Clue.Core/IconRenames.cs").write_text(
+    f"""// {rename_header}
+#nullable disable
+namespace Clue.Core;
+
+/// <summary>Icon names from earlier versions of the icon pack, and the icon each became.</summary>
+public static class IconRenames
+{{
+    /// <summary>The icon to draw for a name a note was saved with: its new name if the pack renamed it, otherwise the name itself.</summary>
+    public static string Current(string name) => Map.TryGetValue(name, out var current) ? current : name;
+
+    /// <summary>`icon` and every earlier name that now draws it, for finding the notes saved under any of them.</summary>
+    public static List<string> Names(string icon)
+    {{
+        var names = new List<string> {{ icon }};
+        if (Earlier.TryGetValue(icon, out var old) && old is not null) names.AddRange(old);
+        return names;
+    }}
+
+    public static readonly Dictionary<string, string> Map = new()
+    {{
+{csharp_renames}
+    }};
+
+    private static readonly Dictionary<string, List<string>> Earlier =
+        Map.Keys.OrderBy(k => k).GroupBy(k => Map[k]).ToDictionary(g => g.Key, g => g.ToList());
+}}
+""",
+    encoding="utf-8",
+)
+
+# The icons each app ships, hidden ones included, in tab order.
 catalog_header = "Generated from docs/native-migration/icon-tags.json by generate_icon_tags.py. Do not edit."
 swift_catalog = "\n".join(
-    f"        ({literal(g)}, [{', '.join(literal(i) for i in ids)}])," for g, ids in groups
+    f"        ({literal(g)}, [{', '.join(literal(i) for i in ids)}])," for g, ids in catalog_groups
 )
 (root / "apple/Clue/Design/IconCatalog.swift").write_text(
     f"""// {catalog_header}
@@ -221,10 +310,10 @@ def drawable(name: str) -> str:
 
 
 kotlin_catalog = "\n".join(
-    f"        {kotlin(g)} to listOf({', '.join(kotlin(i) for i in ids)})," for g, ids in groups
+    f"        {kotlin(g)} to listOf({', '.join(kotlin(i) for i in ids)})," for g, ids in catalog_groups
 )
 kotlin_drawables = "\n".join(
-    f"        {kotlin(i)} to R.drawable.{drawable(i)}," for _, ids in groups for i in ids
+    f"        {kotlin(i)} to R.drawable.{drawable(i)}," for _, ids in catalog_groups for i in ids
 )
 (root / "android-native/app/src/main/kotlin/com/forgottenthings/forgotten_things/ui/IconCatalog.kt").write_text(
     f"""// {catalog_header}
@@ -252,8 +341,10 @@ object IconCatalog {{
 cases = json.loads((root / "docs/native-migration/icon-search-cases.json").read_text(encoding="utf-8"))
 for query, icon in cases["searches"]:
     assert icon in entries, f"search case {query!r}: unknown icon {icon}"
+    assert not entries[icon].get("hidden"), f"search case {query!r}: {icon} is hidden"
 for title, content, icon in cases["suggestions"]:
     assert icon in entries, f"suggestion case {title!r}: unknown icon {icon}"
+    assert not entries[icon].get("hidden"), f"suggestion case {title!r}: {icon} is hidden"
 case_header = "Generated from docs/native-migration/icon-search-cases.json by generate_icon_tags.py. Do not edit."
 
 swift_searches = "\n".join(f"        ({literal(q)}, {literal(i)})," for q, i in cases["searches"])
@@ -296,4 +387,28 @@ object IconSearchCases {{
     encoding="utf-8",
 )
 
-print(f"Wrote {len(entries)} icons in {len(groups)} groups, and {len(cases['searches'])} search cases.")
+csharp_searches = "\n".join(f"        ({literal(q)}, {literal(i)})," for q, i in cases["searches"])
+csharp_suggestions = "\n".join(f"        ({literal(t)}, {literal(c)}, {literal(i)})," for t, c, i in cases["suggestions"])
+(root / "windows-native/Clue.Core.Tests/IconSearchCases.cs").write_text(
+    f"""// {case_header}
+namespace Clue.Core.Tests;
+
+internal static class IconSearchCases
+{{
+    /// <summary>A search and the icon it should find among the first 5 results.</summary>
+    public static readonly (string Query, string Icon)[] Searches =
+    [
+{csharp_searches}
+    ];
+
+    /// <summary>A note's title and text, and an icon among its first 3 suggestions.</summary>
+    public static readonly (string Title, string Content, string Icon)[] Suggestions =
+    [
+{csharp_suggestions}
+    ];
+}}
+""",
+    encoding="utf-8",
+)
+
+print(f"Wrote {len(entries)} icons ({len(hidden)} hidden from the picker) in {len(groups)} groups, and {len(cases['searches'])} search cases.")

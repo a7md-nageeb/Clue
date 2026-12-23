@@ -1,17 +1,27 @@
 name: Native sync tests
 
-# apple/ClueKit must pass the shared sync fixtures in
+# apple/ClueKit and windows-native must pass the shared sync fixtures in
 # docs/native-migration/fixtures. Run whenever either changes.
 on:
   pull_request:
     paths:
       - 'apple/**'
+      - 'windows-native/**'
       - 'docs/native-migration/fixtures/**'
+      - 'docs/native-migration/icon-tags.json'
+      - 'docs/native-migration/icon-renames.json'
+      - 'docs/native-migration/icon-search-cases.json'
+      - 'docs/native-migration/generate_icon_tags.py'
       - '.github/workflows/native-sync-tests.yml'
   push:
     paths:
       - 'apple/**'
+      - 'windows-native/**'
       - 'docs/native-migration/fixtures/**'
+      - 'docs/native-migration/icon-tags.json'
+      - 'docs/native-migration/icon-renames.json'
+      - 'docs/native-migration/icon-search-cases.json'
+      - 'docs/native-migration/generate_icon_tags.py'
       - '.github/workflows/native-sync-tests.yml'
   workflow_dispatch:
 
@@ -37,3 +47,22 @@ jobs:
       # The Supabase integration suite skips itself without CLUE_SUPABASE_URL.
       - run: swift test
 
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: windows-native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Cache NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: windows-native-${{ runner.os }}-${{ hashFiles('windows-native/**/*.csproj') }}
+      - run: dotnet test Clue.Core.Tests/Clue.Core.Tests.csproj --nologo
+      - run: dotnet test Clue.Supabase.Tests/Clue.Supabase.Tests.csproj --nologo
+      - run: dotnet build Clue.App/Clue.App.csproj -c Release -p:Platform=x64 --nologo
