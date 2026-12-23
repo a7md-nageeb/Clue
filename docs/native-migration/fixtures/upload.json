@@ -1,0 +1,95 @@
+{
+  "description": "Applying a sync_item RPC response to the local note that was sent. `edit_during_flight` is a local change made after the note was read for upload and before the response arrived. Rows marked `_new` are conflict copies: they get a fresh UUID and created_at = now, so those two fields are not compared. `requeue` is true when the client must run another sync pass to upload a conflict copy.",
+  "user_id": "u1",
+  "defaults": "same as download.json",
+  "cases": [
+    {
+      "name": "saved insert takes the server row and revision",
+      "local_before": [{"id": "n1", "title": "Milk", "sync_status": "pending_insert"}],
+      "response": {"outcome": "saved", "item": {"id": "n1", "title": "Milk", "revision": 1}},
+      "local_after": [{"id": "n1", "title": "Milk", "server_revision": 1}],
+      "requeue": false
+    },
+    {
+      "name": "saved while the note was edited again keeps the new edit pending on the new revision",
+      "local_before": [{"id": "n1", "title": "Milk", "content": "2L", "server_revision": 1, "sync_status": "pending_update"}],
+      "edit_during_flight": {"content": "3L", "updated_at": "2026-11-22T13:00:00Z"},
+      "response": {"outcome": "saved", "item": {"id": "n1", "title": "Milk", "content": "2L", "revision": 2}},
+      "local_after": [{"id": "n1", "title": "Milk", "content": "3L", "updated_at": "2026-11-22T13:00:00Z", "server_revision": 2, "sync_status": "pending_update"}],
+      "requeue": false
+    },
+    {
+      "name": "conflict on an edit keeps the server note and saves the local text as a copy",
+      "local_before": [{"id": "n1", "title": "Milk", "content": "Local", "is_pinned": true, "updated_at": "2026-11-22T13:00:00Z", "server_revision": 1, "sync_status": "pending_update"}],
+      "response": {"outcome": "conflict", "item": {"id": "n1", "title": "Milk", "content": "Other device", "updated_at": "2026-11-22T14:00:00+00:00", "revision": 3}},
+      "local_after": [
+        {"id": "n1", "title": "Milk", "content": "Other device", "updated_at": "2026-11-22T14:00:00Z", "server_revision": 3},
+        {"_new": true, "title": "Conflict copy — Milk", "content": "Local", "is_pinned": true, "show_in_menu_bar": false, "updated_at": "2026-11-22T13:00:00Z", "sync_status": "pending_insert"}
+      ],
+      "requeue": true
+    },
+    {
+      "name": "conflict copy of an untitled note uses the bare label",
+      "local_before": [{"id": "n1", "title": "  ", "content": "Local", "server_revision": 1, "sync_status": "pending_update"}],
+      "response": {"outcome": "conflict", "item": {"id": "n1", "content": "Other device", "revision": 2}},
+      "local_after": [
+        {"id": "n1", "content": "Other device", "server_revision": 2},
+        {"_new": true, "title": "Conflict copy", "content": "Local", "show_in_menu_bar": false, "sync_status": "pending_insert"}
+      ],
+      "requeue": true
+    },
+    {
+      "name": "deleting a note another device edited restores it and keeps a delete-conflict copy",
+      "local_before": [{"id": "n1", "title": "Milk", "content": "2L", "updated_at": "2026-11-22T13:00:00Z", "deleted_at": "2026-11-22T13:00:00Z", "server_revision": 1, "sync_status": "pending_delete"}],
+      "response": {"outcome": "conflict", "item": {"id": "n1", "title": "Milk", "content": "Edited elsewhere", "updated_at": "2026-11-22T14:00:00+00:00", "revision": 2}},
+      "local_after": [
+        {"id": "n1", "title": "Milk", "content": "Edited elsewhere", "updated_at": "2026-11-22T14:00:00Z", "server_revision": 2},
+        {"_new": true, "title": "Delete conflict — Milk", "content": "2L", "show_in_menu_bar": false, "updated_at": "2026-11-22T13:00:00Z", "sync_status": "pending_insert"}
+      ],
+      "requeue": true
+    },
+    {
+      "name": "deleting a note the server already deleted just takes the tombstone",
+      "local_before": [{"id": "n1", "title": "Milk", "updated_at": "2026-11-22T13:00:00Z", "deleted_at": "2026-11-22T13:00:00Z", "server_revision": 1, "sync_status": "pending_delete"}],
+      "response": {"outcome": "conflict", "item": {"id": "n1", "show_in_menu_bar": false, "created_at": "2026-11-22T12:30:00+00:00", "updated_at": "2026-11-22T12:30:00+00:00", "deleted_at": "2026-11-22T12:30:00+00:00", "revision": 2}},
+      "local_after": [{"id": "n1", "show_in_menu_bar": false, "created_at": "2026-11-22T12:30:00Z", "updated_at": "2026-11-22T12:30:00Z", "deleted_at": "2026-11-22T12:30:00Z", "server_revision": 2}],
+      "requeue": false
+    },
+    {
+      "name": "missing on an edit removes the row and saves the text as a new note",
+      "local_before": [{"id": "n1", "title": "Milk", "content": "2L", "server_revision": 1, "sync_status": "pending_update"}],
+      "response": {"outcome": "missing"},
+      "local_after": [{"_new": true, "title": "Conflict copy — Milk", "content": "2L", "show_in_menu_bar": false, "sync_status": "pending_insert"}],
+      "requeue": true
+    },
+    {
+      "name": "missing on a delete just removes the row",
+      "local_before": [{"id": "n1", "title": "Milk", "deleted_at": "2026-11-22T13:00:00Z", "server_revision": 1, "sync_status": "pending_delete"}],
+      "response": {"outcome": "missing"},
+      "local_after": [],
+      "requeue": false
+    },
+    {
+      "name": "a conflict is not applied when the note changed during the upload",
+      "local_before": [{"id": "n1", "title": "Milk", "content": "Local", "server_revision": 1, "sync_status": "pending_update"}],
+      "edit_during_flight": {"content": "Newer"},
+      "response": {"outcome": "conflict", "item": {"id": "n1", "title": "Milk", "content": "Other device", "revision": 3}},
+      "local_after": [{"id": "n1", "title": "Milk", "content": "Newer", "server_revision": 1, "sync_status": "pending_update"}],
+      "requeue": false
+    },
+    {
+      "name": "rejects an unknown outcome",
+      "local_before": [{"id": "n1", "title": "Milk", "sync_status": "pending_insert"}],
+      "response": {"outcome": "accepted"},
+      "error": "format",
+      "local_after": [{"id": "n1", "title": "Milk", "sync_status": "pending_insert"}]
+    },
+    {
+      "name": "rejects a response row for another account",
+      "local_before": [{"id": "n1", "title": "Milk", "sync_status": "pending_insert"}],
+      "response": {"outcome": "saved", "item": {"id": "n1", "user_id": "u2", "title": "Milk"}},
+      "error": "format",
+      "local_after": [{"id": "n1", "title": "Milk", "sync_status": "pending_insert"}]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Clue.Supabase</RootNamespace>
+    <AssemblyName>Clue.Supabase</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Clue.Core\Clue.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -12,7 +12,6 @@
 .history
 .svn/
 .swiftpm/
-migrate_working_dir/
 
 # IntelliJ related
 *.iml
@@ -20,31 +19,23 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
+# Local build output: native release folders (build/native-<version>/) and
+# anything else built at the root.
 /build/
-/coverage/
 
-# Symbolication related
-app.*.symbols
+# Native build products. Installers and DerivedData stay on disk only.
+/apple/build/
+/android-native/**/build/
+/android-native/.gradle/
+/windows-native/**/bin/
+/windows-native/**/obj/
+/windows-native/**/AppPackages/
+/windows-native/**/*.user
 
-# Obfuscation related
-app.*.map.json
+# Supabase CLI local state
+/supabase/.temp/
+/supabase/.branches/
 
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
-/android/build/
-/android/app/build/
-
+# Android release signing (upload keystore and its passwords). Never commit.
+/android-native/signing/*
+!/android-native/signing/key.properties.example

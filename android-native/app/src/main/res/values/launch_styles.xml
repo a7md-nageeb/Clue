@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launch window: the same ocean as BrandSplash, so the app opens
+         straight into the animated logo. MainActivity swaps back to the
+         plain theme as it starts. -->
+    <style name="Theme.ClueLaunch" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+    </style>
+</resources>
